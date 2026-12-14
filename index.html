@@ -6,7 +6,7 @@
   <title>Jason Loi</title>
   <meta name="description" content="Jason Loi is a Forward Deployed Engineer at Palantir, based in New York. Helping businesses work better.">
   <meta name="author" content="Jason Loi">
-  <meta name="color-scheme" content="light dark">
+  <meta name="color-scheme" content="light">
   <link rel="canonical" href="https://jasonloi.com">
 
   <meta property="og:title" content="Jason Loi">
@@ -33,12 +33,11 @@
   <link rel="icon" href="favicon-32.png" type="image/png" sizes="32x32">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <meta name="apple-mobile-web-app-title" content="Jason Loi">
-  <meta name="theme-color" content="#f7f4ef" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#131211" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#f3ecdf">
 
-  <link rel="preload" href="fonts/newsreader-roman.woff2" as="font" type="font/woff2" crossorigin>
+  <script>document.documentElement.classList.add("js");</script>
+  <link rel="preload" href="fonts/bricolage-grotesque.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/newsreader-italic.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="fonts/source-sans-3.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="styles.css">
 
   <script type="application/ld+json">
@@ -78,84 +77,173 @@
 </head>
 <body>
   <a class="skip" href="#content">Skip to content</a>
+  <div class="grain" aria-hidden="true"></div>
+  <div class="cursor" aria-hidden="true"></div>
+
   <div class="page">
     <header class="intro">
-      <p class="place">New York</p>
-      <h1>Jason Loi</h1>
+      <div class="decor" aria-hidden="true">
+        <div class="sticker star" style="--rot: -14deg">
+          <svg viewBox="0 0 64 64" width="68" height="68" aria-hidden="true">
+            <path fill="#f2d15a" stroke="#1b140f" stroke-width="3" stroke-linejoin="round" d="M32 6l6.7 15.4L55 23.6 42.2 34.2 46 52 32 43.2 18 52l3.8-17.8L9 23.6l16.3-2.2z"/>
+          </svg>
+        </div>
+        <div class="sticker dot" style="--rot: 8deg"></div>
+      </div>
+      <p class="sticker place" style="--rot: 6deg">New York</p>
+
+      <h1 aria-label="Jason Loi">
+        <span class="letters" aria-hidden="true">
+          <span class="ch" style="--i:0">J</span><span class="ch" style="--i:1">a</span><span class="ch" style="--i:2">s</span><span class="ch" style="--i:3">o</span><span class="ch" style="--i:4">n</span><span class="wordgap"></span><span class="ch" style="--i:5">L</span><span class="ch" style="--i:6">o</span><span class="ch" style="--i:7">i</span>
+        </span>
+      </h1>
+
       <p class="lede">
         <span class="line">Forward&nbsp;Deployed&nbsp;Engineer at&nbsp;Palantir.</span>
         <span class="line">Helping businesses work better.</span>
       </p>
+
       <nav aria-label="On this page">
         <ol>
-          <li><a href="#experience">Experience</a></li>
-          <li><a href="#education">Education</a></li>
-          <li><a href="#contact">Contact</a></li>
+          <li><a href="#experience" data-magnet>Experience</a></li>
+          <li><a href="#education" data-magnet>Education</a></li>
+          <li><a href="#contact" data-magnet>Contact</a></li>
         </ol>
       </nav>
     </header>
 
     <main id="content" tabindex="-1">
-      <section class="section" id="experience" aria-labelledby="experience-title">
-        <h2 id="experience-title">Experience</h2>
-        <div class="entries">
-          <article class="entry">
-            <h3>Palantir Technologies</h3>
-            <p class="role">Forward Deployed Engineer, Commercial</p>
-            <p class="when">Jul 2025 – Present</p>
-            <p class="summary">Strong experience in ontology, embedded&nbsp;process&nbsp;mining, and product&nbsp;sense.</p>
+      <section class="block" id="experience" aria-labelledby="experience-title">
+        <h2 id="experience-title" class="label label-butter">Experience</h2>
+        <div class="board">
+          <article class="tile can-open c-palantir">
+            <h3>
+              <button type="button" class="tile-hit" id="btn-palantir" aria-expanded="false" aria-controls="panel-palantir">
+                <span class="tile-top">
+                  <span class="co">Palantir Technologies</span>
+                  <span class="plus" aria-hidden="true"></span>
+                </span>
+                <span class="role">Forward Deployed Engineer, Commercial</span>
+                <span class="when">Jul 2025 – Present</span>
+              </button>
+            </h3>
+            <div class="detail" id="panel-palantir" role="region" aria-labelledby="btn-palantir">
+              <div class="detail-inner">
+                <p class="summary">Strong experience in ontology, embedded&nbsp;process&nbsp;mining, and product&nbsp;sense.</p>
+              </div>
+            </div>
           </article>
 
-          <article class="entry">
-            <h3>Schmidt Futures</h3>
-            <p class="role">Product Manager</p>
-            <p class="when">Sep 2023 – May 2025 · New York</p>
-            <p class="summary">Deployed AI at climate and education startups. Piloted generative text and video with Carnegie&nbsp;Learning to personalize student learning, and designed the technical requirements for annotating underwater research trips with Schmidt&nbsp;Ocean&nbsp;Institute.</p>
+          <article class="tile can-open c-schmidt">
+            <h3>
+              <button type="button" class="tile-hit" id="btn-schmidt" aria-expanded="false" aria-controls="panel-schmidt">
+                <span class="tile-top">
+                  <span class="co">Schmidt Futures</span>
+                  <span class="plus" aria-hidden="true"></span>
+                </span>
+                <span class="role">Product Manager</span>
+                <span class="when">Sep 2023 – May 2025 · New York</span>
+              </button>
+            </h3>
+            <div class="detail" id="panel-schmidt" role="region" aria-labelledby="btn-schmidt">
+              <div class="detail-inner">
+                <p class="summary">Deployed AI at climate and education startups. Piloted generative text and video with Carnegie&nbsp;Learning to personalize student learning, and designed the technical requirements for annotating underwater research trips with Schmidt&nbsp;Ocean&nbsp;Institute.</p>
+              </div>
+            </div>
           </article>
 
-          <article class="entry">
-            <h3>Electronic Arts</h3>
-            <p class="role">Growth Product Manager</p>
-            <p class="when">Jan 2022 – Aug 2022</p>
-            <p class="summary">New-user acquisition and monetization. Owned the top of the funnel for the EA&nbsp;App (20&nbsp;million monthly active users) and drove more than $1&nbsp;million in revenue growth.</p>
+          <article class="tile can-open c-ea">
+            <h3>
+              <button type="button" class="tile-hit" id="btn-ea" aria-expanded="false" aria-controls="panel-ea">
+                <span class="tile-top">
+                  <span class="co">Electronic Arts</span>
+                  <span class="plus" aria-hidden="true"></span>
+                </span>
+                <span class="role">Growth Product Manager</span>
+                <span class="when">Jan 2022 – Aug 2022</span>
+              </button>
+            </h3>
+            <div class="detail" id="panel-ea" role="region" aria-labelledby="btn-ea">
+              <div class="detail-inner">
+                <p class="summary">New-user acquisition and monetization. Owned the top of the funnel for the EA&nbsp;App (20&nbsp;million monthly active users) and drove more than $1&nbsp;million in revenue growth.</p>
+              </div>
+            </div>
           </article>
 
-          <article class="entry">
-            <h3>Walmart Canada</h3>
-            <p class="role">Business Process Consultant</p>
-            <p class="when">May 2021 – Dec 2021</p>
-            <p class="summary">Product and competitor analysis for in-store pickup on Walmart.ca. Presented recommendations to directors, and reduced pickup fulfillment times by 30%.</p>
+          <article class="tile can-open c-walmart">
+            <h3>
+              <button type="button" class="tile-hit" id="btn-walmart" aria-expanded="false" aria-controls="panel-walmart">
+                <span class="tile-top">
+                  <span class="co">Walmart Canada</span>
+                  <span class="plus" aria-hidden="true"></span>
+                </span>
+                <span class="role">Business Process Consultant</span>
+                <span class="when">May 2021 – Dec 2021</span>
+              </button>
+            </h3>
+            <div class="detail" id="panel-walmart" role="region" aria-labelledby="btn-walmart">
+              <div class="detail-inner">
+                <p class="summary">Product and competitor analysis for in-store pickup on Walmart.ca. Presented recommendations to directors, and reduced pickup fulfillment times by 30%.</p>
+              </div>
+            </div>
           </article>
 
-          <article class="entry">
-            <h3>EasyDeliver</h3>
-            <p class="role">Founder</p>
-            <p class="when">Jun 2020 – Jun 2021</p>
-            <p class="summary">Founded a logistics company that reduced shipping costs for small businesses by 50%. The company was acquired.</p>
+          <article class="tile can-open c-easy">
+            <h3>
+              <button type="button" class="tile-hit" id="btn-easy" aria-expanded="false" aria-controls="panel-easy">
+                <span class="tile-top">
+                  <span class="co">EasyDeliver</span>
+                  <span class="plus" aria-hidden="true"></span>
+                </span>
+                <span class="role">Founder</span>
+                <span class="when">Jun 2020 – Jun 2021</span>
+              </button>
+            </h3>
+            <div class="detail" id="panel-easy" role="region" aria-labelledby="btn-easy">
+              <div class="detail-inner">
+                <p class="summary">Founded a logistics company that reduced shipping costs for small businesses by 50%. The company was acquired.</p>
+              </div>
+            </div>
           </article>
 
-          <article class="entry">
-            <h3>Kabo</h3>
-            <p class="role">Product Manager</p>
-            <p class="when">Apr 2020 – Dec 2020</p>
-            <p class="summary">Launched contract delivery in Toronto and shipped product SKU optimizations. Inaugural cohort of Google for Startups Accelerator Canada.</p>
+          <article class="tile can-open c-kabo">
+            <h3>
+              <button type="button" class="tile-hit" id="btn-kabo" aria-expanded="false" aria-controls="panel-kabo">
+                <span class="tile-top">
+                  <span class="co">Kabo</span>
+                  <span class="plus" aria-hidden="true"></span>
+                </span>
+                <span class="role">Product Manager</span>
+                <span class="when">Apr 2020 – Dec 2020</span>
+              </button>
+            </h3>
+            <div class="detail" id="panel-kabo" role="region" aria-labelledby="btn-kabo">
+              <div class="detail-inner">
+                <p class="summary">Launched contract delivery in Toronto and shipped product SKU optimizations. Inaugural cohort of Google for Startups Accelerator Canada.</p>
+              </div>
+            </div>
           </article>
         </div>
       </section>
 
-      <section class="section" id="education" aria-labelledby="education-title">
-        <h2 id="education-title">Education</h2>
-        <div class="entry">
-          <h3>University of Toronto</h3>
-          <p class="role">Bachelor of Applied Science, Industrial Engineering, with Honours</p>
-          <p class="summary">Certificates in AI, Engineering Leadership, and Music Technology.</p>
-        </div>
-      </section>
+      <div class="split">
+        <section class="block" id="education" aria-labelledby="education-title">
+          <h2 id="education-title" class="label label-coral">Education</h2>
+          <article class="tile tile-static c-edu">
+            <h3 class="co">University of Toronto</h3>
+            <p class="role">Bachelor of Applied Science, Industrial Engineering, with Honours</p>
+            <p class="summary">Certificates in AI, Engineering Leadership, and Music Technology.</p>
+          </article>
+        </section>
 
-      <section class="section" id="contact" aria-labelledby="contact-title">
-        <h2 id="contact-title">Contact</h2>
-        <p class="contact"><a rel="me" href="https://www.linkedin.com/in/jloi/">LinkedIn</a></p>
-      </section>
+        <section class="block" id="contact" aria-labelledby="contact-title">
+          <h2 id="contact-title" class="label label-teal">Contact</h2>
+          <a class="tile tile-link c-contact" data-magnet rel="me" href="https://www.linkedin.com/in/jloi/">
+            <span class="co">LinkedIn</span>
+            <span class="arrow" aria-hidden="true">↗</span>
+          </a>
+        </section>
+      </div>
     </main>
 
     <footer>
@@ -163,5 +251,13 @@
       <p>New York</p>
     </footer>
   </div>
+
+  <noscript>
+    <style>
+      .detail { display: block !important; }
+      .detail-inner { opacity: 1 !important; }
+    </style>
+  </noscript>
+  <script src="site.js" defer></script>
 </body>
 </html>
