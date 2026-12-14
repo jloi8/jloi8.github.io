@@ -33,7 +33,6 @@
   --ink-soft: #3c362f;
   --muted: #5e574e;
   --line: #cfc6b8;
-  --mark: #8a3f24;
   --serif: "Newsreader", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
   --sans: "Source Sans 3", "Segoe UI", Helvetica, Arial, sans-serif;
   color-scheme: light;
@@ -46,7 +45,6 @@
     --ink-soft: #e4ddd2;
     --muted: #b7aea3;
     --line: #3d3832;
-    --mark: #e7b08e;
     color-scheme: dark;
   }
 }
@@ -250,12 +248,12 @@ nav a:focus-visible {
 }
 
 .summary {
-  max-width: 34em;
-  margin-top: 0.95rem;
+  max-width: 36em;
+  margin-top: 0.85rem;
   font-family: var(--serif);
   font-style: italic;
   font-weight: 400;
-  font-size: clamp(1.12rem, 1.6vw, 1.28rem);
+  font-size: clamp(1.08rem, 1.5vw, 1.22rem);
   line-height: 1.45;
   letter-spacing: -0.01em;
   color: var(--ink-soft);
@@ -263,49 +261,36 @@ nav a:focus-visible {
   text-wrap: pretty;
 }
 
-.pairs {
-  margin: 0;
-}
-
-.pairs div {
-  display: grid;
-  grid-template-columns: 6.5rem minmax(0, 1fr);
-  gap: 0.75rem 1rem;
-  align-items: baseline;
-  padding-block: 0.28rem;
-}
-
-.pairs dt,
-.pairs dd {
-  margin: 0;
-}
-
-.pairs dt {
-  color: var(--muted);
-  font-weight: 400;
-}
-
-.pairs dd {
-  overflow-wrap: anywhere;
+.entries {
+  display: flex;
+  flex-direction: column;
+  gap: 2rem;
 }
 
 .lede .line {
   display: block;
 }
 
-mark.placeholder {
-  background: none;
-  color: var(--mark);
-  font: inherit;
-  letter-spacing: inherit;
-  text-decoration-line: underline;
-  text-decoration-style: dotted;
-  text-decoration-thickness: 1px;
-  text-underline-offset: 0.16em;
+.contact {
+  margin: 0;
 }
 
-mark.placeholder.short {
-  white-space: nowrap;
+.contact a {
+  display: inline-block;
+  padding-block: 0.35rem;
+  color: var(--ink);
+  font-size: 1.0625rem;
+  text-decoration: none;
+  background-image: linear-gradient(currentColor, currentColor);
+  background-repeat: no-repeat;
+  background-position: 0 100%;
+  background-size: 100% 1px;
+  transition: background-size 180ms ease;
+}
+
+.contact a:hover,
+.contact a:focus-visible {
+  background-size: 100% 1px;
 }
 
 footer {
@@ -339,7 +324,6 @@ footer {
 .section:nth-child(1) { animation-delay: 70ms; }
 .section:nth-child(2) { animation-delay: 130ms; }
 .section:nth-child(3) { animation-delay: 190ms; }
-.section:nth-child(4) { animation-delay: 250ms; }
 
 @media (min-width: 760px) {
   .page {
@@ -382,6 +366,10 @@ footer {
     align-items: start;
     padding-block: 1.85rem;
   }
+
+  .entries {
+    gap: 2.35rem;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -404,7 +392,6 @@ footer {
     --ink-soft: #1a1a1a;
     --muted: #333;
     --line: #bbb;
-    --mark: #000;
   }
 
   body {
