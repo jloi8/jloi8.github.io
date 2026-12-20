@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { matchAnswer } from "../js/matcher.js";
 import {
   BASE_MAX,
@@ -5,6 +8,11 @@ import {
   scoreRound,
   wagerEfficiency,
 } from "../js/board.js";
+
+const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+const appSource = readFileSync(join(root, "js/app.js"), "utf8");
+const audioSource = readFileSync(join(root, "js/audio.js"), "utf8");
+const htmlSource = readFileSync(join(root, "index.html"), "utf8");
 
 let failed = 0;
 let passed = 0;
@@ -153,6 +161,25 @@ assert("max possible is 360", maxPossible() === BASE_MAX && BASE_MAX === 360);
 assert("perfect efficiency is 100", wagerEfficiency(360) === 100);
 assert("zero efficiency is 0", wagerEfficiency(0) === 0);
 assert("efficiency ignores leftover double-down args", wagerEfficiency(180, 80) === 50);
+
+console.log("\n== Timer, flow, and audio defaults ==");
+assert("timeout miss awards 0", scoreRound({ wager: 40, correct: false }) === 0);
+assert("timeout leaves score unchanged", 30 + scoreRound({ wager: 80, correct: false }) === 30);
+assert("question timer is 20 seconds", /QUESTION_MS\s*=\s*20000/.test(appSource));
+assert("question HUD starts at 20.0s", appSource.includes("20.0s"));
+assert("legacy 30s timer removed", !appSource.includes("30000") && !appSource.includes("30.0s"));
+assert("spin radar button removed", !/spin-btn|SPIN RADAR/i.test(appSource) && !/spin-btn|SPIN RADAR/i.test(htmlSource));
+assert("launch button removed", !/launch-btn|>LAUNCH</i.test(appSource) && !/launch-btn|>LAUNCH</i.test(htmlSource));
+assert("fuel selection auto-spins radar", /function placeBet[\s\S]*spinReel\(\)/.test(appSource));
+assert("radar lock auto-starts the question", /function spinReel[\s\S]*startQuestion\(\)/.test(appSource));
+assert("how-to copy describes auto-spin and 20s", /auto-spins/.test(appSource) && /20 seconds/.test(appSource));
+assert("miss headline is Landed among the stars", appSource.includes("Landed among the stars"));
+assert("miss headline drops SIGNAL LOST and +0", !/SIGNAL LOST/.test(appSource) && !/SIGNAL LOST · \+0/.test(appSource) && !/Signal lost \+0/i.test(appSource));
+assert("sound defaults on unless stored mute", /return localStorage.getItem\(MUTE_KEY\) === "1"/.test(audioSource));
+assert("iOS playback audio session is requested", /audioSession\.type = "playback"/.test(audioSource));
+assert("audio unlock listens for touch and pointer gestures", /touchstart/.test(audioSource) && /pointerdown/.test(audioSource));
+assert("turning sound on plays a confirmation chime", /soundOnChime/.test(appSource) && /export function soundOnChime/.test(audioSource));
+assert("HTML audio fallback exists for mobile playback", /playsInline/.test(audioSource) && /data:audio\/wav/.test(audioSource));
 
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed) process.exit(1);

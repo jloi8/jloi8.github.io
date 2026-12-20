@@ -26,6 +26,7 @@ import {
   reelTick,
   rocketThruster,
   setMuted,
+  soundOnChime,
   timerTick,
   unlockAudio,
 } from "./audio.js";
@@ -40,6 +41,8 @@ import {
 
 const STORAGE_KEY = "make-it-to-pluto-v1";
 const PLAYER_KEY = "make-it-to-pluto-player";
+const QUESTION_MS = 20000;
+const SPIN_MS = 1100;
 
 const els = {
   dayLabel: document.getElementById("day-label"),
@@ -228,24 +231,21 @@ function renderCategory() {
   els.stage.innerHTML = `
     <p class="eyebrow">SECTOR ${state.roundIndex + 1} · ${round.category.toUpperCase()}</p>
     <h1 class="sector-title">${round.category}</h1>
-    <button class="thrust" id="spin-btn" type="button" disabled>SPIN RADAR</button>
+    <p class="howto">Pick a fuel cell. The radar auto-spins, then you have 20 seconds to answer. A miss has no penalty.</p>
   `;
-  document.getElementById("spin-btn").addEventListener("click", spinReel);
   renderTray(true);
   renderHeader();
 }
 
 function placeBet(value) {
-  if (state.phase !== "category" && state.phase !== "bet") return;
+  if (state.phase !== "category") return;
   if (state.usedChips.includes(value) || state.spinning) return;
   unlockAudio();
   chipSlam();
   hapticChip();
   state.selectedChip = value;
-  setPhase("bet");
-  renderTray(true);
-  const spinBtn = document.getElementById("spin-btn");
-  if (spinBtn) spinBtn.disabled = false;
+  renderTray(false);
+  spinReel();
 }
 
 function symbolHeight() {
@@ -265,21 +265,25 @@ function fillReelStrip() {
 }
 
 async function spinReel() {
-  if (state.phase !== "bet" || !state.selectedChip || state.spinning) return;
+  if (!state.selectedChip || state.spinning) return;
   state.spinning = true;
   setPhase("spinning");
   state.lockedDifficulty = null;
   setReelLocked(false);
   renderTray(false);
-  const spinBtn = document.getElementById("spin-btn");
-  if (spinBtn) spinBtn.disabled = true;
+  const round = currentRound();
+  els.stage.innerHTML = `
+    <p class="eyebrow">SECTOR ${state.roundIndex + 1} · ${round.category.toUpperCase()}</p>
+    <h1 class="sector-title">${round.category}</h1>
+    <p class="howto">Radar scanning…</p>
+  `;
 
-  const target = currentRound().difficulty;
+  const target = round.difficulty;
   fillReelStrip();
   const h = symbolHeight();
   const order = { easy: 0, medium: 1, hard: 2 };
-  const end = (18 + order[target]) * h;
-  const duration = 2800;
+  const end = (14 + order[target]) * h;
+  const duration = SPIN_MS;
   const startTime = performance.now();
   let lastTickAt = 0;
 
@@ -300,8 +304,8 @@ async function spinReel() {
     requestAnimationFrame(frame);
   });
 
-  els.reelStrip.style.transform = `translateY(${-(end + h * 0.28)}px)`;
-  await wait(140);
+  els.reelStrip.style.transform = `translateY(${-(end + h * 0.18)}px)`;
+  await wait(80);
   lockReel(target);
   reelLock();
   hapticLock();
@@ -309,18 +313,7 @@ async function spinReel() {
   state.spinning = false;
   state.spunCount += 1;
   renderHeader();
-  renderDecision();
-}
-
-function renderDecision() {
-  setPhase("choice");
-  els.stage.innerHTML = `
-    <div class="decision">
-      <button class="launch-btn" id="launch-btn" type="button">LAUNCH</button>
-    </div>
-  `;
-  document.getElementById("launch-btn").addEventListener("click", startQuestion);
-  renderTray(false);
+  startQuestion();
 }
 
 function startQuestion() {
@@ -331,7 +324,7 @@ function startQuestion() {
     <div class="meta-row">
       ${signalDot(round.difficulty, 8)}
       <span class="eyebrow" style="margin:0">${round.category.toUpperCase()}</span>
-      <div class="timer" id="timer">30.0s</div>
+      <div class="timer" id="timer">20.0s</div>
     </div>
     <div class="timer-bar" id="timer-bar"><i></i></div>
     <p class="prompt">${escapeHtml(round.question.prompt)}</p>
@@ -349,7 +342,11 @@ function startQuestion() {
     submitAnswer(input.value, false);
   });
   document.getElementById("skip-btn").addEventListener("click", () => submitAnswer("", true));
-  input.focus();
+  try {
+    input.focus({ preventScroll: true });
+  } catch {
+    input.focus();
+  }
   startTimer();
   updateViewport();
   renderTray(false);
@@ -357,7 +354,7 @@ function startQuestion() {
 
 function startTimer() {
   stopTimer();
-  state.deadline = performance.now() + 30000;
+  state.deadline = performance.now() + QUESTION_MS;
   const tick = () => {
     const left = Math.max(0, state.deadline - performance.now());
     const timer = document.getElementById("timer");
@@ -370,8 +367,8 @@ function startTimer() {
       return;
     }
     timer.textContent = `${(left / 1000).toFixed(1)}s`;
-    if (bar) bar.style.width = `${(left / 30000) * 100}%`;
-    if (left < 10000) {
+    if (bar) bar.style.width = `${(left / QUESTION_MS) * 100}%`;
+    if (left < 8000) {
       timer.classList.add("urgent");
       barWrap?.classList.add("urgent");
       if (left < 5000 && Math.floor(left / 250) !== state.lastTickBucket) {
@@ -449,9 +446,9 @@ function renderFeedback(milestone) {
   const last = state.roundIndex >= 7;
   const headline = result.correct
     ? `+${result.delta}${milestone ? ` · ${milestone}` : ""}`
-    : "SIGNAL LOST · +0";
+    : "Landed among the stars";
   els.stage.innerHTML = `
-    <p class="result-kicker">${result.correct ? "LOCK CONFIRMED" : "SIGNAL LOST · NO PENALTY"}</p>
+    <p class="result-kicker">${result.correct ? "LOCK CONFIRMED" : "NO PENALTY"}</p>
     <div class="result-score ${result.correct ? "hit" : "miss"}">${headline}</div>
     ${result.fuzzy ? `<div class="badge">Close spelling accepted</div>` : ""}
     <p class="answer-line">${result.correct ? `<b>${escapeHtml(result.answer)}</b>` : `<b>${escapeHtml(result.answer)}</b> · you sent ${escapeHtml(result.typed)}`}</p>
@@ -737,11 +734,14 @@ function syncMuteButton() {
 
 function bindChrome() {
   syncMuteButton();
+  els.muteBtn.addEventListener("pointerdown", () => {
+    unlockAudio();
+  });
   els.muteBtn.addEventListener("click", () => {
     unlockAudio();
     const next = !isMuted();
     setMuted(next);
-    if (!next) hardwareClick();
+    if (!next) soundOnChime();
     syncMuteButton();
   });
   document.addEventListener("click", (event) => {
