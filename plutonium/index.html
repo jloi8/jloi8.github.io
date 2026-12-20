@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1"
+    />
+    <meta name="theme-color" content="#060913" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="description" content="Plutonium — Make it to Pluto" />
+    <title>Plutonium — Make it to Pluto</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Space+Grotesk:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./css/app.css" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect fill='%23060913' width='64' height='64' rx='14'/%3E%3Ccircle cx='22' cy='34' r='10' fill='%232563EB'/%3E%3Ccircle cx='44' cy='24' r='5' fill='%23E4D7C8'/%3E%3C/svg%3E"
+    />
+  </head>
+  <body data-phase="category">
+    <div class="starfield" aria-hidden="true"></div>
+    <div id="app">
+      <header class="topbar">
+        <div>
+          <div class="brand">Plutonium</div>
+          <div class="subbrand" id="day-label">Today's flight</div>
+        </div>
+        <div class="top-actions">
+          <button class="chip-btn" id="practice-btn" type="button">Practice</button>
+          <button class="chip-btn" id="mute-btn" type="button">Sound</button>
+        </div>
+      </header>
+
+      <section class="flight-deck" id="flight-deck">
+        <svg id="solar-svg" viewBox="0 0 360 156" role="img" aria-label="Solar system trajectory"></svg>
+        <div class="telemetry">
+          <span id="round-label">RUN 1/8</span>
+          <span id="score-label">0 / 360</span>
+          <span id="planet-label">Earth</span>
+          <span class="hazards" id="counts" aria-live="polite"></span>
+        </div>
+      </section>
+
+      <section class="radar" id="radar">
+        <div class="reel-window" id="reel-window">
+          <div class="reel-strip" id="reel-strip"></div>
+        </div>
+      </section>
+
+      <main class="stage" id="stage"></main>
+      <div class="milestone hidden" id="milestone"></div>
+
+      <section class="fuel-tray" id="chip-tray" aria-label="Fuel cells"></section>
+    </div>
+
+    <div class="sheet hidden" id="practice-sheet" role="dialog" aria-modal="true" aria-labelledby="practice-title">
+      <div class="sheet-card">
+        <h2 id="practice-title">Practice flights</h2>
+        <div class="day-grid" id="day-grid"></div>
+        <button class="text-btn" id="close-practice" type="button">Back to today</button>
+      </div>
+    </div>
+
+    <canvas id="confetti" aria-hidden="true"></canvas>
+    <input id="ios-haptic" class="ios-haptic" type="checkbox" switch />
+    <script>window.PLUTONIUM_STATIC = true;</script>
+    <script type="module" src="./js/app.js"></script>
+  </body>
+</html>
