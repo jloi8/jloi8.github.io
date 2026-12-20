@@ -147,21 +147,19 @@ export function remainingAfter(board, spunCount) {
   return remaining;
 }
 
-export function scoreRound({ wager, correct, doubleDown }) {
-  if (doubleDown) {
-    return correct ? wager * 2 : -Math.round(wager * 0.5);
-  }
-  return correct ? wager : 0;
+export function scoreRound({ wager, correct }) {
+  const points = Number(wager) || 0;
+  return correct ? points : 0;
 }
 
-export function maxPossible(doubleDownWager) {
-  return BASE_MAX + (doubleDownWager || 0);
+export function maxPossible() {
+  return BASE_MAX;
 }
 
-export function wagerEfficiency(score, doubleDownWager) {
-  const max = maxPossible(doubleDownWager);
+export function wagerEfficiency(score) {
+  const max = maxPossible();
   if (max <= 0) return 0;
-  return Math.max(0, Math.round((score / max) * 1000) / 10);
+  return Math.max(0, Math.round((Math.max(0, score) / max) * 1000) / 10);
 }
 
 export const PLANETS = [
