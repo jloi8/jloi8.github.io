@@ -155,6 +155,25 @@ export function thrusterDuration(points = 10) {
   return 0.92 + t * 0.98;
 }
 
+function liftoffWav() {
+  return wavUrl("liftoff", () =>
+    encodeWav(
+      synthSamples({
+        duration: 1.12,
+        render: (time) => {
+          const attack = Math.min(1, time / 0.08);
+          const release = Math.max(0, 1 - time / 1.12);
+          const env = attack * release * release;
+          const rumble = Math.sin(2 * Math.PI * 38 * time);
+          const sub = Math.sin(2 * Math.PI * 24 * time);
+          const crackle = (Math.random() * 2 - 1) * (time < 0.18 ? 0.28 : 0.12);
+          return env * (rumble * 0.42 + sub * 0.34 + crackle);
+        },
+      }),
+    ),
+  );
+}
+
 function thrusterWav(points = 10) {
   const t = Math.max(0, Math.min(1, (Number(points) - 10) / 70));
   const key = `thruster-deep-${Math.round(t * 10)}`;
@@ -610,6 +629,70 @@ export function rocketThruster(points = 10) {
       body.stop(now + dur + 0.04);
     },
     () => playHtml(thrusterWav(points), 0.78 + t * 0.22),
+  );
+}
+
+export function rocketLiftoff() {
+  if (muted) return;
+  withAudio(
+    (ac, dest) => {
+      const now = ac.currentTime;
+      const dur = 1.12;
+
+      const noise = ac.createBufferSource();
+      noise.buffer = noiseBuffer(ac, dur + 0.08);
+      const low = ac.createBiquadFilter();
+      low.type = "lowpass";
+      low.frequency.setValueAtTime(180, now);
+      low.frequency.exponentialRampToValueAtTime(420, now + 0.16);
+      low.frequency.exponentialRampToValueAtTime(90, now + dur);
+      const high = ac.createBiquadFilter();
+      high.type = "highpass";
+      high.frequency.value = 28;
+      const noiseGain = ac.createGain();
+      noiseGain.gain.setValueAtTime(0.0001, now);
+      noiseGain.gain.exponentialRampToValueAtTime(0.46, now + 0.07);
+      noiseGain.gain.exponentialRampToValueAtTime(0.34, now + 0.42);
+      noiseGain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+      noise.connect(high);
+      high.connect(low);
+      low.connect(noiseGain);
+      noiseGain.connect(dest);
+      noise.start(now);
+      noise.stop(now + dur + 0.04);
+
+      const rumble = ac.createOscillator();
+      rumble.type = "sawtooth";
+      rumble.frequency.setValueAtTime(42, now);
+      rumble.frequency.exponentialRampToValueAtTime(26, now + dur);
+      const rumbleFilter = ac.createBiquadFilter();
+      rumbleFilter.type = "lowpass";
+      rumbleFilter.frequency.value = 110;
+      const rumbleGain = envGain(ac, dest, now, 0.34, 0.05, dur);
+      rumble.connect(rumbleFilter);
+      rumbleFilter.connect(rumbleGain);
+      rumble.start(now);
+      rumble.stop(now + dur + 0.04);
+
+      const sub = ac.createOscillator();
+      sub.type = "sine";
+      sub.frequency.setValueAtTime(28, now);
+      const subGain = envGain(ac, dest, now, 0.3, 0.06, dur);
+      sub.connect(subGain);
+      sub.start(now);
+      sub.stop(now + dur + 0.03);
+
+      const crackle = ac.createBufferSource();
+      crackle.buffer = noiseBuffer(ac, 0.2);
+      const crackleFilter = ac.createBiquadFilter();
+      crackleFilter.type = "bandpass";
+      crackleFilter.frequency.value = 980;
+      const crackleGain = envGain(ac, dest, now, 0.18, 0.004, 0.16);
+      crackle.connect(crackleFilter);
+      crackleFilter.connect(crackleGain);
+      crackle.start(now);
+    },
+    () => playHtml(liftoffWav(), 1),
   );
 }
 

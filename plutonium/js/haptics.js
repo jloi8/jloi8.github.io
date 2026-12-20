@@ -44,3 +44,7 @@ export function hapticMiss() {
 export function hapticChip() {
   haptic(14);
 }
+
+export function hapticLiftoff() {
+  haptic([18, 24, 28, 24, 46]);
+}
