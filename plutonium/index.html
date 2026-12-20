@@ -6,7 +6,7 @@
       name="viewport"
       content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, interactive-widget=resizes-content"
     />
-    <meta name="theme-color" content="#0a1018" />
+    <meta name="theme-color" content="#1b1448" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -15,24 +15,23 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;800&family=Share+Tech+Mono&family=Space+Grotesk:wght@500;600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Silkscreen:wght@400;700&family=Space+Mono:wght@400;700&display=swap"
       rel="stylesheet"
     />
     <link rel="stylesheet" href="./css/app.css" />
     <link
       rel="icon"
-      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect fill='%230a1018' width='64' height='64' rx='8'/%3E%3Crect x='6' y='6' width='52' height='52' rx='6' fill='none' stroke='%237d8b9c' stroke-width='3'/%3E%3Ccircle cx='24' cy='36' r='10' fill='%232a6adf'/%3E%3Ccircle cx='44' cy='24' r='5' fill='%23e8d7b0'/%3E%3C/svg%3E"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Crect width='16' height='16' fill='%231b1448'/%3E%3Crect x='3' y='8' width='6' height='6' fill='%235aa4ff'/%3E%3Crect x='4' y='9' width='2' height='2' fill='%2352e396'/%3E%3Crect x='10' y='4' width='3' height='2' fill='%23fff8e7'/%3E%3Crect x='13' y='4' width='2' height='2' fill='%23ff6b9d'/%3E%3C/svg%3E"
     />
   </head>
   <body data-phase="category">
     <div class="starfield" aria-hidden="true"></div>
-    <div class="scanlines" aria-hidden="true"></div>
     <div id="app">
       <header class="topbar">
         <button class="brand-btn" id="home-logo" type="button" aria-label="Return to today's flight">
           <span class="brand-mark" aria-hidden="true"></span>
           <span class="brand-copy">
-            <span class="brand">Plutonium</span>
+            <span class="brand">PLUTONIUM</span>
             <span class="subbrand" id="day-label">Today's flight</span>
           </span>
         </button>
@@ -44,7 +43,7 @@
 
       <section class="flight-deck" id="flight-deck">
         <div class="hud-well">
-          <svg id="solar-svg" viewBox="0 0 360 168" role="img" aria-label="Solar system trajectory"></svg>
+          <svg id="solar-svg" viewBox="0 0 360 168" role="img" aria-label="Solar system trajectory" shape-rendering="crispEdges"></svg>
         </div>
         <div class="telemetry">
           <span id="round-label">RUN 1/8</span>

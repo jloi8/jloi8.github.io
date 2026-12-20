@@ -11,6 +11,7 @@ export const TRACK = [
 ];
 
 const DEEP_SPACE = [350, 42];
+const OUTLINE = "#0e0929";
 
 function lerp(a, b, t) {
   return a + (b - a) * t;
@@ -43,152 +44,325 @@ export function orbitPathD(score = 0) {
 }
 
 function labelY(name, y, index) {
-  if (name === "Saturn") return y - 30;
-  if (name === "Jupiter") return y + 34;
-  if (name === "Earth") return y + 30;
+  if (name === "Saturn") return y - 32;
+  if (name === "Jupiter") return y + 36;
+  if (name === "Earth") return y + 32;
   if (name === "Pluto") return y + 28;
-  return index % 2 === 0 ? y + 30 : y - 20;
+  return index % 2 === 0 ? y + 30 : y - 22;
+}
+
+function rect(x, y, w, h, fill) {
+  return `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}"/>`;
+}
+
+function sprite(rows, palette, ox, oy, scale = 2) {
+  let out = "";
+  for (let r = 0; r < rows.length; r += 1) {
+    const row = rows[r];
+    for (let c = 0; c < row.length; c += 1) {
+      const fill = palette[row[c]];
+      if (!fill) continue;
+      out += rect(ox + c * scale, oy + r * scale, scale, scale, fill);
+    }
+  }
+  return out;
+}
+
+function starPlus(x, y, color, cls) {
+  return `
+    <g class="pixel-star ${cls}" transform="translate(${x} ${y})">
+      ${rect(2, 0, 2, 2, color)}
+      ${rect(0, 2, 6, 2, color)}
+      ${rect(2, 4, 2, 2, color)}
+    </g>`;
+}
+
+function starDot(x, y, size, color, cls) {
+  return `<rect class="pixel-star ${cls}" x="${x}" y="${y}" width="${size}" height="${size}" fill="${color}"/>`;
+}
+
+function starfieldMarkup() {
+  return `
+    ${starDot(18, 10, 2, "#fff8e7", "twinkle-a")}
+    ${starDot(46, 28, 2, "#ffe9a0", "twinkle-b")}
+    ${starDot(72, 8, 2, "#5ce1e6", "twinkle-c")}
+    ${starDot(108, 18, 2, "#fff8e7", "twinkle-a")}
+    ${starDot(146, 8, 2, "#ffe9a0", "twinkle-b")}
+    ${starDot(176, 24, 2, "#fff8e7", "twinkle-c")}
+    ${starDot(214, 10, 2, "#5ce1e6", "twinkle-a")}
+    ${starDot(248, 22, 2, "#fff8e7", "twinkle-b")}
+    ${starDot(286, 8, 2, "#ffe9a0", "twinkle-c")}
+    ${starDot(322, 18, 2, "#fff8e7", "twinkle-a")}
+    ${starDot(348, 36, 2, "#5ce1e6", "twinkle-b")}
+    ${starDot(12, 52, 2, "#ffe9a0", "twinkle-c")}
+    ${starDot(58, 148, 2, "#fff8e7", "twinkle-a")}
+    ${starDot(102, 156, 2, "#5ce1e6", "twinkle-b")}
+    ${starDot(168, 150, 2, "#ffe9a0", "twinkle-c")}
+    ${starDot(228, 154, 2, "#fff8e7", "twinkle-a")}
+    ${starDot(274, 146, 2, "#5ce1e6", "twinkle-b")}
+    ${starDot(330, 152, 2, "#ffe9a0", "twinkle-c")}
+    ${starPlus(92, 12, "#fff8e7", "twinkle-b")}
+    ${starPlus(198, 6, "#ffe9a0", "twinkle-a")}
+    ${starPlus(304, 28, "#5ce1e6", "twinkle-c")}
+    ${starPlus(24, 132, "#fff8e7", "twinkle-a")}
+    ${starPlus(340, 118, "#ffe9a0", "twinkle-b")}
+  `;
+}
+
+const PLANET_PALETTE = {
+  K: OUTLINE,
+  B: "#5aa4ff",
+  N: "#3b6dff",
+  L: "#8aecff",
+  G: "#52e396",
+  E: "#7af0b0",
+  R: "#ff6b5a",
+  M: "#ff9a7a",
+  D: "#c4453a",
+  J: "#ffd94a",
+  C: "#fff1c2",
+  O: "#ffb347",
+  P: "#ff6b9d",
+  S: "#ffe08a",
+  U: "#5ce1e6",
+  I: "#b8fff6",
+  T: "#3ec8d0",
+  V: "#5b6cff",
+  W: "#8aa0ff",
+  Z: "#3a4ad6",
+  A: "#7c83fd",
+  F: "#fff8e7",
+  H: "#f0dcc8",
+  Q: "#d7c4b0",
+  Y: "#ffd94a",
+};
+
+const EARTH_ROWS = [
+  "......KKKKK......",
+  "....KKLBBBBKK....",
+  "...KLGGBBBBBBK...",
+  "..KBBGGGGBBBBBK..",
+  ".KBBBGGGBBBBGGBK.",
+  "KBBBBBBBBGGBBBBBK",
+  "KBBBBBBBGGBBBBBBK",
+  "KNBBBBBBBBBBBBBBK",
+  "KNNBBBBBBBBBBBBBK",
+  ".KNNNBBBBBBBBBBK.",
+  "..KNNNBBBBBBBBK..",
+  "...KKNNBBBBBKK...",
+  ".....KKKKKKK.....",
+];
+
+const MARS_ROWS = [
+  "....KKKKK....",
+  "..KKMMMMMKK..",
+  ".KMMRRRRRMMK.",
+  "KMRRDDRRRRRMK",
+  "KRRRRRRRDDRRK",
+  "KRRDDRRRRRRRK",
+  ".KRRRRRRRRRK.",
+  "..KKRRRRRKK..",
+  "....KKKKK....",
+];
+
+const JUPITER_ROWS = [
+  "......KKKKK......",
+  "....KKCCCCCKK....",
+  "...KCCCCCCCCCK...",
+  "..KJJJJJJJJJJJK..",
+  ".KOOOOOOOOOOOOOK.",
+  "KOOOOOPPPPOOOOOOK",
+  "KSSSSSSSSSSSSSSSK",
+  "KOOOOOOOOOOOOOOOK",
+  ".KJJJJJJJJJJJJJK.",
+  "..KOOOOOOOOOOOK..",
+  "...KKOOOOOOOKK...",
+  ".....KKKKKKK.....",
+];
+
+const SATURN_ROWS = [
+  ".......KKKKK.......",
+  ".....KKCCCCCKK.....",
+  "....KCCCCCCCCCK....",
+  "...KJJJJJJJJJJJK...",
+  "..KJJJJJJJJJJJJJK..",
+  "..KSSSSSSSSSSSSSK..",
+  "...KJJJJJJJJJJJK...",
+  "....KKJJJJJJJKK....",
+  "......KKKKKKK......",
+];
+
+const URANUS_ROWS = [
+  ".....KKKKK.....",
+  "...KKIIIIKKK...",
+  "..KIIIIIIIIK...",
+  ".KUUUUUUUUUUK..",
+  "KUUUUUUUUUUUUK.",
+  "KUUUUUUUUUUUUK.",
+  ".KTTTTTTTTTTK..",
+  "..KTTTTTTTTK...",
+  "...KKTTTTKKK...",
+  ".....KKKKK.....",
+];
+
+const NEPTUNE_ROWS = [
+  ".....KKKKK.....",
+  "...KKWWWWKKK...",
+  "..KWWWWWWWWK...",
+  ".KVVVVVVVVVVK..",
+  "KVVVAAAAAAVVVK.",
+  "KVVVVVVVVVVVVK.",
+  ".KZZZZZZZZZZK..",
+  "..KZZZZZZZZK...",
+  "...KKZZZZKKK...",
+  ".....KKKKK.....",
+];
+
+const PLUTO_ROWS = [
+  "....KKKKK....",
+  "..KKFFFFFKK..",
+  ".KFFHHHHHHFK.",
+  "KFFHHHHHHHHK.",
+  "KHHPPHHPPHHK.",
+  "KHHPPPPPPHHK.",
+  ".KHHPPPPHHK..",
+  "..KHHPPHHK...",
+  "...KKHHKK....",
+  "....KKKK.....",
+];
+
+function spriteAt(rows, x, y, scale = 2) {
+  const w = rows[0].length * scale;
+  const h = rows.length * scale;
+  return sprite(rows, PLANET_PALETTE, Math.round(x - w / 2), Math.round(y - h / 2), scale);
 }
 
 function planetArt(name, x, y, lit) {
-  const dim = lit ? 1 : 0.46;
-  const glowColor =
-    name === "Earth"
-      ? "#4ea2ff"
-      : name === "Mars"
-        ? "#e07a4a"
-        : name === "Jupiter"
-          ? "#e0a85a"
-          : name === "Saturn"
-            ? "#e8d08a"
-            : name === "Uranus"
-              ? "#7eddd6"
-              : name === "Neptune"
-                ? "#4c74ff"
-                : "#f4ede4";
-  const glowR = name === "Jupiter" ? 24 : name === "Saturn" ? 26 : name === "Earth" ? 18 : 16;
-  const glow = `<circle cx="${x}" cy="${y}" r="${glowR}" fill="${glowColor}" opacity="${lit ? 0.2 : 0.08}"/>`;
+  const dim = lit ? 1 : 0.78;
 
   if (name === "Earth") {
     return `
-      <g class="planet ${lit ? "lit" : ""}" data-planet="Earth" opacity="${dim}">
-        ${glow}
-        <circle cx="${x}" cy="${y}" r="14.2" fill="none" stroke="#9ad4ff" stroke-width="1.4" opacity=".28"/>
-        <circle cx="${x}" cy="${y}" r="12.6" fill="url(#earth)"/>
-        <path d="M${x - 7.2} ${y - 2.2}c3.5-4.6 8.2-3.3 9.2 1.2 2.3 1.3 1.3 5.6-2.2 5.8-4.5 1-8.2-2.3-7-7z" fill="#3DDC97" opacity=".94"/>
-        <path d="M${x + 1.1} ${y + 3.1}c2.3-1.3 5.6 0 5.6 3.3-2.3 2.3-5.6 1.3-5.6-3.3z" fill="#2FBF71" opacity=".9"/>
-        <ellipse cx="${x - 3.6}" cy="${y - 4.6}" rx="3.8" ry="1.9" fill="#fff" opacity=".34"/>
-        <circle cx="${x + 15.5}" cy="${y - 8.5}" r="2.3" fill="url(#moon)"/>
+      <g class="planet ${lit ? "lit" : ""}" data-planet="Earth" opacity="${dim}" shape-rendering="crispEdges">
+        ${spriteAt(EARTH_ROWS, x, y, 2)}
       </g>`;
   }
   if (name === "Mars") {
     return `
-      <g class="planet ${lit ? "lit" : ""}" data-planet="Mars" opacity="${dim}">
-        ${glow}
-        <circle cx="${x}" cy="${y}" r="10.4" fill="none" stroke="#ffb089" stroke-width="1.1" opacity=".22"/>
-        <circle cx="${x}" cy="${y}" r="9.2" fill="url(#mars)"/>
-        <circle cx="${x - 2.3}" cy="${y + 1.3}" r="1.7" fill="#8A2E1C" opacity=".58"/>
-        <circle cx="${x + 2.7}" cy="${y - 1.7}" r="1.25" fill="#8A2E1C" opacity=".48"/>
-        <ellipse cx="${x - 2.3}" cy="${y - 3.3}" rx="2.5" ry="1.25" fill="#fff" opacity=".28"/>
+      <g class="planet ${lit ? "lit" : ""}" data-planet="Mars" opacity="${dim}" shape-rendering="crispEdges">
+        ${spriteAt(MARS_ROWS, x, y, 2)}
       </g>`;
   }
   if (name === "Jupiter") {
     return `
-      <g class="planet ${lit ? "lit" : ""}" data-planet="Jupiter" opacity="${dim}">
-        ${glow}
-        <clipPath id="jupClip"><circle cx="${x}" cy="${y}" r="16.8"/></clipPath>
-        <circle cx="${x}" cy="${y}" r="16.8" fill="url(#jupiter)"/>
-        <g clip-path="url(#jupClip)">
-          <rect x="${x - 18}" y="${y - 10.2}" width="36" height="3.5" fill="#E8B56A" opacity=".58"/>
-          <rect x="${x - 18}" y="${y - 3.5}" width="36" height="2.9" fill="#C9843A" opacity=".52"/>
-          <rect x="${x - 18}" y="${y + 3.1}" width="36" height="3.7" fill="#F0C98A" opacity=".48"/>
-          <rect x="${x - 18}" y="${y + 9.6}" width="36" height="2.7" fill="#B56A2E" opacity=".42"/>
-          <ellipse cx="${x + 4.5}" cy="${y + 2.3}" rx="3.9" ry="2.4" fill="#C4512C"/>
-        </g>
-        <ellipse cx="${x - 5.5}" cy="${y - 6.5}" rx="4.5" ry="2.3" fill="#fff" opacity=".26"/>
-        <circle cx="${x + 20}" cy="${y + 8}" r="1.7" fill="#d9c4a0"/>
+      <g class="planet ${lit ? "lit" : ""}" data-planet="Jupiter" opacity="${dim}" shape-rendering="crispEdges">
+        ${spriteAt(JUPITER_ROWS, x, y, 2)}
       </g>`;
   }
   if (name === "Saturn") {
     return `
-      <g class="planet ${lit ? "lit" : ""}" data-planet="Saturn" opacity="${dim}">
-        ${glow}
-        <ellipse cx="${x}" cy="${y}" rx="23.2" ry="7.1" fill="none" stroke="#c9b27a" stroke-width="3.1" transform="rotate(-18 ${x} ${y})" opacity=".55"/>
-        <ellipse cx="${x}" cy="${y}" rx="22.2" ry="6.8" fill="none" stroke="#E8D7A2" stroke-width="2.5" transform="rotate(-18 ${x} ${y})" opacity=".94"/>
-        <circle cx="${x}" cy="${y}" r="12.6" fill="url(#saturn)"/>
-        <ellipse cx="${x}" cy="${y}" rx="22.2" ry="6.8" fill="none" stroke="#F4E7BE" stroke-width="1.35" transform="rotate(-18 ${x} ${y})" opacity=".58" stroke-dasharray="20 24"/>
-        <ellipse cx="${x - 3.3}" cy="${y - 4.5}" rx="3.7" ry="1.75" fill="#fff" opacity=".28"/>
+      <g class="planet ${lit ? "lit" : ""}" data-planet="Saturn" opacity="${dim}" shape-rendering="crispEdges">
+        ${rect(x - 26, y - 4, 52, 2, OUTLINE)}
+        ${rect(x - 24, y - 2, 48, 6, "#ffe9a0")}
+        ${rect(x - 26, y + 4, 52, 2, OUTLINE)}
+        ${rect(x - 22, y, 10, 2, "#ffd94a")}
+        ${rect(x + 12, y, 10, 2, "#ffd94a")}
+        ${spriteAt(SATURN_ROWS, x, y, 2)}
       </g>`;
   }
   if (name === "Uranus") {
     return `
-      <g class="planet ${lit ? "lit" : ""}" data-planet="Uranus" opacity="${dim}">
-        ${glow}
-        <ellipse cx="${x}" cy="${y}" rx="15" ry="3.7" fill="none" stroke="#B9F3F0" stroke-width="1.35" transform="rotate(78 ${x} ${y})" opacity=".76"/>
-        <circle cx="${x}" cy="${y}" r="10.7" fill="url(#uranus)"/>
-        <ellipse cx="${x - 2.9}" cy="${y - 3.9}" rx="3.1" ry="1.45" fill="#fff" opacity=".32"/>
+      <g class="planet ${lit ? "lit" : ""}" data-planet="Uranus" opacity="${dim}" shape-rendering="crispEdges">
+        ${spriteAt(URANUS_ROWS, x, y, 2)}
       </g>`;
   }
   if (name === "Neptune") {
     return `
-      <g class="planet ${lit ? "lit" : ""}" data-planet="Neptune" opacity="${dim}">
-        ${glow}
-        <circle cx="${x}" cy="${y}" r="11.6" fill="none" stroke="#8fb4ff" stroke-width="1.15" opacity=".24"/>
-        <circle cx="${x}" cy="${y}" r="10.4" fill="url(#neptune)"/>
-        <ellipse cx="${x - 2.7}" cy="${y - 3.5}" rx="2.9" ry="1.35" fill="#fff" opacity=".28"/>
-        <path d="M${x - 5.5} ${y + 1.3}c3.3 2.3 8.8 2.3 12.2 0" fill="none" stroke="#7EA2FF" stroke-width="1.15" opacity=".5"/>
+      <g class="planet ${lit ? "lit" : ""}" data-planet="Neptune" opacity="${dim}" shape-rendering="crispEdges">
+        ${spriteAt(NEPTUNE_ROWS, x, y, 2)}
       </g>`;
   }
   return `
-    <g class="planet ${lit ? "lit" : ""}" data-planet="Pluto" opacity="${dim}">
-      ${glow}
-      <circle cx="${x}" cy="${y}" r="13.8" fill="#E8EEF8" opacity=".12"/>
-      <circle cx="${x}" cy="${y}" r="7.2" fill="url(#pluto)"/>
-      <circle cx="${x + 2.5}" cy="${y - 1.6}" r="1.65" fill="#C9B7A4" opacity=".74"/>
-      <ellipse cx="${x - 1.9}" cy="${y - 2.5}" rx="2.1" ry="1.05" fill="#fff" opacity=".4"/>
-      <circle cx="${x + 11}" cy="${y - 7}" r="2.1" fill="#cfc3b4" opacity=".8"/>
+    <g class="planet ${lit ? "lit" : ""}" data-planet="Pluto" opacity="${dim}" shape-rendering="crispEdges">
+      ${spriteAt(PLUTO_ROWS, x, y, 2)}
     </g>`;
 }
+
+const ASTRO_PALETTE = {
+  K: OUTLINE,
+  W: "#fff8e7",
+  C: "#5ce1e6",
+  S: "#b8fff6",
+  B: "#7c83fd",
+  G: "#ffd94a",
+  P: "#ff6b9d",
+};
+
+const ASTRO_ROWS = [
+  ".....KKKKKK.....",
+  "....KWWWWWWK....",
+  "...KWWWWWWWWK...",
+  "..KWWCCCCCCWWK..",
+  "..KWCCSSCCCCWK..",
+  "..KWCCCCCCCCWK..",
+  "..KWWCCCCCCWWK..",
+  "...KWWWWWWWWK...",
+  "....KWWWWWWK....",
+  "...KKWWWWWWKK...",
+  "..KWWWWWWWWWWK..",
+  "..KWBWWWWWWBWK..",
+  "..KWWWWWWWWWWK..",
+  "...KWWWWWWWWK...",
+  "....KWKKKKWK....",
+  "....KWK..KWK....",
+  "....KKK..KKK....",
+];
 
 function astronautMarkup() {
   return `
-    <g id="astronaut" class="astronaut" transform="translate(18 22)">
+    <g id="astronaut" class="astronaut" transform="translate(8 10)" shape-rendering="crispEdges">
       <g class="astronaut-bob">
-        <ellipse cx="11" cy="28.5" rx="7.5" ry="2.1" fill="#000" opacity=".22"/>
-        <rect x="14.6" y="13.2" width="5.2" height="8.4" rx="1.4" fill="#8b97a8"/>
-        <rect x="15.4" y="14.2" width="3.6" height="2.1" rx=".6" fill="#3ee0ff" opacity=".7"/>
-        <rect x="6.2" y="12.4" width="10.4" height="12.6" rx="3.4" fill="#d7dee8"/>
-        <rect x="7.4" y="13.6" width="8" height="7.2" rx="2.6" fill="#1a3148"/>
-        <ellipse cx="10.2" cy="16.4" rx="2.4" ry="1.5" fill="#7fe7ff" opacity=".55"/>
-        <circle cx="11.4" cy="10.2" r="6.1" fill="#e8eef6"/>
-        <circle cx="11.4" cy="10.4" r="4.5" fill="#16324a"/>
-        <ellipse cx="10.1" cy="9.2" rx="2.1" ry="1.3" fill="#9af0ff" opacity=".7"/>
-        <rect x="8.1" y="23.6" width="3.1" height="5.2" rx="1.2" fill="#c5ced8"/>
-        <rect x="12.2" y="23.6" width="3.1" height="5.2" rx="1.2" fill="#c5ced8"/>
-        <rect x="4.4" y="15.2" width="2.6" height="6.4" rx="1.2" fill="#d7dee8"/>
-        <rect x="16.2" y="15.4" width="2.6" height="6.2" rx="1.2" fill="#d7dee8"/>
-        <circle cx="17.6" cy="22.4" r="1.1" fill="#ffb020" opacity=".85"/>
+        ${sprite(ASTRO_ROWS, ASTRO_PALETTE, 0, 0, 2)}
+        ${rect(26, 20, 4, 10, OUTLINE)}
+        ${rect(28, 22, 4, 8, "#7c83fd")}
+        ${rect(28, 24, 4, 2, "#5ce1e6")}
+        ${rect(30, 30, 2, 2, "#ffd94a")}
       </g>
     </g>`;
 }
 
+const SHIP_PALETTE = {
+  K: OUTLINE,
+  W: "#fff8e7",
+  R: "#ff6b9d",
+  C: "#5ce1e6",
+  S: "#b8fff6",
+  G: "#ffd94a",
+};
+
+const SHIP_ROWS = [
+  "..........KK..",
+  "........KKRRK.",
+  "......KKRRRRRK",
+  ".KKKKKWWWWWWCK",
+  "KWWWWWWWWWWWCK",
+  "KWWWWWWWWWWWSK",
+  "KWWWWWWWWWWWCK",
+  ".KKKKKWWWWWWCK",
+  "......KKRRRRRK",
+  "........KKRRK.",
+  "..........KK..",
+];
+
 function shipMarkup() {
   return `
-    <g id="ship" class="ship">
+    <g id="ship" class="ship" shape-rendering="crispEdges">
       <g class="ship-plume" opacity="0">
-        <ellipse class="plume-outer" cx="-16.5" cy="0" rx="8.4" ry="3.4" fill="#ffb020" opacity=".55"/>
-        <ellipse class="plume-mid" cx="-13.4" cy="0" rx="5.2" ry="2.2" fill="#ffe08a" opacity=".8"/>
-        <ellipse class="plume-core" cx="-10.8" cy="0" rx="2.6" ry="1.2" fill="#fff6d2"/>
+        ${rect(-24, -4, 4, 8, "#ff8a3a")}
+        ${rect(-20, -6, 4, 12, "#ffd94a")}
+        ${rect(-16, -4, 4, 8, "#fff8e7")}
+        ${rect(-28, -2, 4, 4, "#ff6b9d")}
       </g>
-      <path d="M-8.6 -5.1 L-2.4 0 L-8.6 5.1 L-11.2 0 Z" fill="#7f93a8"/>
-      <path d="M-8.2 -4.2 L-3.2 0 L-8.2 4.2 L-10.2 0 Z" fill="#c5d2e0"/>
-      <ellipse cx="0.4" cy="0" rx="10.2" ry="4.1" fill="#e8eef6"/>
-      <ellipse cx="0.4" cy="0" rx="10.2" ry="4.1" fill="none" stroke="#1a2433" stroke-width=".8"/>
-      <path d="M-6.4 -3.6 L8.6 -2.2 L8.6 2.2 L-6.4 3.6 Z" fill="#9aabbd" opacity=".35"/>
-      <rect x="3.2" y="-1.7" width="4.4" height="3.4" rx="1.2" fill="#1d4f78"/>
-      <rect x="3.7" y="-1.2" width="3.3" height="2.4" rx=".8" fill="#3ee0ff"/>
-      <circle cx="-1.4" cy="0" r="1.15" fill="#ffb020"/>
-      <path d="M8.8 -1.5 L13.4 0 L8.8 1.5 Z" fill="#f0c14a"/>
+      ${sprite(SHIP_ROWS, SHIP_PALETTE, -14, -11, 2)}
     </g>`;
 }
 
@@ -204,75 +378,15 @@ export function solarSystemMarkup(litScore = 0) {
   }).join("");
 
   return `
-    <defs>
-      <linearGradient id="orbitGlow" x1="0" y1="0" x2="1" y2="0">
-        <stop offset="0%" stop-color="#3ee0ff" stop-opacity=".25"/>
-        <stop offset="55%" stop-color="#f0c14a" stop-opacity=".8"/>
-        <stop offset="100%" stop-color="#3dff9a" stop-opacity=".45"/>
-      </linearGradient>
-      <linearGradient id="trailGlow" x1="0" y1="0" x2="1" y2="0">
-        <stop offset="0%" stop-color="#3ee0ff"/>
-        <stop offset="100%" stop-color="#f0c14a"/>
-      </linearGradient>
-      <radialGradient id="earth" cx="35%" cy="30%" r="70%">
-        <stop offset="0%" stop-color="#8fd4ff"/>
-        <stop offset="55%" stop-color="#2563EB"/>
-        <stop offset="100%" stop-color="#0B1F4D"/>
-      </radialGradient>
-      <radialGradient id="moon" cx="35%" cy="30%" r="70%">
-        <stop offset="0%" stop-color="#f4f7ff"/>
-        <stop offset="100%" stop-color="#8b93a3"/>
-      </radialGradient>
-      <radialGradient id="mars" cx="35%" cy="30%" r="70%">
-        <stop offset="0%" stop-color="#F0A07A"/>
-        <stop offset="60%" stop-color="#C4512C"/>
-        <stop offset="100%" stop-color="#6B2416"/>
-      </radialGradient>
-      <radialGradient id="jupiter" cx="35%" cy="30%" r="70%">
-        <stop offset="0%" stop-color="#F6D7A2"/>
-        <stop offset="55%" stop-color="#D89A4A"/>
-        <stop offset="100%" stop-color="#8A4E1E"/>
-      </radialGradient>
-      <radialGradient id="saturn" cx="35%" cy="30%" r="70%">
-        <stop offset="0%" stop-color="#F8E7B0"/>
-        <stop offset="60%" stop-color="#D4B56A"/>
-        <stop offset="100%" stop-color="#8A6A2E"/>
-      </radialGradient>
-      <radialGradient id="uranus" cx="35%" cy="30%" r="70%">
-        <stop offset="0%" stop-color="#D9FFFB"/>
-        <stop offset="60%" stop-color="#7EDDD6"/>
-        <stop offset="100%" stop-color="#2A7C86"/>
-      </radialGradient>
-      <radialGradient id="neptune" cx="35%" cy="30%" r="70%">
-        <stop offset="0%" stop-color="#8FB4FF"/>
-        <stop offset="55%" stop-color="#2F5BFF"/>
-        <stop offset="100%" stop-color="#132A7A"/>
-      </radialGradient>
-      <radialGradient id="pluto" cx="35%" cy="30%" r="70%">
-        <stop offset="0%" stop-color="#FFFFFF"/>
-        <stop offset="55%" stop-color="#E4D7C8"/>
-        <stop offset="100%" stop-color="#8E8378"/>
-      </radialGradient>
-      <filter id="shipGlow" x="-80%" y="-80%" width="260%" height="260%">
-        <feGaussianBlur stdDeviation="1.6" result="blur"/>
-        <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
-      </filter>
-    </defs>
-    <rect x="0" y="0" width="360" height="168" fill="#071018"/>
-    <circle cx="52" cy="18" r="1" fill="#F5D76E" opacity=".5"/>
-    <circle cx="118" cy="14" r=".8" fill="#F8FAFF" opacity=".4"/>
-    <circle cx="168" cy="22" r="1.1" fill="#A78BFA" opacity=".35"/>
-    <circle cx="214" cy="12" r=".7" fill="#F8FAFF" opacity=".45"/>
-    <circle cx="268" cy="20" r="1" fill="#7fe7ff" opacity=".4"/>
-    <circle cx="312" cy="16" r=".8" fill="#F5D76E" opacity=".4"/>
-    <circle cx="344" cy="28" r="1.1" fill="#F5D76E" opacity=".45"/>
-    <circle cx="348" cy="48" r=".8" fill="#F8FAFF" opacity=".35"/>
+    <rect x="0" y="0" width="360" height="168" fill="#261d68"/>
+    <rect x="0" y="0" width="360" height="56" fill="#312682"/>
+    <rect x="0" y="112" width="360" height="56" fill="#1b1448"/>
+    ${starfieldMarkup()}
     ${astronautMarkup()}
-    <path id="orbit-path" d="${path}" fill="none" stroke="rgba(180,210,230,.16)" stroke-width="7" stroke-linecap="round"/>
-    <path d="${path}" fill="none" stroke="url(#orbitGlow)" stroke-width="1.7" stroke-linecap="round" opacity=".85"/>
-    <path id="orbit-trail" d="${path}" fill="none" stroke="url(#trailGlow)" stroke-width="2.6" stroke-linecap="round"/>
+    <path id="orbit-path" d="${path}" fill="none" stroke="#7c83fd" stroke-width="2" stroke-dasharray="3 5" stroke-linecap="square" opacity=".7"/>
+    <path id="orbit-trail" d="${path}" fill="none" stroke="#ffd94a" stroke-width="3" stroke-linecap="square"/>
     ${planets}
-    <g filter="url(#shipGlow)">${shipMarkup()}</g>
+    ${shipMarkup()}
   `;
 }
 
@@ -344,7 +458,7 @@ export function applyFlightProgress(svg, score, { thrusting = false } = {}) {
   PLANETS.forEach((planet) => {
     const lit = score >= planet.score;
     svg.querySelectorAll(`[data-planet="${planet.name}"]`).forEach((node) => {
-      node.setAttribute("opacity", lit ? "1" : "0.46");
+      node.setAttribute("opacity", lit ? "1" : "0.78");
       node.classList.toggle("lit", lit);
     });
   });

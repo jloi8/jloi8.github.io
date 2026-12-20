@@ -764,8 +764,9 @@ function burstConfetti() {
     y: canvas.height / 3,
     vx: (Math.random() - 0.5) * 9,
     vy: Math.random() * -7 - 2,
-    color: ["#3ee0ff", "#3dff9a", "#f0c14a", "#ff6b7a", "#eef4fb"][Math.floor(Math.random() * 5)],
-    size: 3 + Math.random() * 3,
+    color: ["#5ce1e6", "#52e396", "#ffd94a", "#ff6b9d", "#fff8e7", "#7c83fd"][Math.floor(Math.random() * 6)],
+    size: 4 + Math.floor(Math.random() * 3) * 2,
+    star: Math.random() > 0.55,
   }));
   let frames = 0;
   function draw() {
@@ -775,7 +776,16 @@ function burstConfetti() {
       b.y += b.vy;
       b.vy += 0.2;
       ctx.fillStyle = b.color;
-      ctx.fillRect(b.x, b.y, b.size, b.size);
+      const s = b.size;
+      const x = Math.round(b.x);
+      const y = Math.round(b.y);
+      if (b.star) {
+        ctx.fillRect(x + s, y, s, s);
+        ctx.fillRect(x, y + s, s * 3, s);
+        ctx.fillRect(x + s, y + s * 2, s, s);
+      } else {
+        ctx.fillRect(x, y, s, s);
+      }
     });
     frames += 1;
     if (frames < 64) requestAnimationFrame(draw);
