@@ -18,7 +18,7 @@
   --safe-top: env(safe-area-inset-top, 0px);
   --vvh: 100dvh;
   --vv-top: 0px;
-  --reel-h: 58px;
+  --reel-h: 32px;
   --hud: "Press Start 2P", monospace;
   --display: "Press Start 2P", monospace;
   --body: "Silkscreen", "Space Mono", monospace;
@@ -30,16 +30,16 @@
 html, body {
   margin: 0;
   width: 100%;
-  height: 100%;
-  overflow: hidden;
+  min-height: 100%;
+  overflow-x: hidden;
+  overflow-y: auto;
   color: var(--text);
   font-family: var(--body);
   background: #1b1448;
 }
 
 body {
-  position: fixed;
-  inset: 0;
+  position: relative;
   min-height: var(--vvh);
 }
 
@@ -141,18 +141,19 @@ body {
 button, input { font: inherit; }
 
 #app {
-  position: fixed;
+  position: relative;
   top: var(--vv-top);
   left: 50%;
   transform: translateX(-50%);
   width: min(430px, 100%);
-  height: var(--vvh);
-  padding: calc(14px + var(--safe-top)) 12px calc(16px + var(--safe-bottom));
+  min-height: var(--vvh);
+  height: auto;
+  padding: calc(8px + var(--safe-top)) 12px calc(10px + var(--safe-bottom));
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
-  gap: 12px;
-  overflow: hidden;
+  justify-content: flex-start;
+  gap: 8px;
+  overflow: visible;
   background: linear-gradient(180deg, #312682, #261d68 42%, #1b1448);
   box-shadow:
     0 0 0 3px #fff8e7,
@@ -165,9 +166,10 @@ button, input { font: inherit; }
   align-items: center;
   gap: 8px;
   flex: 0 0 auto;
+  flex-shrink: 0;
   position: relative;
   z-index: 25;
-  padding: 6px 2px 8px;
+  padding: 2px 2px 4px;
 }
 
 .brand-btn {
@@ -255,23 +257,23 @@ button, input { font: inherit; }
 }
 
 .flight-deck {
-  flex: 0 1 auto;
-  min-height: 0;
+  flex: 0 0 auto;
+  flex-shrink: 0;
+  min-height: auto;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
 }
 
 .hud-well {
   position: relative;
   overflow: hidden;
-  flex: 1 1 auto;
-  min-height: 196px;
-  max-height: 248px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 10px 8px 12px;
+  flex: 0 0 auto;
+  flex-shrink: 0;
+  min-height: 0;
+  max-height: none;
+  display: block;
+  padding: 0;
   background: #261d68;
   border: 3px solid #fff8e7;
   box-shadow:
@@ -283,8 +285,10 @@ button, input { font: inherit; }
   display: block;
   width: 100%;
   height: auto;
-  max-height: 100%;
-  aspect-ratio: 360 / 220;
+  max-width: 100%;
+  max-height: none;
+  aspect-ratio: 360 / 128;
+  flex-shrink: 0;
   image-rendering: pixelated;
   shape-rendering: crispEdges;
 }
@@ -326,13 +330,14 @@ button, input { font: inherit; }
   display: flex;
   align-items: center;
   flex-wrap: nowrap;
-  gap: 6px 7px;
+  gap: 6px;
   flex: 0 0 auto;
+  flex-shrink: 0;
   margin-top: 0;
-  padding: 10px 8px;
+  padding: 6px 7px;
   color: var(--muted);
   font-family: "Silkscreen", monospace;
-  font-size: 0.62rem;
+  font-size: 0.58rem;
   letter-spacing: 0.01em;
   background: var(--panel);
   border: 2px solid #fff8e7;
@@ -346,6 +351,8 @@ button, input { font: inherit; }
   color: var(--cyan);
   flex: 1 1 auto;
   min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .hazards {
@@ -372,11 +379,12 @@ button, input { font: inherit; }
   display: flex;
   justify-content: center;
   flex: 0 0 auto;
+  flex-shrink: 0;
 }
 
 .reel-bezel {
-  width: min(320px, 100%);
-  padding: 5px;
+  width: 100%;
+  padding: 3px;
   background: var(--panel);
   border: 3px solid #fff8e7;
   box-shadow:
@@ -413,31 +421,31 @@ button, input { font: inherit; }
 .radar-face {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
 }
 
 .radar-face span {
   display: block;
   color: var(--muted);
   font-family: var(--hud);
-  font-size: 0.48rem;
+  font-size: 0.42rem;
   letter-spacing: 0.08em;
 }
 
 .radar-face strong {
   display: block;
   font-family: var(--display);
-  font-size: 0.62rem;
+  font-size: 0.52rem;
   letter-spacing: 0.06em;
 }
 
 .radar-badge {
   display: inline-block;
-  padding: 6px 8px;
+  padding: 3px 6px;
   border: 2px solid #fff8e7;
   box-shadow: 2px 2px 0 var(--shadow);
   font-family: var(--hud);
-  font-size: 0.52rem;
+  font-size: 0.46rem;
   color: var(--ink);
 }
 
@@ -452,13 +460,14 @@ button, input { font: inherit; }
 .radar-face.hard strong { color: var(--crimson); }
 
 .stage {
-  flex: 0 1 auto;
+  flex: 0 0 auto;
+  flex-shrink: 0;
   display: flex;
   flex-direction: column;
   justify-content: flex-start;
-  min-height: 0;
-  padding: 12px 12px 14px;
-  overflow: auto;
+  min-height: auto;
+  padding: 10px 10px 12px;
+  overflow: visible;
   background: var(--panel);
   border: 3px solid #fff8e7;
   box-shadow:
@@ -493,7 +502,7 @@ button, input { font: inherit; }
 
 .primary-btn {
   width: 100%;
-  padding: 14px 12px;
+  padding: 12px 10px;
   background: var(--gold);
   color: var(--ink);
   font-family: var(--display);
@@ -504,7 +513,7 @@ button, input { font: inherit; }
 }
 
 .skip-btn {
-  padding: 12px 8px;
+  padding: 10px 8px;
   background: var(--peri);
   color: var(--ivory);
   font-family: var(--hud);
@@ -532,7 +541,7 @@ button, input { font: inherit; }
 .timer-bar {
   width: 100%;
   height: 8px;
-  margin: 0 0 12px;
+  margin: 0 0 8px;
   background: #120c32;
   overflow: hidden;
   border: 2px solid #7c83fd;
@@ -559,17 +568,17 @@ button, input { font: inherit; }
 }
 
 .prompt {
-  margin: 0 0 12px;
+  margin: 0 0 8px;
   font-family: var(--read);
-  font-size: 1.02rem;
-  line-height: 1.45;
+  font-size: 0.95rem;
+  line-height: 1.4;
   font-weight: 700;
 }
 
 .answer-input {
   width: 100%;
   border: 2px solid #7c83fd;
-  padding: 12px;
+  padding: 10px;
   background: #120c32;
   color: var(--text);
   font-family: var(--read);
@@ -586,7 +595,7 @@ button, input { font: inherit; }
   display: grid;
   grid-template-columns: 0.7fr 1.3fr;
   gap: 8px;
-  margin-top: 10px;
+  margin-top: 8px;
 }
 
 .result-score {
@@ -628,14 +637,15 @@ button, input { font: inherit; }
 .fuel-tray {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: 10px;
+  gap: 8px;
   margin-top: 0;
   padding: 2px 1px 4px;
   flex: 0 0 auto;
+  flex-shrink: 0;
 }
 
 .fuel {
-  min-height: 58px;
+  min-height: 46px;
   border: 2px solid #fff8e7;
   background: var(--peri);
   color: var(--ivory);
@@ -828,31 +838,15 @@ button, input { font: inherit; }
 
 body.keyboard-up .flight-deck,
 body.keyboard-up .fuel-tray { display: none; }
-body.keyboard-up { --reel-h: 52px; }
-body.keyboard-up #app { gap: 8px; padding-top: calc(10px + var(--safe-top)); }
-body.keyboard-up .stage { flex: 1 1 auto; }
+body.keyboard-up { --reel-h: 32px; }
+body.keyboard-up #app { gap: 6px; padding-top: calc(8px + var(--safe-top)); }
+body.keyboard-up .stage { flex: 0 0 auto; }
 
 body[data-phase="results"] .radar,
 body[data-phase="results"] .fuel-tray { display: none; }
 
 body[data-phase="results"] .stage {
-  flex: 1 1 auto;
-}
-
-body[data-phase="question"] .hud-well,
-body[data-phase="spinning"] .hud-well {
-  max-height: 220px;
-  min-height: 176px;
-}
-
-body[data-phase="feedback"] .hud-well {
-  max-height: 236px;
-}
-
-body[data-phase="category"] .hud-well {
-  min-height: 252px;
-  max-height: 268px;
-  padding: 14px 8px 16px;
+  flex: 1 0 auto;
 }
 
 .launchpad {
@@ -1079,6 +1073,13 @@ body[data-phase="category"] .hud-well {
     animation: none;
     transition: none;
   }
+}
+
+@media (max-height: 700px) {
+  #app { gap: 6px; padding-top: calc(6px + var(--safe-top)); padding-bottom: calc(8px + var(--safe-bottom)); }
+  .flight-deck { gap: 6px; }
+  .stage { padding: 8px 10px 10px; }
+  .prompt { font-size: 0.9rem; }
 }
 
 @media (min-width: 700px) {

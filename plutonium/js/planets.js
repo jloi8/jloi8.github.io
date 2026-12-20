@@ -1,16 +1,16 @@
 import { PLANETS } from "./board.js";
 
 export const TRACK = [
-  [30, 118],
-  [80, 70],
-  [134, 108],
-  [190, 56],
-  [244, 98],
-  [298, 60],
-  [336, 88],
+  [30, 78],
+  [80, 42],
+  [134, 72],
+  [190, 34],
+  [244, 68],
+  [298, 38],
+  [336, 62],
 ];
 
-const DEEP_SPACE = [350, 42];
+const DEEP_SPACE = [350, 26];
 const OUTLINE = "#0e0929";
 
 function lerp(a, b, t) {
@@ -44,11 +44,11 @@ export function orbitPathD(score = 0) {
 }
 
 function labelY(name, y, index) {
-  if (name === "Saturn") return y - 32;
-  if (name === "Jupiter") return y + 36;
-  if (name === "Earth") return y + 32;
-  if (name === "Pluto") return y + 28;
-  return index % 2 === 0 ? y + 30 : y - 22;
+  if (name === "Saturn") return y - 16;
+  if (name === "Jupiter") return y + 20;
+  if (name === "Earth") return y + 20;
+  if (name === "Pluto") return y + 18;
+  return index % 2 === 0 ? y + 18 : y - 14;
 }
 
 function rect(x, y, w, h, fill) {
@@ -83,29 +83,29 @@ function starDot(x, y, size, color, cls) {
 
 function starfieldMarkup() {
   return `
-    ${starDot(18, 10, 2, "#fff8e7", "twinkle-a")}
-    ${starDot(46, 28, 2, "#ffe9a0", "twinkle-b")}
-    ${starDot(72, 8, 2, "#5ce1e6", "twinkle-c")}
-    ${starDot(108, 18, 2, "#fff8e7", "twinkle-a")}
-    ${starDot(146, 8, 2, "#ffe9a0", "twinkle-b")}
-    ${starDot(176, 24, 2, "#fff8e7", "twinkle-c")}
-    ${starDot(214, 10, 2, "#5ce1e6", "twinkle-a")}
-    ${starDot(248, 22, 2, "#fff8e7", "twinkle-b")}
-    ${starDot(286, 8, 2, "#ffe9a0", "twinkle-c")}
-    ${starDot(322, 18, 2, "#fff8e7", "twinkle-a")}
-    ${starDot(348, 36, 2, "#5ce1e6", "twinkle-b")}
-    ${starDot(12, 52, 2, "#ffe9a0", "twinkle-c")}
-    ${starDot(58, 148, 2, "#fff8e7", "twinkle-a")}
-    ${starDot(102, 156, 2, "#5ce1e6", "twinkle-b")}
-    ${starDot(168, 150, 2, "#ffe9a0", "twinkle-c")}
-    ${starDot(228, 154, 2, "#fff8e7", "twinkle-a")}
-    ${starDot(274, 146, 2, "#5ce1e6", "twinkle-b")}
-    ${starDot(330, 152, 2, "#ffe9a0", "twinkle-c")}
-    ${starPlus(92, 12, "#fff8e7", "twinkle-b")}
-    ${starPlus(198, 6, "#ffe9a0", "twinkle-a")}
-    ${starPlus(304, 28, "#5ce1e6", "twinkle-c")}
-    ${starPlus(24, 132, "#fff8e7", "twinkle-a")}
-    ${starPlus(340, 118, "#ffe9a0", "twinkle-b")}
+    ${starDot(18, 8, 2, "#fff8e7", "twinkle-a")}
+    ${starDot(46, 22, 2, "#ffe9a0", "twinkle-b")}
+    ${starDot(72, 6, 2, "#5ce1e6", "twinkle-c")}
+    ${starDot(108, 14, 2, "#fff8e7", "twinkle-a")}
+    ${starDot(146, 6, 2, "#ffe9a0", "twinkle-b")}
+    ${starDot(176, 18, 2, "#fff8e7", "twinkle-c")}
+    ${starDot(214, 8, 2, "#5ce1e6", "twinkle-a")}
+    ${starDot(248, 16, 2, "#fff8e7", "twinkle-b")}
+    ${starDot(286, 6, 2, "#ffe9a0", "twinkle-c")}
+    ${starDot(322, 14, 2, "#fff8e7", "twinkle-a")}
+    ${starDot(348, 26, 2, "#5ce1e6", "twinkle-b")}
+    ${starDot(12, 40, 2, "#ffe9a0", "twinkle-c")}
+    ${starDot(58, 112, 2, "#fff8e7", "twinkle-a")}
+    ${starDot(102, 118, 2, "#5ce1e6", "twinkle-b")}
+    ${starDot(168, 114, 2, "#ffe9a0", "twinkle-c")}
+    ${starDot(228, 116, 2, "#fff8e7", "twinkle-a")}
+    ${starDot(274, 110, 2, "#5ce1e6", "twinkle-b")}
+    ${starDot(330, 114, 2, "#ffe9a0", "twinkle-c")}
+    ${starPlus(92, 8, "#fff8e7", "twinkle-b")}
+    ${starPlus(198, 4, "#ffe9a0", "twinkle-a")}
+    ${starPlus(304, 20, "#5ce1e6", "twinkle-c")}
+    ${starPlus(24, 100, "#fff8e7", "twinkle-a")}
+    ${starPlus(340, 92, "#ffe9a0", "twinkle-b")}
   `;
 }
 
@@ -319,7 +319,7 @@ const ASTRO_ROWS = [
 
 function astronautMarkup() {
   return `
-    <g id="astronaut" class="astronaut" transform="translate(8 10)" shape-rendering="crispEdges">
+    <g id="astronaut" class="astronaut" transform="translate(6 4)" shape-rendering="crispEdges">
       <g class="astronaut-bob">
         ${sprite(ASTRO_ROWS, ASTRO_PALETTE, 0, 0, 2)}
         ${rect(26, 20, 4, 10, OUTLINE)}
@@ -378,34 +378,32 @@ export function solarSystemMarkup(litScore = 0) {
   }).join("");
 
   return `
-    <rect x="0" y="0" width="360" height="220" fill="#261d68"/>
-    <rect x="0" y="0" width="360" height="74" fill="#312682"/>
-    <rect x="0" y="146" width="360" height="74" fill="#1b1448"/>
-    ${starDot(22, 8, 2, "#fff8e7", "twinkle-b")}
-    ${starDot(64, 18, 2, "#5ce1e6", "twinkle-a")}
-    ${starDot(118, 6, 2, "#ffe9a0", "twinkle-c")}
-    ${starDot(188, 16, 2, "#fff8e7", "twinkle-b")}
-    ${starDot(246, 8, 2, "#5ce1e6", "twinkle-a")}
-    ${starDot(312, 18, 2, "#ffe9a0", "twinkle-c")}
-    ${starDot(338, 6, 2, "#fff8e7", "twinkle-b")}
-    ${starPlus(148, 10, "#ffe9a0", "twinkle-a")}
-    ${starPlus(278, 12, "#5ce1e6", "twinkle-c")}
-    ${starDot(18, 204, 2, "#5ce1e6", "twinkle-a")}
-    ${starDot(76, 210, 2, "#fff8e7", "twinkle-b")}
-    ${starDot(142, 202, 2, "#ffe9a0", "twinkle-c")}
-    ${starDot(208, 212, 2, "#5ce1e6", "twinkle-a")}
-    ${starDot(266, 206, 2, "#fff8e7", "twinkle-b")}
-    ${starDot(324, 200, 2, "#ffe9a0", "twinkle-c")}
-    ${starPlus(48, 188, "#fff8e7", "twinkle-b")}
-    ${starPlus(300, 186, "#ffe9a0", "twinkle-a")}
-    <g transform="translate(0 26)">
-      ${starfieldMarkup()}
-      ${astronautMarkup()}
-      <path id="orbit-path" d="${path}" fill="none" stroke="#7c83fd" stroke-width="2" stroke-dasharray="3 5" stroke-linecap="square" opacity=".7"/>
-      <path id="orbit-trail" d="${path}" fill="none" stroke="#ffd94a" stroke-width="3" stroke-linecap="square"/>
-      ${planets}
-      ${shipMarkup()}
-    </g>
+    <rect x="0" y="0" width="360" height="128" fill="#261d68"/>
+    <rect x="0" y="0" width="360" height="42" fill="#312682"/>
+    <rect x="0" y="86" width="360" height="42" fill="#1b1448"/>
+    ${starDot(22, 6, 2, "#fff8e7", "twinkle-b")}
+    ${starDot(64, 14, 2, "#5ce1e6", "twinkle-a")}
+    ${starDot(118, 4, 2, "#ffe9a0", "twinkle-c")}
+    ${starDot(188, 12, 2, "#fff8e7", "twinkle-b")}
+    ${starDot(246, 6, 2, "#5ce1e6", "twinkle-a")}
+    ${starDot(312, 14, 2, "#ffe9a0", "twinkle-c")}
+    ${starDot(338, 4, 2, "#fff8e7", "twinkle-b")}
+    ${starPlus(148, 8, "#ffe9a0", "twinkle-a")}
+    ${starPlus(278, 10, "#5ce1e6", "twinkle-c")}
+    ${starDot(18, 118, 2, "#5ce1e6", "twinkle-a")}
+    ${starDot(76, 122, 2, "#fff8e7", "twinkle-b")}
+    ${starDot(142, 116, 2, "#ffe9a0", "twinkle-c")}
+    ${starDot(208, 122, 2, "#5ce1e6", "twinkle-a")}
+    ${starDot(266, 118, 2, "#fff8e7", "twinkle-b")}
+    ${starDot(324, 114, 2, "#ffe9a0", "twinkle-c")}
+    ${starPlus(48, 108, "#fff8e7", "twinkle-b")}
+    ${starPlus(300, 106, "#ffe9a0", "twinkle-a")}
+    ${starfieldMarkup()}
+    ${astronautMarkup()}
+    <path id="orbit-path" d="${path}" fill="none" stroke="#7c83fd" stroke-width="2" stroke-dasharray="3 5" stroke-linecap="square" opacity=".7"/>
+    <path id="orbit-trail" d="${path}" fill="none" stroke="#ffd94a" stroke-width="3" stroke-linecap="square"/>
+    ${planets}
+    ${shipMarkup()}
   `;
 }
 

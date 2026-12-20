@@ -1,5 +1,5 @@
 import { QUESTIONS } from "./questions.js";
-import { matchAnswer } from "./matcher.js";
+import { resolveAnswer, timeoutAnswer } from "./grade.js";
 import {
   CHIPS,
   RAMPS,
@@ -11,7 +11,6 @@ import {
   practiceSeed,
   puzzleNumber,
   remainingAfter,
-  scoreRound,
 } from "./board.js";
 import { radarMarkup, signalDot } from "./icons.js";
 import { launchpadSceneMarkup, liftoffFxMarkup } from "./launchpad.js";
@@ -44,7 +43,7 @@ import {
 
 const STORAGE_KEY = "make-it-to-pluto-v1";
 const PLAYER_KEY = "make-it-to-pluto-player";
-const QUESTION_MS = 20000;
+const QUESTION_MS = Math.max(250, Number(globalThis.PLUTONIUM_QUESTION_MS) || 20000);
 const SPIN_MS = 2000;
 
 const els = {
@@ -96,6 +95,7 @@ const state = {
   lastTickBucket: null,
   solarLitScore: null,
   liftoffTimer: null,
+  answerLocked: false,
 };
 
 function playerId() {
@@ -386,6 +386,7 @@ async function startQuestion() {
     submitAnswer(input.value, false);
   });
   document.getElementById("skip-btn").addEventListener("click", () => submitAnswer("", true));
+  state.answerLocked = false;
   setPhase("question");
   try {
     input.focus({ preventScroll: true });
@@ -410,7 +411,10 @@ function startTimer() {
     if (!timer) return;
     if (left <= 0) {
       timer.textContent = "0s";
-      submitAnswer("", true, true);
+      const input = document.getElementById("answer-input");
+      const typed = timeoutAnswer(input?.value);
+      if (typed) submitAnswer(typed, false, true);
+      else submitAnswer("", true, true);
       return;
     }
     const seconds = Math.max(1, Math.ceil(left / 1000));
@@ -450,32 +454,34 @@ function crossedPlanet(before, after) {
 }
 
 function submitAnswer(raw, skipped, timedOut = false) {
-  if (state.phase !== "question") return;
+  if (state.phase !== "question" || state.answerLocked) return;
+  state.answerLocked = true;
   stopTimer();
   setKeyboardMode(false);
   const input = document.getElementById("answer-input");
   input?.blur();
   const round = currentRound();
-  const typed = String(raw || "").trim();
-  const match = skipped || !typed ? { correct: false, fuzzy: false } : matchAnswer(typed, round.question);
-  const delta = scoreRound({
+  const graded = resolveAnswer({
+    raw,
+    skipped,
+    timedOut,
+    question: round.question,
     wager: state.selectedChip,
-    correct: match.correct,
   });
   const before = state.score;
-  state.score = Math.max(0, before + Math.max(0, delta));
-  if (match.correct) state.hits += 1;
+  state.score = Math.max(0, before + Math.max(0, graded.delta));
+  if (graded.correct) state.hits += 1;
   state.usedChips.push(state.selectedChip);
   state.results.push({
     round: state.roundIndex + 1,
     category: round.category,
     difficulty: round.difficulty,
     wager: state.selectedChip,
-    typed: typed || (timedOut ? "(timeout)" : "(skipped)"),
+    typed: graded.recorded,
     answer: round.question.answer,
-    correct: match.correct,
-    fuzzy: match.fuzzy,
-    delta,
+    correct: graded.correct,
+    fuzzy: graded.fuzzy,
+    delta: graded.delta,
     funFact: round.question.funFact,
   });
   const milestone = crossedPlanet(before, state.score);
@@ -484,7 +490,7 @@ function submitAnswer(raw, skipped, timedOut = false) {
     state.solarLitScore = null;
     ensureSolar(state.score);
   }
-  if (match.correct) animateShip(state.displayScore, Math.max(0, state.score), Math.max(10, delta));
+  if (graded.correct) animateShip(state.displayScore, Math.max(0, state.score), Math.max(10, graded.delta));
   else {
     state.displayScore = state.score;
     applyFlightProgress(els.solarSvg, state.displayScore, { thrusting: false });
@@ -822,6 +828,7 @@ function resetRun() {
   state.thrusting = false;
   state.solarLitScore = null;
   state.shipAnim = null;
+  state.answerLocked = false;
 }
 
 function goHome() {
