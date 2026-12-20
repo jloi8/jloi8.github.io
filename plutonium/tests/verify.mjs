@@ -1,12 +1,16 @@
-import { readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { spawn } from "node:child_process";
+import { createReadStream, existsSync, readFileSync, statSync } from "node:fs";
+import { createServer } from "node:http";
+import { dirname, extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { matchAnswer } from "../js/matcher.js";
+import { resolveAnswer, timeoutAnswer } from "../js/grade.js";
 import {
   BASE_MAX,
   maxPossible,
   scoreRound,
 } from "../js/board.js";
+import { QUESTIONS } from "../js/questions.js";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const appSource = readFileSync(join(root, "js/app.js"), "utf8");
@@ -17,6 +21,7 @@ const planetsSource = readFileSync(join(root, "js/planets.js"), "utf8");
 const boardSource = readFileSync(join(root, "js/board.js"), "utf8");
 const launchpadSource = readFileSync(join(root, "js/launchpad.js"), "utf8");
 const hapticsSource = readFileSync(join(root, "js/haptics.js"), "utf8");
+const gradeSource = readFileSync(join(root, "js/grade.js"), "utf8");
 
 let failed = 0;
 let passed = 0;
@@ -168,7 +173,7 @@ assert("flight log omits fuel efficiency", !/FUEL EFF/.test(appSource) && !/% fu
 console.log("\n== Timer, flow, and audio defaults ==");
 assert("timeout miss awards 0", scoreRound({ wager: 40, correct: false }) === 0);
 assert("timeout leaves score unchanged", 30 + scoreRound({ wager: 80, correct: false }) === 30);
-assert("question timer is 20 seconds", /QUESTION_MS\s*=\s*20000/.test(appSource));
+assert("question timer is 20 seconds", /PLUTONIUM_QUESTION_MS\) \|\| 20000/.test(appSource) || /QUESTION_MS\s*=\s*20000/.test(appSource));
 assert("question HUD starts at 20s", appSource.includes(">20s<") || appSource.includes('"20s"') || /id="timer">20s</.test(appSource));
 assert("timer uses whole seconds", /Math\.ceil\(left \/ 1000\)/.test(appSource) && !appSource.includes("20.0s") && !appSource.includes("toFixed(1)"));
 assert("legacy 30s timer removed", !appSource.includes("30000") && !appSource.includes("30.0s"));
@@ -214,6 +219,278 @@ assert("reduced motion skips the liftoff travel", /prefers-reduced-motion/.test(
 assert("finished liftoff removes the overlay", /function finishLiftoff[\s\S]*hideLaunchpad\(\)/.test(appSource) && /function hideLaunchpad[\s\S]*classList\.add\("hidden"\)/.test(appSource));
 assert("logo still returns to today's round after liftoff", /function goHome[\s\S]*hideLaunchpad\(\)/.test(appSource) && /homeLogo\.addEventListener\("click", goHome\)/.test(appSource));
 assert("HUD still says Ready for lift off at Earth", appSource.includes("Ready for lift off") && htmlSource.includes("Ready for lift off"));
+
+console.log("\n== Timer expiry auto-submit ==");
+const mozzarella = { answer: "Mozzarella", acceptedAliases: ["buffalo mozzarella"] };
+assert("timeout helper trims typed input", timeoutAnswer("  Mozzarella  ") === "Mozzarella");
+assert("timeout helper treats whitespace as blank", timeoutAnswer("   ") === "");
+
+const timeoutExact = resolveAnswer({
+  raw: timeoutAnswer("Mozzarella"),
+  skipped: false,
+  timedOut: true,
+  question: mozzarella,
+  wager: 40,
+});
+assert("timer expiry with a correct typed answer auto-submits and scores points", timeoutExact.correct && timeoutExact.delta === 40 && timeoutExact.recorded === "Mozzarella");
+
+const timeoutFuzzy = resolveAnswer({
+  raw: timeoutAnswer("Mozzarela"),
+  skipped: false,
+  timedOut: true,
+  question: mozzarella,
+  wager: 30,
+});
+assert("timer expiry with a fuzzy typed answer auto-submits and scores points", timeoutFuzzy.correct && timeoutFuzzy.fuzzy && timeoutFuzzy.delta === 30);
+
+const timeoutWrong = resolveAnswer({
+  raw: timeoutAnswer("Cheddar"),
+  skipped: false,
+  timedOut: true,
+  question: mozzarella,
+  wager: 50,
+});
+assert("timer expiry with a wrong typed answer auto-submits as wrong", !timeoutWrong.correct && timeoutWrong.delta === 0 && timeoutWrong.recorded === "Cheddar");
+
+const timeoutBlank = resolveAnswer({
+  raw: timeoutAnswer("   "),
+  skipped: true,
+  timedOut: true,
+  question: mozzarella,
+  wager: 20,
+});
+assert("timer expiry with blank input treats it as a timeout/miss", timeoutBlank.unanswered && !timeoutBlank.correct && timeoutBlank.delta === 0 && timeoutBlank.recorded === "(timeout)");
+
+assert("timer expiry reads the live answer input", /timeoutAnswer\(input\?\.value\)/.test(appSource) && /getElementById\("answer-input"\)/.test(appSource));
+assert("timer expiry auto-submits typed text through submitAnswer", /if \(typed\) submitAnswer\(typed, false, true\)/.test(appSource));
+assert("blank timer expiry still records a timeout miss", /else submitAnswer\("", true, true\)/.test(appSource));
+assert("submit path locks against double submission", /state\.answerLocked/.test(appSource) && /if \(state\.phase !== "question" \|\| state\.answerLocked\) return/.test(appSource));
+assert("grading helper uses the same matcher and scoring path", /matchAnswer/.test(gradeSource) && /scoreRound/.test(gradeSource));
+
+console.log("\n== Compact mobile layout guards ==");
+assert("stacked sections refuse to shrink", /\.flight-deck \{[\s\S]*flex-shrink:\s*0/.test(cssSource) && /\.radar \{[\s\S]*flex-shrink:\s*0/.test(cssSource) && /\.stage \{[\s\S]*flex-shrink:\s*0/.test(cssSource) && /\.fuel-tray \{[\s\S]*flex-shrink:\s*0/.test(cssSource) && /\.telemetry \{[\s\S]*flex-shrink:\s*0/.test(cssSource));
+assert("planet svg uses a compact full-width viewBox", /viewBox="0 0 360 128"/.test(htmlSource) && /aspect-ratio:\s*360 \/ 128/.test(cssSource) && /height="128"/.test(planetsSource));
+assert("question card is not a clipped inner scroller", /\.stage \{[\s\S]*overflow:\s*visible/.test(cssSource) && !/\.stage \{[\s\S]*overflow:\s*auto/.test(cssSource));
+assert("short viewports can use normal document scrolling", /overflow-y:\s*auto/.test(cssSource) && /min-height:\s*var\(--vvh\)/.test(cssSource));
+
+const MIME = {
+  ".html": "text/html; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".mjs": "text/javascript; charset=utf-8",
+  ".svg": "image/svg+xml",
+  ".png": "image/png",
+};
+
+function fuzzyTypo(question) {
+  if (!question?.answer) return "";
+  const chars = [...question.answer];
+  for (let i = chars.length - 1; i >= 0; i -= 1) {
+    if (!/[a-z]/i.test(chars[i])) continue;
+    const next = chars[i].toLowerCase() === "a" ? "e" : "a";
+    const guess = `${chars.slice(0, i).join("")}${next}${chars.slice(i + 1).join("")}`;
+    const matched = matchAnswer(guess, question);
+    if (matched.correct && matched.fuzzy) return guess;
+  }
+  return "";
+}
+
+function chromePath() {
+  return [
+    process.env.CHROME_PATH,
+    "/usr/local/bin/google-chrome",
+    "/usr/bin/google-chrome",
+    "/usr/bin/google-chrome-stable",
+    "/usr/bin/chromium",
+    "/usr/bin/chromium-browser",
+  ].find((path) => path && existsSync(path));
+}
+
+function startStaticServer() {
+  const siteRoot = join(root, "..");
+  const server = createServer((req, res) => {
+    const url = new URL(req.url || "/", "http://127.0.0.1");
+    let filePath = join(siteRoot, decodeURIComponent(url.pathname));
+    if (url.pathname.endsWith("/")) filePath = join(filePath, "index.html");
+    if (!filePath.startsWith(siteRoot) || !existsSync(filePath) || !statSync(filePath).isFile()) {
+      res.writeHead(404);
+      res.end("not found");
+      return;
+    }
+    res.writeHead(200, { "content-type": MIME[extname(filePath)] || "application/octet-stream" });
+    createReadStream(filePath).pipe(res);
+  });
+  return new Promise((resolve) => {
+    server.listen(0, "127.0.0.1", () => resolve(server));
+  });
+}
+
+async function withChrome(run) {
+  const executable = chromePath();
+  if (!executable) {
+    assert("headless Chrome is available for timer flow tests", false, "Chrome/Chromium not found");
+    return;
+  }
+  const port = 9222 + Math.floor(Math.random() * 200);
+  const chrome = spawn(executable, [
+    "--headless=new",
+    "--disable-gpu",
+    "--no-sandbox",
+    `--remote-debugging-port=${port}`,
+    "--user-data-dir=/tmp/plutonium-verify-chrome",
+    "about:blank",
+  ], { stdio: "ignore" });
+  try {
+    let version;
+    for (let i = 0; i < 40; i += 1) {
+      try {
+        version = await fetch(`http://127.0.0.1:${port}/json/version`).then((res) => res.json());
+        break;
+      } catch {
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      }
+    }
+    if (!version?.webSocketDebuggerUrl) throw new Error("Chrome debugger did not start");
+    await run(port);
+  } finally {
+    chrome.kill("SIGKILL");
+  }
+}
+
+async function openPage(port, url, questionMs) {
+  const target = await fetch(`http://127.0.0.1:${port}/json/new?${encodeURIComponent(url)}`, { method: "PUT" }).then((res) => res.json());
+  const ws = new WebSocket(target.webSocketDebuggerUrl);
+  await new Promise((resolve, reject) => {
+    ws.addEventListener("open", resolve);
+    ws.addEventListener("error", reject);
+  });
+  let nextId = 0;
+  const pending = new Map();
+  ws.addEventListener("message", (event) => {
+    const msg = JSON.parse(event.data);
+    if (msg.id && pending.has(msg.id)) {
+      const { resolve, reject } = pending.get(msg.id);
+      pending.delete(msg.id);
+      if (msg.error) reject(new Error(msg.error.message));
+      else resolve(msg.result);
+    }
+  });
+  const send = (method, params = {}) => new Promise((resolve, reject) => {
+    const id = ++nextId;
+    pending.set(id, { resolve, reject });
+    ws.send(JSON.stringify({ id, method, params }));
+  });
+  await send("Page.enable");
+  await send("Runtime.enable");
+  await send("Page.addScriptToEvaluateOnNewDocument", {
+    source: `window.PLUTONIUM_QUESTION_MS = ${Number(questionMs)};`,
+  });
+  await send("Page.navigate", { url });
+  await send("Page.loadEventFired").catch(() => {});
+  await new Promise((resolve) => setTimeout(resolve, 250));
+  const evaluate = async (expression) => {
+    const result = await send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true });
+    if (result.exceptionDetails) throw new Error(result.exceptionDetails.text || "evaluate failed");
+    return result.result?.value;
+  };
+  return { send, evaluate, close: () => ws.close() };
+}
+
+async function enterQuestion(page) {
+  await page.evaluate(`localStorage.clear()`);
+  await page.send("Page.reload", { ignoreCache: true });
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  await page.evaluate(`
+    (async () => {
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      const launch = document.getElementById("launchpad");
+      if (launch && !launch.classList.contains("hidden")) {
+        document.getElementById("liftoff-btn").click();
+        const start = Date.now();
+        while (document.body.dataset.phase !== "category" && Date.now() - start < 4000) await wait(50);
+      }
+      document.querySelector('.fuel[data-value="40"]').click();
+      const start = Date.now();
+      while (document.body.dataset.phase !== "question" && Date.now() - start < 5000) await wait(50);
+      return document.body.dataset.phase;
+    })()
+  `);
+}
+
+async function waitForFeedback(page) {
+  return page.evaluate(`
+    (async () => {
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      const start = Date.now();
+      while (document.body.dataset.phase !== "feedback" && Date.now() - start < 4000) await wait(40);
+      const score = document.getElementById("score-label")?.textContent || "";
+      const headline = document.querySelector(".result-score")?.textContent || "";
+      const answerLine = document.querySelector(".answer-line")?.textContent || "";
+      return { phase: document.body.dataset.phase, score, headline, answerLine };
+    })()
+  `);
+}
+
+console.log("\n== Timer expiry browser flow ==");
+const server = await startStaticServer();
+const { port: httpPort } = server.address();
+const gameUrl = `http://127.0.0.1:${httpPort}/plutonium/`;
+try {
+  await withChrome(async (debugPort) => {
+    const page = await openPage(debugPort, gameUrl, 900);
+    await enterQuestion(page);
+    const answer = await page.evaluate(`
+      (() => {
+        const prompt = document.querySelector(".prompt")?.textContent || "";
+        return { prompt, phase: document.body.dataset.phase };
+      })()
+    `);
+    assert("flow reaches an active question", answer.phase === "question", JSON.stringify(answer));
+
+    const prompt = await page.evaluate(`document.querySelector(".prompt")?.textContent || ""`);
+    const current = QUESTIONS.find((row) => row.prompt === prompt);
+    assert("flow can resolve the live question answer", Boolean(current?.answer), prompt);
+
+    await page.evaluate(`document.getElementById("answer-input").value = ${JSON.stringify(current.answer)}`);
+    const correctFlow = await waitForFeedback(page);
+    const scoreAfterCorrect = Number(String(correctFlow.score).split("/")[0].trim());
+    assert("timer expiry with a correct typed answer auto-submits and scores points in the game", correctFlow.phase === "feedback" && scoreAfterCorrect === 40 && /^\+40/.test(correctFlow.headline), JSON.stringify(correctFlow));
+
+    await page.evaluate(`document.getElementById("next-btn").click()`);
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    await enterQuestion(page);
+    const fuzzyPrompt = await page.evaluate(`document.querySelector(".prompt")?.textContent || ""`);
+    const fuzzyQuestion = QUESTIONS.find((row) => row.prompt === fuzzyPrompt);
+    const fuzzyGuess = fuzzyTypo(fuzzyQuestion);
+    assert("flow can build a fuzzy guess", Boolean(fuzzyGuess), fuzzyPrompt);
+    await page.evaluate(`document.getElementById("answer-input").value = ${JSON.stringify(fuzzyGuess)}`);
+    const fuzzyFlow = await waitForFeedback(page);
+    const fuzzyScore = Number(String(fuzzyFlow.score).split("/")[0].trim());
+    assert("timer expiry with a fuzzy typed answer auto-submits and scores points in the game", fuzzyFlow.phase === "feedback" && fuzzyScore === 40 && /^\+40/.test(fuzzyFlow.headline), JSON.stringify({ fuzzyGuess, fuzzyFlow }));
+
+    await page.evaluate(`document.getElementById("next-btn")?.click()`);
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    await enterQuestion(page);
+    await page.evaluate(`document.getElementById("answer-input").value = "definitely-wrong-answer"`);
+    const wrongFlow = await waitForFeedback(page);
+    await page.evaluate(`document.querySelector(".primary-btn")?.click()`);
+    const afterDouble = await page.evaluate(`document.body.dataset.phase`);
+    assert("timer expiry with a wrong typed answer auto-submits as wrong", wrongFlow.phase === "feedback" && wrongFlow.headline === "Landed among the stars", JSON.stringify(wrongFlow));
+    assert("timer expiry does not double-submit after a wrong auto-submit", afterDouble === "feedback");
+
+    await page.evaluate(`document.getElementById("next-btn")?.click()`);
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    await enterQuestion(page);
+    await page.evaluate(`document.getElementById("answer-input").value = "   "`);
+    const blankFlow = await waitForFeedback(page);
+    assert("timer expiry with blank input treats it as a timeout/miss in the game", blankFlow.phase === "feedback" && blankFlow.headline === "Landed among the stars", JSON.stringify(blankFlow));
+    await page.close();
+  });
+} catch (error) {
+  assert("timer expiry browser flow completes", false, error.message);
+} finally {
+  server.close();
+}
 
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed) process.exit(1);
