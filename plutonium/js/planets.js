@@ -378,15 +378,34 @@ export function solarSystemMarkup(litScore = 0) {
   }).join("");
 
   return `
-    <rect x="0" y="0" width="360" height="168" fill="#261d68"/>
-    <rect x="0" y="0" width="360" height="56" fill="#312682"/>
-    <rect x="0" y="112" width="360" height="56" fill="#1b1448"/>
-    ${starfieldMarkup()}
-    ${astronautMarkup()}
-    <path id="orbit-path" d="${path}" fill="none" stroke="#7c83fd" stroke-width="2" stroke-dasharray="3 5" stroke-linecap="square" opacity=".7"/>
-    <path id="orbit-trail" d="${path}" fill="none" stroke="#ffd94a" stroke-width="3" stroke-linecap="square"/>
-    ${planets}
-    ${shipMarkup()}
+    <rect x="0" y="0" width="360" height="220" fill="#261d68"/>
+    <rect x="0" y="0" width="360" height="74" fill="#312682"/>
+    <rect x="0" y="146" width="360" height="74" fill="#1b1448"/>
+    ${starDot(22, 8, 2, "#fff8e7", "twinkle-b")}
+    ${starDot(64, 18, 2, "#5ce1e6", "twinkle-a")}
+    ${starDot(118, 6, 2, "#ffe9a0", "twinkle-c")}
+    ${starDot(188, 16, 2, "#fff8e7", "twinkle-b")}
+    ${starDot(246, 8, 2, "#5ce1e6", "twinkle-a")}
+    ${starDot(312, 18, 2, "#ffe9a0", "twinkle-c")}
+    ${starDot(338, 6, 2, "#fff8e7", "twinkle-b")}
+    ${starPlus(148, 10, "#ffe9a0", "twinkle-a")}
+    ${starPlus(278, 12, "#5ce1e6", "twinkle-c")}
+    ${starDot(18, 204, 2, "#5ce1e6", "twinkle-a")}
+    ${starDot(76, 210, 2, "#fff8e7", "twinkle-b")}
+    ${starDot(142, 202, 2, "#ffe9a0", "twinkle-c")}
+    ${starDot(208, 212, 2, "#5ce1e6", "twinkle-a")}
+    ${starDot(266, 206, 2, "#fff8e7", "twinkle-b")}
+    ${starDot(324, 200, 2, "#ffe9a0", "twinkle-c")}
+    ${starPlus(48, 188, "#fff8e7", "twinkle-b")}
+    ${starPlus(300, 186, "#ffe9a0", "twinkle-a")}
+    <g transform="translate(0 26)">
+      ${starfieldMarkup()}
+      ${astronautMarkup()}
+      <path id="orbit-path" d="${path}" fill="none" stroke="#7c83fd" stroke-width="2" stroke-dasharray="3 5" stroke-linecap="square" opacity=".7"/>
+      <path id="orbit-trail" d="${path}" fill="none" stroke="#ffd94a" stroke-width="3" stroke-linecap="square"/>
+      ${planets}
+      ${shipMarkup()}
+    </g>
   `;
 }
 
