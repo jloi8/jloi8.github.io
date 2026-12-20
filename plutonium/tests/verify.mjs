@@ -15,6 +15,8 @@ const htmlSource = readFileSync(join(root, "index.html"), "utf8");
 const cssSource = readFileSync(join(root, "css/app.css"), "utf8");
 const planetsSource = readFileSync(join(root, "js/planets.js"), "utf8");
 const boardSource = readFileSync(join(root, "js/board.js"), "utf8");
+const launchpadSource = readFileSync(join(root, "js/launchpad.js"), "utf8");
+const hapticsSource = readFileSync(join(root, "js/haptics.js"), "utf8");
 
 let failed = 0;
 let passed = 0;
@@ -192,6 +194,26 @@ assert("thruster duration scales from a deep 10-point burn", /export function th
 assert("orbit progress uses curved SVG path dash", /orbit-trail/.test(planetsSource) && /strokeDashoffset/.test(planetsSource) && /getPointAtLength/.test(planetsSource));
 assert("64-bit astronaut is in the flight deck", /id="astronaut"/.test(planetsSource) && /astronaut-bob/.test(cssSource));
 assert("visualViewport pins the mobile layout", /visualViewport/.test(appSource) && /--vvh/.test(cssSource) && /--vv-top/.test(cssSource));
+
+console.log("\n== Launchpad intro and liftoff ==");
+assert("launchpad intro markup is present", /id="launchpad"/.test(htmlSource) && /id="liftoff-btn"/.test(htmlSource));
+assert("intro title and tagline are cute and short", htmlSource.includes("PLUTONIUM") && htmlSource.includes("Make it to Pluto"));
+assert("single intro CTA is READY FOR LIFT OFF", htmlSource.includes("READY FOR LIFT OFF") && /id="liftoff-btn"/.test(htmlSource));
+assert("intro has no extra how-to paragraphs", !/auto-spins/.test(htmlSource) && !/20 seconds/.test(htmlSource) && !/how to play/i.test(htmlSource));
+assert("fresh daily shows the launchpad intro", /function showLaunchpad/.test(appSource) && /showLaunchpad\(\)/.test(appSource) && /todayHasSavedRun/.test(appSource));
+assert("returning daily runs skip the intro", /todayHasSavedRun/.test(appSource) && /dailyResult/.test(appSource) && /dailyStarted/.test(appSource));
+assert("tapping READY FOR LIFT OFF starts the liftoff", /beginLiftoff/.test(appSource) && /liftoffBtn\.addEventListener\("click"/.test(appSource));
+assert("liftoff unlocks audio on the user gesture", /function beginLiftoff[\s\S]*unlockAudio\(\)/.test(appSource) && /liftoffBtn\.addEventListener\("pointerdown"/.test(appSource));
+assert("liftoff plays a deep retro rocket sound", /export function rocketLiftoff/.test(audioSource) && /rocketLiftoff\(\)/.test(appSource));
+assert("liftoff rumble haptic exists", /export function hapticLiftoff/.test(hapticsSource) && /hapticLiftoff\(\)/.test(appSource));
+assert("intro scene draws rocket, pad, astronaut, and Pluto", /launch-rocket/.test(launchpadSource) && /launch-pad/.test(launchpadSource) && /launch-astro/.test(launchpadSource) && /launch-pluto/.test(launchpadSource));
+assert("liftoff fire and smoke erupt at the bottom", /id="liftoff-fx"/.test(htmlSource) && /pixel-flame/.test(cssSource) && /pixel-smoke/.test(cssSource) && /liftoffFxMarkup/.test(launchpadSource));
+assert("intro lifts upward into the game", /launchpad-lift/.test(cssSource) && /translateY\(-112%\)/.test(cssSource) && /classList\.add\("lifting"\)/.test(appSource));
+assert("liftoff lasts about 1.0 to 1.2 seconds", /wait\(160\)/.test(appSource) && /wait\(960\)/.test(appSource));
+assert("reduced motion skips the liftoff travel", /prefers-reduced-motion/.test(cssSource) && /prefersReducedMotion/.test(appSource) && /launchpad\.fading/.test(cssSource));
+assert("finished liftoff removes the overlay", /function finishLiftoff[\s\S]*hideLaunchpad\(\)/.test(appSource) && /function hideLaunchpad[\s\S]*classList\.add\("hidden"\)/.test(appSource));
+assert("logo still returns to today's round after liftoff", /function goHome[\s\S]*hideLaunchpad\(\)/.test(appSource) && /homeLogo\.addEventListener\("click", goHome\)/.test(appSource));
+assert("HUD still says Ready for lift off at Earth", appSource.includes("Ready for lift off") && htmlSource.includes("Ready for lift off"));
 
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed) process.exit(1);

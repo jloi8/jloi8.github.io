@@ -855,8 +855,227 @@ body[data-phase="category"] .hud-well {
   padding: 14px 8px 16px;
 }
 
+.launchpad {
+  position: absolute;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+  padding: calc(18px + var(--safe-top)) 16px calc(18px + var(--safe-bottom));
+  overflow: hidden;
+  background: linear-gradient(180deg, #312682 0%, #261d68 46%, #1b1448 100%);
+  transform: translateY(0);
+}
+
+.launch-copy {
+  flex: 0 0 auto;
+  text-align: center;
+  padding-top: 6px;
+}
+
+.launch-kicker {
+  margin: 0 0 10px;
+  color: var(--cyan);
+  font-family: var(--hud);
+  font-size: 0.52rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.launch-title {
+  margin: 0;
+  color: var(--gold);
+  font-family: var(--display);
+  font-size: 1.18rem;
+  font-weight: 400;
+  letter-spacing: 0.08em;
+  line-height: 1.35;
+  text-shadow: 3px 3px 0 var(--shadow);
+}
+
+.launch-date {
+  margin: 10px 0 0;
+  color: var(--muted);
+  font-family: var(--body);
+  font-size: 0.78rem;
+}
+
+.launch-scene {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: block;
+  overflow: hidden;
+  border: 3px solid #fff8e7;
+  box-shadow:
+    0 0 0 3px #7c83fd,
+    4px 4px 0 var(--shadow);
+  background: #261d68;
+}
+
+.launch-scene-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  image-rendering: pixelated;
+  shape-rendering: crispEdges;
+}
+
+.launch-rocket {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+}
+
+.launch-rocket.ignited .launch-plume {
+  opacity: 1;
+  animation: launch-plume 0.14s steps(2, end) infinite;
+}
+
+.liftoff-btn {
+  flex: 0 0 auto;
+  width: 100%;
+  min-height: 58px;
+  padding: 16px 12px;
+  border: 3px solid #fff8e7;
+  border-radius: 0;
+  background: var(--gold);
+  color: var(--ink);
+  font-family: var(--display);
+  font-size: 0.62rem;
+  letter-spacing: 0.06em;
+  box-shadow: 5px 5px 0 var(--shadow);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.liftoff-btn:active {
+  transform: translate(3px, 3px);
+  box-shadow: 2px 2px 0 var(--shadow);
+}
+
+.liftoff-btn:disabled {
+  cursor: default;
+}
+
+.liftoff-fx {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 168px;
+  z-index: 46;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.pixel-flame,
+.pixel-smoke {
+  position: absolute;
+  display: block;
+  image-rendering: pixelated;
+}
+
+.pixel-flame {
+  bottom: 0;
+  width: 10px;
+  height: 10px;
+  background: #fff8e7;
+  box-shadow:
+    0 -10px 0 #ffd94a,
+    10px -10px 0 #ffe9a0,
+    -10px -8px 0 #ffd94a,
+    0 -20px 0 #ffb347,
+    10px -22px 0 #ff8a3a,
+    -10px -18px 0 #ff6b5a,
+    0 -32px 0 #fff8e7,
+    8px 0 0 #ffd94a,
+    -8px 0 0 #ff8a3a;
+  animation: flame-dance 0.16s steps(2, end) infinite;
+}
+
+.flame-1 { animation-delay: 40ms; height: 12px; }
+.flame-2 { animation-delay: 80ms; }
+.flame-3 { animation-delay: 20ms; height: 8px; }
+
+.pixel-smoke {
+  bottom: 36px;
+  width: 14px;
+  height: 14px;
+  background: #fff8e7;
+  box-shadow:
+    14px 0 0 #e8e0ff,
+    28px 2px 0 #fff8e7,
+    0 -14px 0 #fff8e7,
+    14px -14px 0 #c9c2ff,
+    28px -12px 0 #e8e0ff,
+    8px -28px 0 #fff8e7,
+    22px -26px 0 #c9c2ff,
+    -10px -8px 0 #e8e0ff;
+  animation: smoke-billow 0.92s steps(6, end) infinite;
+}
+
+.smoke-1 { animation-delay: 80ms; }
+.smoke-2 { animation-delay: 140ms; }
+
+.launchpad.rumbling {
+  animation: pad-rumble 0.1s steps(2, end) infinite;
+}
+
+.launchpad.lifting {
+  animation: launchpad-lift 0.94s cubic-bezier(0.45, 0.05, 0.25, 1) forwards;
+}
+
+.launchpad.lifting .launch-rocket {
+  animation: rocket-liftoff 0.94s cubic-bezier(0.33, 0.1, 0.2, 1) forwards;
+}
+
+.launchpad.fading {
+  animation: launch-fade 0.16s linear forwards;
+}
+
+@keyframes pad-rumble {
+  0% { transform: translate(0, 0); }
+  50% { transform: translate(1px, -1px); }
+  100% { transform: translate(-1px, 1px); }
+}
+
+@keyframes launchpad-lift {
+  0% { transform: translateY(0); }
+  100% { transform: translateY(-112%); }
+}
+
+@keyframes rocket-liftoff {
+  0% { transform: translateY(0); }
+  18% { transform: translateY(6px); }
+  100% { transform: translateY(-280px); }
+}
+
+@keyframes launch-plume {
+  from { transform: translateY(0); opacity: 0.75; }
+  to { transform: translateY(3px); opacity: 1; }
+}
+
+@keyframes flame-dance {
+  from { transform: translateY(0) scaleY(1); }
+  to { transform: translateY(-4px) scaleY(1.15); }
+}
+
+@keyframes smoke-billow {
+  0% { transform: translate(0, 18px); opacity: 0.15; }
+  35% { opacity: 0.95; }
+  100% { transform: translate(8px, -110px); opacity: 0; }
+}
+
+@keyframes launch-fade {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .astronaut-bob, .ship.thrusting .ship-plume, .stage, .starfield::before, .starfield::after, .pixel-star {
+  .astronaut-bob, .ship.thrusting .ship-plume, .stage, .starfield::before, .starfield::after, .pixel-star,
+  .launch-rocket.ignited .launch-plume, .pixel-flame, .pixel-smoke, .launchpad.rumbling, .launchpad.lifting, .launchpad.lifting .launch-rocket {
     animation: none;
     transition: none;
   }

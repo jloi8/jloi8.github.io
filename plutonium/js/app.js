@@ -14,6 +14,7 @@ import {
   scoreRound,
 } from "./board.js";
 import { radarMarkup, signalDot } from "./icons.js";
+import { launchpadSceneMarkup, liftoffFxMarkup } from "./launchpad.js";
 import { applyFlightProgress, solarSystemMarkup } from "./planets.js";
 import {
   chipSlam,
@@ -23,6 +24,7 @@ import {
   missThud,
   reelLock,
   reelTick,
+  rocketLiftoff,
   rocketThruster,
   setMuted,
   soundOnChime,
@@ -32,6 +34,7 @@ import {
 } from "./audio.js";
 import {
   hapticChip,
+  hapticLiftoff,
   hapticLock,
   hapticMiss,
   hapticTick,
@@ -63,6 +66,11 @@ const els = {
   confetti: document.getElementById("confetti"),
   milestone: document.getElementById("milestone"),
   homeLogo: document.getElementById("home-logo"),
+  launchpad: document.getElementById("launchpad"),
+  launchScene: document.getElementById("launch-scene"),
+  launchDate: document.getElementById("launch-date"),
+  liftoffBtn: document.getElementById("liftoff-btn"),
+  liftoffFx: document.getElementById("liftoff-fx"),
 };
 
 const state = {
@@ -87,6 +95,7 @@ const state = {
   lastTimerSecond: null,
   lastTickBucket: null,
   solarLitScore: null,
+  liftoffTimer: null,
 };
 
 function playerId() {
@@ -664,11 +673,94 @@ async function shareResult() {
   }
 }
 
+function prefersReducedMotion() {
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+function todayHasSavedRun(store = loadStore(), date = nyToday()) {
+  if (store.dailyDate !== date) return false;
+  if (store.dailyResult) return true;
+  if (store.dailyStarted) return true;
+  const results = store.dailyProgress?.results;
+  return Array.isArray(results) && results.length > 0;
+}
+
+function markDailyStarted() {
+  saveStore({ dailyDate: nyToday(), dailyStarted: true });
+}
+
+function renderLaunchpadCopy() {
+  const ramp = state.board?.ramp || RAMPS[0];
+  els.launchDate.textContent = `${formatDisplayDate(state.date)} · ${ramp.label}`;
+}
+
+function hideLaunchpad() {
+  if (state.liftoffTimer) {
+    clearTimeout(state.liftoffTimer);
+    state.liftoffTimer = null;
+  }
+  els.launchpad.classList.add("hidden");
+  els.launchpad.classList.remove("lifting", "rumbling", "fading");
+  els.liftoffFx.classList.add("hidden");
+  els.liftoffFx.classList.remove("active");
+  els.liftoffFx.innerHTML = "";
+  document.body.classList.remove("liftoff-active");
+  const rocket = document.getElementById("launch-rocket");
+  rocket?.classList.remove("ignited");
+  els.liftoffBtn.disabled = false;
+}
+
+function showLaunchpad() {
+  hideLaunchpad();
+  if (!els.launchScene.innerHTML) {
+    els.launchScene.innerHTML = launchpadSceneMarkup();
+  }
+  renderLaunchpadCopy();
+  els.launchpad.classList.remove("hidden");
+  setPhase("launchpad");
+}
+
+function finishLiftoff() {
+  hideLaunchpad();
+  setPhase("category");
+}
+
+async function beginLiftoff() {
+  if (state.phase === "liftoff" || els.launchpad.classList.contains("hidden")) return;
+  unlockAudio();
+  rocketLiftoff();
+  hapticLiftoff();
+  markDailyStarted();
+  setPhase("liftoff");
+  document.body.classList.add("liftoff-active");
+  els.liftoffBtn.disabled = true;
+  const rocket = document.getElementById("launch-rocket");
+  rocket?.classList.add("ignited");
+
+  if (prefersReducedMotion()) {
+    els.launchpad.classList.add("fading");
+    await wait(160);
+    finishLiftoff();
+    return;
+  }
+
+  els.liftoffFx.innerHTML = liftoffFxMarkup();
+  els.liftoffFx.classList.remove("hidden");
+  els.liftoffFx.classList.add("active");
+  els.launchpad.classList.add("rumbling");
+  await wait(160);
+  els.launchpad.classList.remove("rumbling");
+  els.launchpad.classList.add("lifting");
+  await wait(960);
+  finishLiftoff();
+}
+
 function startDaily() {
   const store = loadStore();
   state.mode = "daily";
   state.date = nyToday();
   if (store.dailyDate === state.date && store.dailyResult) {
+    hideLaunchpad();
     restoreFinished(store.dailyResult);
     return;
   }
@@ -676,6 +768,8 @@ function startDaily() {
   resetRun();
   buildReelIdle();
   renderCategory();
+  if (todayHasSavedRun(store, state.date)) hideLaunchpad();
+  else showLaunchpad();
 }
 
 function startPractice(weekday) {
@@ -689,6 +783,7 @@ function startPractice(weekday) {
   });
   resetRun();
   els.practiceSheet.classList.add("hidden");
+  hideLaunchpad();
   buildReelIdle();
   renderCategory();
 }
@@ -733,6 +828,7 @@ function goHome() {
   els.practiceSheet.classList.add("hidden");
   els.milestone.classList.add("hidden");
   setKeyboardMode(false);
+  hideLaunchpad();
   if (state.mode === "practice") {
     startDaily();
     return;
@@ -826,8 +922,14 @@ function bindChrome() {
   document.addEventListener("click", (event) => {
     const btn = event.target.closest("button");
     if (!btn || btn === els.muteBtn) return;
-    if (btn.classList.contains("fuel")) return;
+    if (btn.classList.contains("fuel") || btn.id === "liftoff-btn") return;
     hardwareClick();
+  });
+  els.liftoffBtn.addEventListener("pointerdown", () => {
+    unlockAudio();
+  });
+  els.liftoffBtn.addEventListener("click", () => {
+    beginLiftoff();
   });
   els.practiceBtn.addEventListener("click", () => {
     els.practiceSheet.classList.remove("hidden");
