@@ -18,14 +18,15 @@ import { radarMarkup, signalDot, SIGNALS } from "./icons.js";
 import { solarSystemMarkup } from "./planets.js";
 import {
   chipSlam,
+  hardwareClick,
+  initAudio,
   isMuted,
   missThud,
-  payoutChime,
   reelLock,
   reelTick,
+  rocketThruster,
   setMuted,
   timerTick,
-  uiTap,
   unlockAudio,
 } from "./audio.js";
 import {
@@ -71,8 +72,6 @@ const state = {
   score: 0,
   displayScore: 0,
   hits: 0,
-  doubleDownLeft: true,
-  doubleDownWager: 0,
   results: [],
   spunCount: 0,
   timerId: null,
@@ -315,38 +314,23 @@ async function spinReel() {
 
 function renderDecision() {
   setPhase("choice");
-  const warp = state.doubleDownLeft
-    ? `<button class="warp-btn" id="warp-btn" type="button">⚡ WARP 2×<small>2× hit · −½ miss</small></button>`
-    : `<button class="warp-btn" type="button" disabled>WARP USED</button>`;
   els.stage.innerHTML = `
     <div class="decision">
       <button class="launch-btn" id="launch-btn" type="button">LAUNCH</button>
-      ${warp}
     </div>
   `;
-  document.getElementById("launch-btn").addEventListener("click", () => startQuestion(false));
-  const warpBtn = document.getElementById("warp-btn");
-  if (warpBtn) warpBtn.addEventListener("click", () => startQuestion(true));
+  document.getElementById("launch-btn").addEventListener("click", startQuestion);
   renderTray(false);
 }
 
-function startQuestion(useWarp) {
+function startQuestion() {
   unlockAudio();
-  uiTap();
-  if (useWarp) {
-    if (!state.doubleDownLeft) return;
-    state.doubleDownLeft = false;
-    state.doubleDownWager = state.selectedChip;
-    state.usingDouble = true;
-  } else {
-    state.usingDouble = false;
-  }
   setPhase("question");
   const round = currentRound();
   els.stage.innerHTML = `
     <div class="meta-row">
       ${signalDot(round.difficulty, 8)}
-      <span class="eyebrow" style="margin:0">${round.category.toUpperCase()}${state.usingDouble ? " · WARP 2×" : ""}</span>
+      <span class="eyebrow" style="margin:0">${round.category.toUpperCase()}</span>
       <div class="timer" id="timer">30.0s</div>
     </div>
     <div class="timer-bar" id="timer-bar"><i></i></div>
@@ -427,10 +411,9 @@ function submitAnswer(raw, skipped, timedOut = false) {
   const delta = scoreRound({
     wager: state.selectedChip,
     correct: match.correct,
-    doubleDown: state.usingDouble,
   });
   const before = state.score;
-  state.score += delta;
+  state.score = Math.max(0, before + Math.max(0, delta));
   if (match.correct) state.hits += 1;
   state.usedChips.push(state.selectedChip);
   state.results.push({
@@ -442,7 +425,6 @@ function submitAnswer(raw, skipped, timedOut = false) {
     answer: round.question.answer,
     correct: match.correct,
     fuzzy: match.fuzzy,
-    doubleDown: Boolean(state.usingDouble),
     delta,
     funFact: round.question.funFact,
   });
@@ -455,9 +437,9 @@ function submitAnswer(raw, skipped, timedOut = false) {
 function renderFeedback(milestone) {
   const result = state.results[state.results.length - 1];
   setPhase("feedback");
-  const big = result.correct && (result.difficulty === "hard" || result.wager >= 60 || result.doubleDown);
+  const big = result.correct && (result.difficulty === "hard" || result.wager >= 60);
   if (result.correct) {
-    payoutChime(big);
+    rocketThruster(result.delta);
     hapticWin();
     if (big) burstConfetti();
   } else {
@@ -467,11 +449,9 @@ function renderFeedback(milestone) {
   const last = state.roundIndex >= 7;
   const headline = result.correct
     ? `+${result.delta}${milestone ? ` · ${milestone}` : ""}`
-    : result.doubleDown
-      ? `SIGNAL LOST · ${result.delta}`
-      : "SIGNAL LOST · 0";
+    : "SIGNAL LOST · +0";
   els.stage.innerHTML = `
-    <p class="result-kicker">${result.correct ? "LOCK CONFIRMED" : "SIGNAL LOST"}${result.doubleDown ? " · WARP 2×" : ""}</p>
+    <p class="result-kicker">${result.correct ? "LOCK CONFIRMED" : "SIGNAL LOST · NO PENALTY"}</p>
     <div class="result-score ${result.correct ? "hit" : "miss"}">${headline}</div>
     ${result.fuzzy ? `<div class="badge">Close spelling accepted</div>` : ""}
     <p class="answer-line">${result.correct ? `<b>${escapeHtml(result.answer)}</b>` : `<b>${escapeHtml(result.answer)}</b> · you sent ${escapeHtml(result.typed)}`}</p>
@@ -485,21 +465,19 @@ function renderFeedback(milestone) {
 }
 
 function nextRound() {
-  uiTap();
   if (state.roundIndex >= 7) {
     finishGame();
     return;
   }
   state.roundIndex += 1;
   state.selectedChip = null;
-  state.usingDouble = false;
   buildReelIdle();
   renderCategory();
 }
 
 async function finishGame() {
   setPhase("results");
-  const efficiency = wagerEfficiency(state.score, state.doubleDownWager);
+  const efficiency = wagerEfficiency(state.score);
   let stats = { players: 0, percentile: null, histogram: [] };
 
   if (state.mode === "daily" && !window.PLUTONIUM_STATIC) {
@@ -543,7 +521,6 @@ function snapshotResult(efficiency, stats) {
     hits: state.hits,
     efficiency,
     results: state.results,
-    doubleDownWager: state.doubleDownWager,
     stats,
     mode: state.mode,
     date: state.date,
@@ -574,9 +551,9 @@ function renderResults(efficiency, stats) {
   const recap = state.results
     .map((row) => `
       <div class="recap-row">
-        <b>${row.wager}${row.doubleDown ? " 2×" : ""}</b>
+        <b>${row.wager}</b>
         <span>${signalDot(row.difficulty, 7)} ${row.category}</span>
-        <span>${row.correct ? "+" : ""}${row.delta}</span>
+        <span>+${Math.max(0, row.delta)}</span>
       </div>
     `)
     .join("");
@@ -610,7 +587,7 @@ function renderResults(efficiency, stats) {
 }
 
 function shareText() {
-  const efficiency = wagerEfficiency(state.score, state.doubleDownWager);
+  const efficiency = wagerEfficiency(state.score);
   const reached = planetReached(state.score);
   const number = state.mode === "practice" ? "Practice" : `#${puzzleNumber(state.date)}`;
   const stats = loadStore().dailyResult?.stats;
@@ -676,7 +653,6 @@ function restoreFinished(saved) {
   state.displayScore = saved.score;
   state.hits = saved.hits;
   state.results = saved.results;
-  state.doubleDownWager = saved.doubleDownWager;
   state.board = {
     ramp: saved.ramp,
     weekday: saved.weekday,
@@ -696,11 +672,8 @@ function resetRun() {
   state.score = 0;
   state.displayScore = 0;
   state.hits = 0;
-  state.doubleDownLeft = true;
-  state.doubleDownWager = 0;
   state.results = [];
   state.spunCount = 0;
-  state.usingDouble = false;
   state.spinning = false;
   state.lockedDifficulty = null;
 }
@@ -757,14 +730,27 @@ function wait(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+function syncMuteButton() {
+  els.muteBtn.textContent = isMuted() ? "Muted" : "Sound";
+  els.muteBtn.setAttribute("aria-pressed", isMuted() ? "true" : "false");
+}
+
 function bindChrome() {
+  syncMuteButton();
   els.muteBtn.addEventListener("click", () => {
+    unlockAudio();
     const next = !isMuted();
     setMuted(next);
-    els.muteBtn.textContent = next ? "Muted" : "Sound";
+    if (!next) hardwareClick();
+    syncMuteButton();
+  });
+  document.addEventListener("click", (event) => {
+    const btn = event.target.closest("button");
+    if (!btn || btn === els.muteBtn) return;
+    if (btn.classList.contains("fuel")) return;
+    hardwareClick();
   });
   els.practiceBtn.addEventListener("click", () => {
-    uiTap();
     els.practiceSheet.classList.remove("hidden");
   });
   els.closePractice.addEventListener("click", () => {
@@ -779,6 +765,7 @@ function bindChrome() {
 }
 
 initHaptics();
+initAudio();
 renderPracticeDays();
 bindChrome();
 updateViewport();

@@ -152,43 +152,9 @@ function isPureNumber(text) {
 function allowedDistance(answerForm) {
   if (isPureNumber(answerForm)) return 0;
   const len = compact(answerForm).length;
-  if (len >= 8) return 2;
-  if (len >= 4) return 1;
-  return 0;
-}
-
-function looksLikePerson(answer) {
-  const words = stripEdgeArticles(normalizeText(answer))
-    .split(" ")
-    .filter(Boolean);
-  if (words.length < 2 || words.length > 4) return false;
-  if (words.some((word) => /\d/.test(word))) return false;
-  const blocked = new Set([
-    "war",
-    "wars",
-    "game",
-    "games",
-    "king",
-    "queen",
-    "city",
-    "river",
-    "mount",
-    "lake",
-    "sea",
-    "ocean",
-    "united",
-    "states",
-    "north",
-    "south",
-    "east",
-    "west",
-    "new",
-    "york",
-    "star",
-    "wars",
-  ]);
-  if (blocked.has(words[0]) || blocked.has(words[words.length - 1])) return false;
-  return words.every((word) => /^[a-z]+$/.test(word) && word.length >= 2);
+  if (len <= 4) return 0;
+  if (len <= 9) return 1;
+  return 2;
 }
 
 function lastNameOf(answer) {
@@ -216,8 +182,9 @@ export function answerForms(text, { person = false } = {}) {
     forms.add(stripEdgeArticles(variant));
     forms.add(stripFillers(stripEdgeArticles(variant)));
     forms.add(compact(variant));
+    forms.add(compact(stripEdgeArticles(variant)));
   }
-  if (person || looksLikePerson(text)) {
+  if (person) {
     const last = lastNameOf(text);
     if (last && last.length >= 3) forms.add(last);
   }
@@ -225,7 +192,7 @@ export function answerForms(text, { person = false } = {}) {
 }
 
 function collectTargets(question) {
-  const person = Boolean(question.person) || looksLikePerson(question.answer);
+  const person = Boolean(question.person);
   const sources = [question.answer, ...(question.acceptedAliases || [])];
   const forms = new Set();
   for (const source of sources) {
@@ -234,13 +201,21 @@ function collectTargets(question) {
   return [...forms];
 }
 
+function fuzzyCompatible(guessForm, targetForm, dist, allowed) {
+  if (dist <= 0 || dist > allowed) return false;
+  const guess = compact(guessForm);
+  const target = compact(targetForm);
+  if (Math.abs(guess.length - target.length) > allowed) return false;
+  if (target.length <= 4) return false;
+  if (target.length <= 8 && guess[0] !== target[0]) return false;
+  return true;
+}
+
 export function matchAnswer(guess, question) {
   const rawGuess = String(guess ?? "").trim();
   if (!rawGuess) return { correct: false, fuzzy: false, reason: "empty" };
 
-  const guessForms = answerForms(rawGuess, {
-    person: Boolean(question.person) || looksLikePerson(question.answer),
-  });
+  const guessForms = answerForms(rawGuess, { person: false });
   const targets = collectTargets(question);
 
   for (const g of guessForms) {
@@ -256,7 +231,7 @@ export function matchAnswer(guess, question) {
       const allowed = allowedDistance(t);
       if (allowed <= 0) continue;
       const dist = levenshtein(compact(g), compact(t));
-      if (dist > 0 && dist <= allowed) {
+      if (fuzzyCompatible(g, t, dist, allowed)) {
         if (!bestFuzzy || dist < bestFuzzy.dist) {
           bestFuzzy = { dist, guess: g, target: t };
         }
