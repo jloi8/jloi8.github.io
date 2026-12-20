@@ -122,21 +122,55 @@ function chimeWav() {
   );
 }
 
+function tickerWav() {
+  return wavUrl("ticker", () =>
+    encodeWav(
+      synthSamples({
+        duration: 0.045,
+        render: (t) => {
+          const env = Math.exp(-t * 92);
+          return env * (Math.sin(2 * Math.PI * 2140 * t) * 0.38 + Math.sin(2 * Math.PI * 980 * t) * 0.22);
+        },
+      }),
+    ),
+  );
+}
+
+function lockWav() {
+  return wavUrl("lock", () =>
+    encodeWav(
+      synthSamples({
+        duration: 0.09,
+        render: (t) => {
+          const env = Math.exp(-t * 38);
+          return env * (Math.sin(2 * Math.PI * 420 * t) * 0.42 + Math.sin(2 * Math.PI * 1680 * t) * 0.18);
+        },
+      }),
+    ),
+  );
+}
+
+export function thrusterDuration(points = 10) {
+  const t = Math.max(0, Math.min(1, (Number(points) - 10) / 70));
+  return 0.92 + t * 0.98;
+}
+
 function thrusterWav(points = 10) {
   const t = Math.max(0, Math.min(1, (Number(points) - 10) / 70));
-  const key = `thruster-${Math.round(t * 10)}`;
+  const key = `thruster-deep-${Math.round(t * 10)}`;
   return wavUrl(key, () => {
-    const duration = 0.28 + t * 0.95;
+    const duration = thrusterDuration(points);
     return encodeWav(
       synthSamples({
         duration,
         render: (time) => {
-          const attack = Math.min(1, time / (0.03 + t * 0.03));
+          const attack = Math.min(1, time / (0.05 + t * 0.04));
           const release = Math.max(0, 1 - time / duration);
           const env = attack * release * release;
-          const rumble = Math.sin(2 * Math.PI * (72 - t * 24) * time);
+          const rumble = Math.sin(2 * Math.PI * (46 - t * 12) * time);
+          const sub = Math.sin(2 * Math.PI * (28 - t * 6) * time);
           const noise = Math.random() * 2 - 1;
-          return env * (rumble * (0.28 + t * 0.22) + noise * (0.18 + t * 0.2));
+          return env * (rumble * (0.38 + t * 0.18) + sub * (0.28 + t * 0.16) + noise * (0.12 + t * 0.14));
         },
       }),
     );
@@ -443,15 +477,74 @@ export function chipSlam() {
   noiseBurst({ dur: 0.06, peak: 0.16, hp: 400 });
 }
 
-export function reelTick(intensity = 1) {
-  tone({ freq: 920 + intensity * 80, type: "square", dur: 0.028, peak: 0.08 + intensity * 0.03 });
-  noiseBurst({ dur: 0.02, peak: 0.09, hp: 1800 });
+export function reelTick() {
+  if (muted) return;
+  withAudio(
+    (ac, dest) => {
+      const now = ac.currentTime;
+      const click = ac.createOscillator();
+      click.type = "square";
+      click.frequency.setValueAtTime(2140, now);
+      const clickGain = envGain(ac, dest, now, 0.11, 0.001, 0.018);
+      click.connect(clickGain);
+      click.start(now);
+      click.stop(now + 0.03);
+
+      const body = ac.createOscillator();
+      body.type = "triangle";
+      body.frequency.setValueAtTime(980, now);
+      const bodyGain = envGain(ac, dest, now, 0.08, 0.001, 0.022);
+      body.connect(bodyGain);
+      body.start(now);
+      body.stop(now + 0.03);
+
+      const src = ac.createBufferSource();
+      src.buffer = noiseBuffer(ac, 0.02);
+      const filter = ac.createBiquadFilter();
+      filter.type = "highpass";
+      filter.frequency.value = 2400;
+      const noiseGain = envGain(ac, dest, now, 0.1, 0.001, 0.016);
+      src.connect(filter);
+      filter.connect(noiseGain);
+      src.start(now);
+    },
+    () => playHtml(tickerWav(), 0.9),
+  );
 }
 
 export function reelLock() {
-  tone({ freq: 90, type: "sine", dur: 0.22, peak: 0.28, slide: -30 });
-  tone({ freq: 220, type: "triangle", dur: 0.12, peak: 0.16 });
-  noiseBurst({ dur: 0.1, peak: 0.2, hp: 200 });
+  if (muted) return;
+  withAudio(
+    (ac, dest) => {
+      const now = ac.currentTime;
+      const detent = ac.createOscillator();
+      detent.type = "square";
+      detent.frequency.setValueAtTime(1680, now);
+      const detentGain = envGain(ac, dest, now, 0.14, 0.001, 0.03);
+      detent.connect(detentGain);
+      detent.start(now);
+      detent.stop(now + 0.04);
+
+      const body = ac.createOscillator();
+      body.type = "triangle";
+      body.frequency.setValueAtTime(420, now);
+      const bodyGain = envGain(ac, dest, now, 0.2, 0.001, 0.07);
+      body.connect(bodyGain);
+      body.start(now);
+      body.stop(now + 0.09);
+
+      const src = ac.createBufferSource();
+      src.buffer = noiseBuffer(ac, 0.04);
+      const filter = ac.createBiquadFilter();
+      filter.type = "bandpass";
+      filter.frequency.value = 1400;
+      const noiseGain = envGain(ac, dest, now, 0.12, 0.001, 0.035);
+      src.connect(filter);
+      filter.connect(noiseGain);
+      src.start(now);
+    },
+    () => playHtml(lockWav(), 1),
+  );
 }
 
 export function rocketThruster(points = 10) {
@@ -460,73 +553,63 @@ export function rocketThruster(points = 10) {
   withAudio(
     (ac, dest) => {
       const now = ac.currentTime;
-      const dur = 0.28 + t * 0.95;
-      const peak = 0.2 + t * 0.28;
-      const rumbleHz = 78 - t * 28;
+      const dur = thrusterDuration(points);
+      const peak = 0.26 + t * 0.28;
+      const rumbleHz = 48 - t * 12;
 
       const noise = ac.createBufferSource();
-      noise.buffer = noiseBuffer(ac, dur + 0.08);
+      noise.buffer = noiseBuffer(ac, dur + 0.1);
       const low = ac.createBiquadFilter();
       low.type = "lowpass";
-      low.frequency.setValueAtTime(420 + t * 280, now);
-      low.frequency.exponentialRampToValueAtTime(180 + t * 520, now + dur * 0.35);
-      low.frequency.exponentialRampToValueAtTime(90 + t * 80, now + dur);
+      low.frequency.setValueAtTime(240 + t * 160, now);
+      low.frequency.exponentialRampToValueAtTime(140 + t * 220, now + dur * 0.4);
+      low.frequency.exponentialRampToValueAtTime(70 + t * 50, now + dur);
       const high = ac.createBiquadFilter();
       high.type = "highpass";
-      high.frequency.value = 70 + t * 40;
+      high.frequency.value = 36 + t * 18;
       const noiseGain = ac.createGain();
       noiseGain.gain.setValueAtTime(0.0001, now);
-      noiseGain.gain.exponentialRampToValueAtTime(peak, now + 0.03 + t * 0.04);
-      noiseGain.gain.exponentialRampToValueAtTime(peak * 0.72, now + dur * 0.55);
+      noiseGain.gain.exponentialRampToValueAtTime(peak, now + 0.05 + t * 0.04);
+      noiseGain.gain.exponentialRampToValueAtTime(peak * 0.74, now + dur * 0.58);
       noiseGain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
       noise.connect(high);
       high.connect(low);
       low.connect(noiseGain);
       noiseGain.connect(dest);
       noise.start(now);
-      noise.stop(now + dur + 0.05);
+      noise.stop(now + dur + 0.06);
 
       const rumble = ac.createOscillator();
       rumble.type = "sawtooth";
       rumble.frequency.setValueAtTime(rumbleHz, now);
-      rumble.frequency.exponentialRampToValueAtTime(Math.max(36, rumbleHz - 18 - t * 10), now + dur);
+      rumble.frequency.exponentialRampToValueAtTime(Math.max(28, rumbleHz - 10 - t * 6), now + dur);
       const rumbleFilter = ac.createBiquadFilter();
       rumbleFilter.type = "lowpass";
-      rumbleFilter.frequency.value = 180 + t * 90;
-      const rumbleGain = envGain(ac, dest, now, 0.12 + t * 0.18, 0.04, dur);
+      rumbleFilter.frequency.value = 120 + t * 50;
+      const rumbleGain = envGain(ac, dest, now, 0.18 + t * 0.2, 0.06, dur);
       rumble.connect(rumbleFilter);
       rumbleFilter.connect(rumbleGain);
       rumble.start(now);
-      rumble.stop(now + dur + 0.04);
+      rumble.stop(now + dur + 0.05);
 
-      if (t > 0.28) {
-        const body = ac.createOscillator();
-        body.type = "triangle";
-        body.frequency.setValueAtTime(110 + t * 30, now);
-        body.frequency.exponentialRampToValueAtTime(70, now + dur);
-        const bodyGain = envGain(ac, dest, now, 0.08 + t * 0.1, 0.05, dur * 0.9);
-        body.connect(bodyGain);
-        body.start(now);
-        body.stop(now + dur + 0.03);
-      }
+      const sub = ac.createOscillator();
+      sub.type = "sine";
+      sub.frequency.setValueAtTime(32 - t * 4, now);
+      const subGain = envGain(ac, dest, now, 0.16 + t * 0.16, 0.07, dur);
+      sub.connect(subGain);
+      sub.start(now);
+      sub.stop(now + dur + 0.04);
 
-      if (t > 0.62) {
-        const roar = ac.createOscillator();
-        roar.type = "sawtooth";
-        roar.frequency.setValueAtTime(48, now);
-        const roarFilter = ac.createBiquadFilter();
-        roarFilter.type = "lowpass";
-        roarFilter.frequency.value = 140;
-        const roarGain = envGain(ac, dest, now, 0.16, 0.08, dur);
-        roar.connect(roarFilter);
-        roarFilter.connect(roarGain);
-        roar.start(now);
-        roar.stop(now + dur + 0.04);
-      }
-
-      tone({ freq: 620 + t * 180, type: "triangle", dur: 0.08 + t * 0.05, peak: 0.08 + t * 0.04 });
+      const body = ac.createOscillator();
+      body.type = "triangle";
+      body.frequency.setValueAtTime(72 + t * 16, now);
+      body.frequency.exponentialRampToValueAtTime(48, now + dur);
+      const bodyGain = envGain(ac, dest, now, 0.1 + t * 0.12, 0.06, dur * 0.92);
+      body.connect(bodyGain);
+      body.start(now);
+      body.stop(now + dur + 0.04);
     },
-    () => playHtml(thrusterWav(points), 0.7 + t * 0.3),
+    () => playHtml(thrusterWav(points), 0.78 + t * 0.22),
   );
 }
 
