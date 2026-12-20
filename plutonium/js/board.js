@@ -156,12 +156,6 @@ export function maxPossible() {
   return BASE_MAX;
 }
 
-export function wagerEfficiency(score) {
-  const max = maxPossible();
-  if (max <= 0) return 0;
-  return Math.max(0, Math.round((Math.max(0, score) / max) * 1000) / 10);
-}
-
 export const PLANETS = [
   { name: "Earth", score: 0 },
   { name: "Mars", score: 50 },

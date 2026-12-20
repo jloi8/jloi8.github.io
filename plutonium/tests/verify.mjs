@@ -6,13 +6,15 @@ import {
   BASE_MAX,
   maxPossible,
   scoreRound,
-  wagerEfficiency,
 } from "../js/board.js";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const appSource = readFileSync(join(root, "js/app.js"), "utf8");
 const audioSource = readFileSync(join(root, "js/audio.js"), "utf8");
 const htmlSource = readFileSync(join(root, "index.html"), "utf8");
+const cssSource = readFileSync(join(root, "css/app.css"), "utf8");
+const planetsSource = readFileSync(join(root, "js/planets.js"), "utf8");
+const boardSource = readFileSync(join(root, "js/board.js"), "utf8");
 
 let failed = 0;
 let passed = 0;
@@ -158,28 +160,38 @@ score = Math.max(0, score + scoreRound({ wager: 20, correct: false }));
 assert("score never drops below previous total", score === 30);
 
 assert("max possible is 360", maxPossible() === BASE_MAX && BASE_MAX === 360);
-assert("perfect efficiency is 100", wagerEfficiency(360) === 100);
-assert("zero efficiency is 0", wagerEfficiency(0) === 0);
-assert("efficiency ignores leftover double-down args", wagerEfficiency(180, 80) === 50);
+assert("fuel efficiency helper is removed", !/wagerEfficiency/.test(boardSource) && !/wagerEfficiency/.test(appSource));
+assert("flight log omits fuel efficiency", !/FUEL EFF/.test(appSource) && !/% fuel/.test(appSource));
 
 console.log("\n== Timer, flow, and audio defaults ==");
 assert("timeout miss awards 0", scoreRound({ wager: 40, correct: false }) === 0);
 assert("timeout leaves score unchanged", 30 + scoreRound({ wager: 80, correct: false }) === 30);
 assert("question timer is 20 seconds", /QUESTION_MS\s*=\s*20000/.test(appSource));
-assert("question HUD starts at 20.0s", appSource.includes("20.0s"));
+assert("question HUD starts at 20s", appSource.includes(">20s<") || appSource.includes('"20s"') || /id="timer">20s</.test(appSource));
+assert("timer uses whole seconds", /Math\.ceil\(left \/ 1000\)/.test(appSource) && !appSource.includes("20.0s") && !appSource.includes("toFixed(1)"));
 assert("legacy 30s timer removed", !appSource.includes("30000") && !appSource.includes("30.0s"));
 assert("spin radar button removed", !/spin-btn|SPIN RADAR/i.test(appSource) && !/spin-btn|SPIN RADAR/i.test(htmlSource));
 assert("launch button removed", !/launch-btn|>LAUNCH</i.test(appSource) && !/launch-btn|>LAUNCH</i.test(htmlSource));
 assert("fuel selection auto-spins radar", /function placeBet[\s\S]*spinReel\(\)/.test(appSource));
 assert("radar lock auto-starts the question", /function spinReel[\s\S]*startQuestion\(\)/.test(appSource));
-assert("how-to copy describes auto-spin and 20s", /auto-spins/.test(appSource) && /20 seconds/.test(appSource));
+assert("verbose how-to copy is removed", !/auto-spins/.test(appSource) && !/20 seconds/.test(appSource) && !/A miss has no penalty/.test(appSource));
+assert("fuel cells omit checkmarks and X marks", !/result\.correct \? " ✓"/.test(appSource) && !/ " ×"/.test(appSource));
 assert("miss headline is Landed among the stars", appSource.includes("Landed among the stars"));
 assert("miss headline drops SIGNAL LOST and +0", !/SIGNAL LOST/.test(appSource) && !/SIGNAL LOST · \+0/.test(appSource) && !/Signal lost \+0/i.test(appSource));
+assert("start status is Ready for lift off", appSource.includes("Ready for lift off") && htmlSource.includes("Ready for lift off"));
+assert("score HUD uses integer state.score", /function renderScoreHud[\s\S]*state\.score/.test(appSource) && !/scoreLabel\.textContent = .*displayScore/.test(appSource));
+assert("logo returns to today's round", /id="home-logo"/.test(htmlSource) && /function goHome/.test(appSource) && /homeLogo\.addEventListener\("click", goHome\)/.test(appSource));
+assert("difficulty spin lasts about 2 seconds", /SPIN_MS\s*=\s*2000/.test(appSource));
 assert("sound defaults on unless stored mute", /return localStorage.getItem\(MUTE_KEY\) === "1"/.test(audioSource));
 assert("iOS playback audio session is requested", /audioSession\.type = "playback"/.test(audioSource));
 assert("audio unlock listens for touch and pointer gestures", /touchstart/.test(audioSource) && /pointerdown/.test(audioSource));
 assert("turning sound on plays a confirmation chime", /soundOnChime/.test(appSource) && /export function soundOnChime/.test(audioSource));
 assert("HTML audio fallback exists for mobile playback", /playsInline/.test(audioSource) && /data:audio\/wav/.test(audioSource));
+assert("spin uses mechanical ticker without pitch slide", /export function reelTick\(\)/.test(audioSource) && !/reelTick\(intensity/.test(audioSource) && !/920 \+ intensity/.test(audioSource));
+assert("thruster duration scales from a deep 10-point burn", /export function thrusterDuration/.test(audioSource) && /0\.92 \+ t \* 0\.98/.test(audioSource));
+assert("orbit progress uses curved SVG path dash", /orbit-trail/.test(planetsSource) && /strokeDashoffset/.test(planetsSource) && /getPointAtLength/.test(planetsSource));
+assert("64-bit astronaut is in the flight deck", /id="astronaut"/.test(planetsSource) && /astronaut-bob/.test(cssSource));
+assert("visualViewport pins the mobile layout", /visualViewport/.test(appSource) && /--vvh/.test(cssSource) && /--vv-top/.test(cssSource));
 
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed) process.exit(1);

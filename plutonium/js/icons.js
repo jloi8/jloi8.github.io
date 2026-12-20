@@ -14,5 +14,5 @@ export function radarMarkup(kind) {
     return `<div class="radar-face idle"><span>RADAR</span><strong>READY</strong></div>`;
   }
   const signal = SIGNALS[kind];
-  return `<div class="radar-face ${kind}">${signalDot(kind, 10)}<strong>${signal.name} · ${signal.short}</strong></div>`;
+  return `<div class="radar-face ${kind}">${signalDot(kind, 10)}<strong>${signal.short}</strong></div>`;
 }

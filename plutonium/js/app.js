@@ -12,10 +12,9 @@ import {
   puzzleNumber,
   remainingAfter,
   scoreRound,
-  wagerEfficiency,
 } from "./board.js";
-import { radarMarkup, signalDot, SIGNALS } from "./icons.js";
-import { solarSystemMarkup } from "./planets.js";
+import { radarMarkup, signalDot } from "./icons.js";
+import { applyFlightProgress, solarSystemMarkup } from "./planets.js";
 import {
   chipSlam,
   hardwareClick,
@@ -27,6 +26,7 @@ import {
   rocketThruster,
   setMuted,
   soundOnChime,
+  thrusterDuration,
   timerTick,
   unlockAudio,
 } from "./audio.js";
@@ -42,7 +42,7 @@ import {
 const STORAGE_KEY = "make-it-to-pluto-v1";
 const PLAYER_KEY = "make-it-to-pluto-player";
 const QUESTION_MS = 20000;
-const SPIN_MS = 1100;
+const SPIN_MS = 2000;
 
 const els = {
   dayLabel: document.getElementById("day-label"),
@@ -62,6 +62,7 @@ const els = {
   closePractice: document.getElementById("close-practice"),
   confetti: document.getElementById("confetti"),
   milestone: document.getElementById("milestone"),
+  homeLogo: document.getElementById("home-logo"),
 };
 
 const state = {
@@ -82,6 +83,10 @@ const state = {
   spinning: false,
   lockedDifficulty: null,
   shipAnim: null,
+  thrusting: false,
+  lastTimerSecond: null,
+  lastTickBucket: null,
+  solarLitScore: null,
 };
 
 function playerId() {
@@ -131,8 +136,27 @@ function renderCounts() {
   `;
 }
 
-function renderSolar(score = state.displayScore) {
-  els.solarSvg.innerHTML = solarSystemMarkup(score, state.score);
+function flightStatus() {
+  if (state.score <= 0) return "Ready for lift off";
+  if (state.score >= 361) return "Deep Space";
+  const reached = planetReached(state.score);
+  const next = approachingPlanet(state.score);
+  if (state.score >= 360) return reached;
+  return `Approaching ${next}`;
+}
+
+function ensureSolar(litScore = state.score) {
+  const needsDeep = litScore >= 361 || state.displayScore >= 361;
+  if (state.solarLitScore === null || needsDeep !== (state.solarLitScore >= 361) || !els.solarSvg.querySelector("#orbit-path")) {
+    els.solarSvg.innerHTML = solarSystemMarkup(Math.max(litScore, state.displayScore));
+    state.solarLitScore = Math.max(litScore, state.displayScore);
+  }
+  applyFlightProgress(els.solarSvg, state.displayScore, { thrusting: state.thrusting });
+}
+
+function renderScoreHud() {
+  const shown = Math.max(0, Math.round(state.score));
+  els.scoreLabel.textContent = shown > 360 ? String(shown) : `${shown} / 360`;
 }
 
 function renderHeader() {
@@ -143,26 +167,30 @@ function renderHeader() {
       ? `Practice · ${dayName} ${ramp.label}`
       : `${formatDisplayDate(state.date)} · ${ramp.label}`;
   els.roundLabel.textContent = `RUN ${Math.min(state.roundIndex + 1, 8)}/8`;
-  els.scoreLabel.textContent = state.score > 360 ? String(state.score) : `${state.score} / 360`;
-  const reached = planetReached(state.score);
-  const next = approachingPlanet(state.score);
-  els.planetLabel.textContent =
-    state.score >= 360 ? reached : reached === "Earth" && state.score === 0 ? "Earth" : `Approaching ${next}`;
+  renderScoreHud();
+  els.planetLabel.textContent = flightStatus();
   renderCounts();
-  renderSolar();
+  ensureSolar(state.score);
 }
 
-function animateShip(from, to) {
+function animateShip(from, to, points = 10) {
   if (state.shipAnim) cancelAnimationFrame(state.shipAnim);
   const start = performance.now();
-  const duration = 700;
+  const duration = Math.round(thrusterDuration(points) * 1000);
+  state.thrusting = to > from;
   const step = (now) => {
     const t = Math.min(1, (now - start) / duration);
     const eased = 1 - (1 - t) ** 3;
     state.displayScore = from + (to - from) * eased;
-    renderSolar(state.displayScore);
+    applyFlightProgress(els.solarSvg, state.displayScore, { thrusting: state.thrusting && t < 1 });
     if (t < 1) state.shipAnim = requestAnimationFrame(step);
-    else state.displayScore = to;
+    else {
+      state.displayScore = to;
+      state.thrusting = false;
+      state.solarLitScore = null;
+      ensureSolar(state.score);
+      renderScoreHud();
+    }
   };
   state.shipAnim = requestAnimationFrame(step);
 }
@@ -180,6 +208,7 @@ function setReelLocked(locked) {
 function buildReelIdle() {
   state.lockedDifficulty = null;
   setReelLocked(true);
+  els.reelStrip.style.transition = "none";
   els.reelStrip.style.transform = "translateY(0px)";
   els.reelStrip.innerHTML = `<div class="reel-symbol idle">${radarMarkup(null)}</div>`;
 }
@@ -200,7 +229,7 @@ function renderTray(enabled) {
     btn.className = "fuel";
     btn.dataset.value = String(value);
     const result = state.results.find((row) => row.wager === value);
-    btn.textContent = result ? `${value}${result.correct ? " ✓" : " ×"}` : String(value);
+    btn.textContent = String(value);
     const used = state.usedChips.includes(value);
     btn.disabled = !enabled || used || state.spinning;
     if (used) btn.classList.add("used");
@@ -219,19 +248,28 @@ function setKeyboardMode(on) {
 function updateViewport() {
   const vv = window.visualViewport;
   const height = vv ? vv.height : window.innerHeight;
-  document.documentElement.style.setProperty("--vvh", `${height}px`);
+  const offset = vv ? vv.offsetTop : 0;
+  document.documentElement.style.setProperty("--vvh", `${Math.round(height)}px`);
+  document.documentElement.style.setProperty("--vv-top", `${Math.round(offset)}px`);
   const keyboardOpen = Boolean(vv && window.innerHeight - vv.height > 120);
   setKeyboardMode(keyboardOpen && state.phase === "question");
   if (state.lockedDifficulty) lockReel(state.lockedDifficulty);
 }
 
+async function swapStage(html) {
+  els.stage.classList.add("switching");
+  await wait(120);
+  els.stage.innerHTML = html;
+  els.stage.classList.remove("switching");
+}
+
 function renderCategory() {
   const round = currentRound();
   setPhase("category");
+  els.stage.classList.remove("switching");
   els.stage.innerHTML = `
-    <p class="eyebrow">SECTOR ${state.roundIndex + 1} · ${round.category.toUpperCase()}</p>
+    <p class="eyebrow">SECTOR ${state.roundIndex + 1}</p>
     <h1 class="sector-title">${round.category}</h1>
-    <p class="howto">Pick a fuel cell. The radar auto-spins, then you have 20 seconds to answer. A miss has no penalty.</p>
   `;
   renderTray(true);
   renderHeader();
@@ -257,7 +295,7 @@ function symbolHeight() {
 function fillReelStrip() {
   const symbols = ["easy", "medium", "hard"];
   const cells = [];
-  for (let i = 0; i < 24; i += 1) {
+  for (let i = 0; i < 28; i += 1) {
     const key = symbols[i % 3];
     cells.push(`<div class="reel-symbol ${key}">${radarMarkup(key)}</div>`);
   }
@@ -272,31 +310,31 @@ async function spinReel() {
   setReelLocked(false);
   renderTray(false);
   const round = currentRound();
-  els.stage.innerHTML = `
-    <p class="eyebrow">SECTOR ${state.roundIndex + 1} · ${round.category.toUpperCase()}</p>
+  await swapStage(`
+    <p class="eyebrow">SECTOR ${state.roundIndex + 1}</p>
     <h1 class="sector-title">${round.category}</h1>
-    <p class="howto">Radar scanning…</p>
-  `;
+  `);
 
   const target = round.difficulty;
   fillReelStrip();
   const h = symbolHeight();
   const order = { easy: 0, medium: 1, hard: 2 };
-  const end = (14 + order[target]) * h;
+  const end = (18 + order[target]) * h;
   const duration = SPIN_MS;
   const startTime = performance.now();
-  let lastTickAt = 0;
+  let lastStep = -1;
 
   await new Promise((resolve) => {
     function frame(now) {
       const t = Math.min(1, (now - startTime) / duration);
       const eased = 1 - (1 - t) ** 3;
-      els.reelStrip.style.transform = `translateY(${-(end * eased)}px)`;
-      const interval = 50 + t * 180;
-      if (now - lastTickAt > interval) {
-        reelTick(1 - t);
+      const y = end * eased;
+      els.reelStrip.style.transform = `translateY(${-y}px)`;
+      const step = Math.floor(y / h);
+      if (step !== lastStep) {
+        reelTick();
         hapticTick();
-        lastTickAt = now;
+        lastStep = step;
       }
       if (t < 1) requestAnimationFrame(frame);
       else resolve();
@@ -304,8 +342,6 @@ async function spinReel() {
     requestAnimationFrame(frame);
   });
 
-  els.reelStrip.style.transform = `translateY(${-(end + h * 0.18)}px)`;
-  await wait(80);
   lockReel(target);
   reelLock();
   hapticLock();
@@ -316,32 +352,32 @@ async function spinReel() {
   startQuestion();
 }
 
-function startQuestion() {
+async function startQuestion() {
   unlockAudio();
-  setPhase("question");
   const round = currentRound();
-  els.stage.innerHTML = `
+  await swapStage(`
     <div class="meta-row">
       ${signalDot(round.difficulty, 8)}
       <span class="eyebrow" style="margin:0">${round.category.toUpperCase()}</span>
-      <div class="timer" id="timer">20.0s</div>
+      <div class="timer" id="timer">20s</div>
     </div>
     <div class="timer-bar" id="timer-bar"><i></i></div>
     <p class="prompt">${escapeHtml(round.question.prompt)}</p>
     <form id="answer-form">
-      <input class="answer-input" id="answer-input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Transmit answer" />
+      <input class="answer-input" id="answer-input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" placeholder="Transmit answer" />
       <div class="action-row">
         <button class="skip-btn" id="skip-btn" type="button">Skip</button>
         <button class="primary-btn" type="submit">Submit</button>
       </div>
     </form>
-  `;
+  `);
   const input = document.getElementById("answer-input");
   document.getElementById("answer-form").addEventListener("submit", (event) => {
     event.preventDefault();
     submitAnswer(input.value, false);
   });
   document.getElementById("skip-btn").addEventListener("click", () => submitAnswer("", true));
+  setPhase("question");
   try {
     input.focus({ preventScroll: true });
   } catch {
@@ -355,6 +391,8 @@ function startQuestion() {
 function startTimer() {
   stopTimer();
   state.deadline = performance.now() + QUESTION_MS;
+  state.lastTimerSecond = null;
+  state.lastTickBucket = null;
   const tick = () => {
     const left = Math.max(0, state.deadline - performance.now());
     const timer = document.getElementById("timer");
@@ -362,11 +400,15 @@ function startTimer() {
     const barWrap = document.getElementById("timer-bar");
     if (!timer) return;
     if (left <= 0) {
-      timer.textContent = "0.0s";
+      timer.textContent = "0s";
       submitAnswer("", true, true);
       return;
     }
-    timer.textContent = `${(left / 1000).toFixed(1)}s`;
+    const seconds = Math.max(1, Math.ceil(left / 1000));
+    if (seconds !== state.lastTimerSecond) {
+      timer.textContent = `${seconds}s`;
+      state.lastTimerSecond = seconds;
+    }
     if (bar) bar.style.width = `${(left / QUESTION_MS) * 100}%`;
     if (left < 8000) {
       timer.classList.add("urgent");
@@ -402,6 +444,8 @@ function submitAnswer(raw, skipped, timedOut = false) {
   if (state.phase !== "question") return;
   stopTimer();
   setKeyboardMode(false);
+  const input = document.getElementById("answer-input");
+  input?.blur();
   const round = currentRound();
   const typed = String(raw || "").trim();
   const match = skipped || !typed ? { correct: false, fuzzy: false } : matchAnswer(typed, round.question);
@@ -426,14 +470,22 @@ function submitAnswer(raw, skipped, timedOut = false) {
     funFact: round.question.funFact,
   });
   const milestone = crossedPlanet(before, state.score);
-  animateShip(state.displayScore, Math.max(0, state.score));
+  renderScoreHud();
+  if (state.score >= 361) {
+    state.solarLitScore = null;
+    ensureSolar(state.score);
+  }
+  if (match.correct) animateShip(state.displayScore, Math.max(0, state.score), Math.max(10, delta));
+  else {
+    state.displayScore = state.score;
+    applyFlightProgress(els.solarSvg, state.displayScore, { thrusting: false });
+  }
   if (milestone) showMilestone(milestone);
   renderFeedback(milestone);
 }
 
-function renderFeedback(milestone) {
+async function renderFeedback(milestone) {
   const result = state.results[state.results.length - 1];
-  setPhase("feedback");
   const big = result.correct && (result.difficulty === "hard" || result.wager >= 60);
   if (result.correct) {
     rocketThruster(result.delta);
@@ -447,21 +499,21 @@ function renderFeedback(milestone) {
   const headline = result.correct
     ? `+${result.delta}${milestone ? ` · ${milestone}` : ""}`
     : "Landed among the stars";
-  els.stage.innerHTML = `
-    <p class="result-kicker">${result.correct ? "LOCK CONFIRMED" : "NO PENALTY"}</p>
+  await swapStage(`
     <div class="result-score ${result.correct ? "hit" : "miss"}">${headline}</div>
     ${result.fuzzy ? `<div class="badge">Close spelling accepted</div>` : ""}
-    <p class="answer-line">${result.correct ? `<b>${escapeHtml(result.answer)}</b>` : `<b>${escapeHtml(result.answer)}</b> · you sent ${escapeHtml(result.typed)}`}</p>
+    <p class="answer-line"><b>${escapeHtml(result.answer)}</b></p>
     <p class="fact"><b>Did You Know?</b> ${escapeHtml(result.funFact)}</p>
-    <button class="primary-btn" id="next-btn" type="button">${last ? "FLIGHT LOG" : "NEXT SECTOR →"}</button>
-  `;
+    <button class="primary-btn" id="next-btn" type="button">${last ? "FLIGHT LOG" : "NEXT SECTOR"}</button>
+  `);
+  setPhase("feedback");
   document.getElementById("next-btn").addEventListener("click", nextRound);
   if (state.lockedDifficulty) lockReel(state.lockedDifficulty);
   renderHeader();
   renderTray(false);
 }
 
-function nextRound() {
+async function nextRound() {
   if (state.roundIndex >= 7) {
     finishGame();
     return;
@@ -469,12 +521,12 @@ function nextRound() {
   state.roundIndex += 1;
   state.selectedChip = null;
   buildReelIdle();
+  await swapStage("");
   renderCategory();
 }
 
 async function finishGame() {
   setPhase("results");
-  const efficiency = wagerEfficiency(state.score);
   let stats = { players: 0, percentile: null, histogram: [] };
 
   if (state.mode === "daily" && !window.PLUTONIUM_STATIC) {
@@ -487,7 +539,6 @@ async function finishGame() {
           playerId: playerId(),
           score: state.score,
           hits: state.hits,
-          wagerEfficiency: efficiency,
         }),
       });
       if (!res.ok) throw new Error("Run submit failed");
@@ -505,18 +556,17 @@ async function finishGame() {
     stats = { players: 0, percentile: null, histogram: [] };
     saveStore({
       dailyDate: state.date,
-      dailyResult: snapshotResult(efficiency, stats),
+      dailyResult: snapshotResult(stats),
     });
   }
 
-  renderResults(efficiency, stats);
+  renderResults(stats);
 }
 
-function snapshotResult(efficiency, stats) {
+function snapshotResult(stats) {
   return {
     score: state.score,
     hits: state.hits,
-    efficiency,
     results: state.results,
     stats,
     mode: state.mode,
@@ -531,7 +581,7 @@ function topPercent(percentile) {
   return `Top ${Math.max(1, Math.round(100 - percentile + 0.0001))}%`;
 }
 
-function renderResults(efficiency, stats) {
+async function renderResults(stats) {
   const percentile =
     stats.percentile ?? (state.mode === "practice" || window.PLUTONIUM_STATIC ? null : 100);
   const hist = stats.histogram || [];
@@ -558,23 +608,22 @@ function renderResults(efficiency, stats) {
   const reached = planetReached(state.score);
   const badge = reached === "Deep Space" ? "DEEP SPACE" : reached === "Pluto" ? "PLUTO REACHED" : `REACHED ${reached.toUpperCase()}`;
 
-  setPhase("results");
-  els.stage.innerHTML = `
+  await swapStage(`
     <section class="flight-log">
       <p class="eyebrow">${state.mode === "practice" ? "PRACTICE LOG" : "FLIGHT LOG"}</p>
       <h2>${badge}</h2>
       <div class="metric-row">
         <div class="metric"><span>SCORE</span><b>${state.score}</b></div>
-        <div class="metric"><span>FUEL EFF.</span><b>${efficiency}%</b></div>
+        <div class="metric"><span>LOCKS</span><b>${state.hits}/8</b></div>
         <div class="metric"><span>RANK</span><b>${topPercent(percentile)}</b></div>
       </div>
-      <p class="eyebrow">SCORE DISTRIBUTION</p>
-      <div class="hist">${bars}</div>
+      ${bars ? `<p class="eyebrow">SCORE DISTRIBUTION</p><div class="hist">${bars}</div>` : ""}
       <div class="recap">${recap}</div>
       <button class="primary-btn" id="share-btn" type="button">Share Flight Log</button>
       <button class="text-btn" id="again-btn" type="button" style="display:block;margin:12px auto 0">Practice another flight</button>
     </section>
-  `;
+  `);
+  setPhase("results");
   document.getElementById("share-btn").addEventListener("click", shareResult);
   document.getElementById("again-btn").addEventListener("click", () => {
     els.practiceSheet.classList.remove("hidden");
@@ -584,7 +633,6 @@ function renderResults(efficiency, stats) {
 }
 
 function shareText() {
-  const efficiency = wagerEfficiency(state.score);
   const reached = planetReached(state.score);
   const number = state.mode === "practice" ? "Practice" : `#${puzzleNumber(state.date)}`;
   const stats = loadStore().dailyResult?.stats;
@@ -593,7 +641,7 @@ function shareText() {
   const scoreLabel = state.score > 360 ? String(state.score) : `${state.score}/360`;
   return [
     `🚀 Plutonium ${number} · Reached ${reached}! ${scoreLabel}${top}`,
-    `${state.hits}/8 locks · ${efficiency}% fuel`,
+    `${state.hits}/8 locks`,
     `${location.origin}${location.pathname}`.replace(/\/index\.html$/, "/"),
   ].join("\n");
 }
@@ -658,10 +706,13 @@ function restoreFinished(saved) {
   };
   state.roundIndex = 7;
   state.spunCount = 8;
-  renderResults(saved.efficiency, saved.stats || {});
+  state.solarLitScore = null;
+  renderResults(saved.stats || {});
 }
 
 function resetRun() {
+  if (state.shipAnim) cancelAnimationFrame(state.shipAnim);
+  stopTimer();
   state.roundIndex = 0;
   setPhase("category");
   state.selectedChip = null;
@@ -673,6 +724,24 @@ function resetRun() {
   state.spunCount = 0;
   state.spinning = false;
   state.lockedDifficulty = null;
+  state.thrusting = false;
+  state.solarLitScore = null;
+  state.shipAnim = null;
+}
+
+function goHome() {
+  els.practiceSheet.classList.add("hidden");
+  els.milestone.classList.add("hidden");
+  setKeyboardMode(false);
+  if (state.mode === "practice") {
+    startDaily();
+    return;
+  }
+  if (state.phase === "results") {
+    renderHeader();
+    return;
+  }
+  renderHeader();
 }
 
 function renderPracticeDays() {
@@ -695,7 +764,7 @@ function burstConfetti() {
     y: canvas.height / 3,
     vx: (Math.random() - 0.5) * 9,
     vy: Math.random() * -7 - 2,
-    color: ["#A78BFA", "#34D399", "#FBBF24", "#FB7185", "#F4F7FF"][Math.floor(Math.random() * 5)],
+    color: ["#3ee0ff", "#3dff9a", "#f0c14a", "#ff6b7a", "#eef4fb"][Math.floor(Math.random() * 5)],
     size: 3 + Math.random() * 3,
   }));
   let frames = 0;
@@ -757,11 +826,23 @@ function bindChrome() {
     els.practiceSheet.classList.add("hidden");
     if (state.mode === "practice") startDaily();
   });
+  els.homeLogo.addEventListener("click", goHome);
   window.addEventListener("resize", updateViewport);
+  window.addEventListener("orientationchange", updateViewport);
   if (window.visualViewport) {
     window.visualViewport.addEventListener("resize", updateViewport);
     window.visualViewport.addEventListener("scroll", updateViewport);
   }
+  document.addEventListener("focusin", (event) => {
+    if (event.target?.id === "answer-input") {
+      updateViewport();
+      window.scrollTo(0, 0);
+    }
+  });
+  document.addEventListener("focusout", () => {
+    setTimeout(updateViewport, 40);
+    window.scrollTo(0, 0);
+  });
 }
 
 initHaptics();
