@@ -20,14 +20,14 @@
   --vvh: 100dvh;
   --vv-top: 0px;
   --reel-h: 32px;
-  --app-gap: clamp(5px, 1.05dvh, 13px);
-  --deck-gap: clamp(5px, 0.95dvh, 12px);
-  --deck-h: clamp(118px, 16.2dvh, 158px);
-  --stage-pad-y: clamp(8px, 1.35dvh, 16px);
-  --fuel-h: clamp(42px, 5.8dvh, 60px);
-  --fuel-gap: clamp(6px, 0.95dvh, 10px);
-  --app-pad-y: clamp(6px, 1.05dvh, 12px);
-  --app-pad-b: clamp(8px, 1.25dvh, 16px);
+  --app-gap: clamp(8px, 1.6dvh, 18px);
+  --deck-gap: clamp(6px, 1.2dvh, 14px);
+  --deck-h: clamp(116px, 22dvh, 210px);
+  --stage-pad-y: clamp(10px, 1.8dvh, 22px);
+  --fuel-h: clamp(44px, 7.2dvh, 68px);
+  --fuel-gap: clamp(8px, 1.2dvh, 12px);
+  --app-pad-y: clamp(6px, 1.15dvh, 14px);
+  --app-pad-b: clamp(8px, 1.4dvh, 18px);
   --hud: "Press Start 2P", monospace;
   --display: "Press Start 2P", monospace;
   --body: "Silkscreen", "Space Mono", monospace;
@@ -143,7 +143,7 @@ button, input { font: inherit; }
   transform: translateX(-50%);
   width: min(430px, 100%);
   min-height: var(--vvh);
-  height: auto;
+  height: var(--vvh);
   padding: calc(var(--app-pad-y) + var(--safe-top)) 12px calc(var(--app-pad-b) + var(--safe-bottom));
   display: flex;
   flex-direction: column;
@@ -267,9 +267,11 @@ button, input { font: inherit; }
   flex: 0 0 auto;
   flex-shrink: 0;
   min-height: var(--deck-h);
-  height: auto;
+  height: var(--deck-h);
   max-height: none;
-  display: block;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   padding: 0;
   background: transparent;
   border: 0;
@@ -281,7 +283,7 @@ button, input { font: inherit; }
   width: 100%;
   height: auto;
   max-width: 100%;
-  max-height: none;
+  max-height: 100%;
   aspect-ratio: 360 / 128;
   flex-shrink: 0;
   image-rendering: pixelated;
@@ -455,13 +457,13 @@ button, input { font: inherit; }
 .radar-face.hard strong { color: var(--crimson); }
 
 .stage {
-  flex: 0 0 auto;
+  flex: 1 0 auto;
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
-  justify-content: flex-start;
+  justify-content: center;
   min-height: 0;
-  padding: var(--stage-pad-y) 10px calc(var(--stage-pad-y) + 2px);
+  padding: var(--stage-pad-y) 12px calc(var(--stage-pad-y) + 2px);
   overflow: visible;
   background: var(--panel);
   border: 3px solid #fff8e7;
@@ -633,7 +635,7 @@ button, input { font: inherit; }
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: var(--fuel-gap);
-  margin-top: auto;
+  margin-top: 0;
   padding: 2px 1px 4px;
   flex: 0 0 auto;
   flex-shrink: 0;
@@ -841,7 +843,7 @@ body.keyboard-up #app {
   min-height: var(--vvh);
   overflow-y: auto;
 }
-body.keyboard-up .stage { flex: 0 0 auto; min-height: 0; }
+body.keyboard-up .stage { flex: 0 0 auto; min-height: 0; justify-content: flex-start; }
 
 @media (max-height: 520px) {
   .flight-deck,
@@ -851,6 +853,7 @@ body.keyboard-up .stage { flex: 0 0 auto; min-height: 0; }
     min-height: var(--vvh);
     gap: 6px;
   }
+  .stage { flex: 0 0 auto; justify-content: flex-start; }
 }
 
 body[data-phase="results"] .radar,
@@ -1199,23 +1202,25 @@ body[data-phase="results"] .stage {
   :root {
     --app-gap: 6px;
     --deck-gap: 6px;
-    --deck-h: 0px;
+    --deck-h: auto;
     --stage-pad-y: 8px;
     --fuel-h: 44px;
     --fuel-gap: 6px;
     --app-pad-y: 6px;
     --app-pad-b: 8px;
   }
-  #app { gap: 6px; padding-top: calc(6px + var(--safe-top)); padding-bottom: calc(8px + var(--safe-bottom)); }
+  #app { height: auto; min-height: var(--vvh); gap: 6px; padding-top: calc(6px + var(--safe-top)); padding-bottom: calc(8px + var(--safe-bottom)); }
   .flight-deck { gap: 6px; }
-  .stage { padding: 8px 10px 10px; min-height: 0; }
+  .hud-well { height: auto; min-height: 0; display: block; }
+  .stage { flex: 0 0 auto; justify-content: flex-start; padding: 8px 10px 10px; min-height: 0; }
+  .fuel-tray { margin-top: auto; }
   .prompt { font-size: 0.9rem; }
   .fuel { min-height: 44px; }
 }
 
 @media (max-height: 667px) {
   :root {
-    --deck-h: 0px;
+    --deck-h: auto;
     --fuel-h: 42px;
   }
   .chip-btn { padding: 7px 6px; }
@@ -1225,18 +1230,22 @@ body[data-phase="results"] .stage {
 
 @media (min-height: 800px) {
   :root {
-    --app-gap: clamp(8px, 1.2dvh, 14px);
-    --deck-h: clamp(132px, 16.6dvh, 162px);
-    --fuel-h: clamp(50px, 6.1dvh, 62px);
-    --stage-pad-y: clamp(10px, 1.5dvh, 16px);
+    --app-gap: clamp(10px, 1.6dvh, 18px);
+    --deck-h: clamp(148px, 22dvh, 210px);
+    --fuel-h: clamp(52px, 7.2dvh, 68px);
+    --stage-pad-y: clamp(14px, 2dvh, 24px);
   }
 }
 
 @media (min-height: 900px) {
   :root {
-    --deck-h: clamp(140px, 16.8dvh, 172px);
-    --fuel-h: clamp(52px, 6.3dvh, 64px);
+    --deck-h: clamp(168px, 22dvh, 210px);
+    --fuel-h: clamp(56px, 7.2dvh, 68px);
   }
+}
+
+@media (min-width: 700px) and (min-height: 760px) {
+  .stage { max-height: min(46dvh, 460px); }
 }
 
 @media (min-width: 700px) {
