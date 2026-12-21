@@ -174,7 +174,7 @@ console.log("\n== Timer, flow, and audio defaults ==");
 assert("timeout miss awards 0", scoreRound({ wager: 40, correct: false }) === 0);
 assert("timeout leaves score unchanged", 30 + scoreRound({ wager: 80, correct: false }) === 30);
 assert("question timer is 20 seconds", /PLUTONIUM_QUESTION_MS\) \|\| 20000/.test(appSource) || /QUESTION_MS\s*=\s*20000/.test(appSource));
-assert("question HUD starts at 20s", appSource.includes(">20s<") || appSource.includes('"20s"') || /id="timer">20s</.test(appSource));
+assert("question HUD starts at 20s", /id="timer">\$\{Math\.max\(1, Math\.ceil\(remainingMs \/ 1000\)\)\}s</.test(appSource) && /QUESTION_MS/.test(appSource));
 assert("timer uses whole seconds", /Math\.ceil\(left \/ 1000\)/.test(appSource) && !appSource.includes("20.0s") && !appSource.includes("toFixed(1)"));
 assert("legacy 30s timer removed", !appSource.includes("30000") && !appSource.includes("30.0s"));
 assert("spin radar button removed", !/spin-btn|SPIN RADAR/i.test(appSource) && !/spin-btn|SPIN RADAR/i.test(htmlSource));
@@ -212,13 +212,29 @@ assert("liftoff unlocks audio on the user gesture", /function beginLiftoff[\s\S]
 assert("liftoff plays a deep retro rocket sound", /export function rocketLiftoff/.test(audioSource) && /rocketLiftoff\(\)/.test(appSource));
 assert("liftoff rumble haptic exists", /export function hapticLiftoff/.test(hapticsSource) && /hapticLiftoff\(\)/.test(appSource));
 assert("intro scene draws rocket, pad, astronaut, and Pluto", /launch-rocket/.test(launchpadSource) && /launch-pad/.test(launchpadSource) && /launch-astro/.test(launchpadSource) && /launch-pluto/.test(launchpadSource));
+assert("launchpad rocket sits on an unclipped takeoff layer", /id="launch-rocket-layer"/.test(htmlSource) && /launchRocketMarkup/.test(launchpadSource) && /launch-rocket-slot/.test(launchpadSource) && /id="launchpad"[\s\S]*id="launch-rocket-layer"/.test(htmlSource) && /overflow:\s*visible/.test(cssSource));
+assert("rocket ignites with a long pixel thruster flame", /launch-rocket\.ignited/.test(cssSource) && /rocket-ignite/.test(cssSource) && /pad-smoke/.test(cssSource) && /rocket-spark/.test(cssSource));
+assert("rocket takeoff climbs upward off the pad", /rocket-takeoff/.test(cssSource) && /cubic-bezier\(0\.35, 0, 0\.75, 1\)/.test(cssSource) && /translate3d\(0, -120vh, 0\)/.test(cssSource) && /classList\.add\("taking-off"\)/.test(appSource) && /launchpad\.lifting[\s\S]*overflow:\s*visible/.test(cssSource));
 assert("liftoff fire and smoke erupt at the bottom", /id="liftoff-fx"/.test(htmlSource) && /pixel-flame/.test(cssSource) && /pixel-smoke/.test(cssSource) && /liftoffFxMarkup/.test(launchpadSource));
 assert("intro lifts upward into the game", /launchpad-lift/.test(cssSource) && /translateY\(-112%\)/.test(cssSource) && /classList\.add\("lifting"\)/.test(appSource));
 assert("liftoff lasts about 1.0 to 1.2 seconds", /wait\(160\)/.test(appSource) && /wait\(960\)/.test(appSource));
 assert("reduced motion skips the liftoff travel", /prefers-reduced-motion/.test(cssSource) && /prefersReducedMotion/.test(appSource) && /launchpad\.fading/.test(cssSource));
-assert("finished liftoff removes the overlay", /function finishLiftoff[\s\S]*hideLaunchpad\(\)/.test(appSource) && /function hideLaunchpad[\s\S]*classList\.add\("hidden"\)/.test(appSource));
+assert("finished liftoff removes the overlay", /function finishLiftoff[\s\S]*hideLaunchpad\(\)/.test(appSource) && /function hideLaunchpad[\s\S]*classList\.add\("hidden"\)/.test(appSource) && /launchRocketLayer\.classList\.add\("hidden"\)/.test(appSource));
 assert("logo still returns to today's round after liftoff", /function goHome[\s\S]*hideLaunchpad\(\)/.test(appSource) && /homeLogo\.addEventListener\("click", goHome\)/.test(appSource));
 assert("HUD still says Ready for lift off at Earth", appSource.includes("Ready for lift off") && htmlSource.includes("Ready for lift off"));
+assert("correct answers play a rising 8-bit success jingle", /export function playSuccess/.test(audioSource) && /playSuccess\(\)/.test(appSource) && /square/.test(audioSource) && /successWav/.test(audioSource));
+assert("wrong skip and timeout play a descending 8-bit failure sound", /export function playFailure/.test(audioSource) && /playFailure\(\)/.test(appSource) && /failureWav/.test(audioSource));
+assert("success and failure sounds keep iOS WAV fallback", /playHtml\(successWav\(\)/.test(audioSource) && /playHtml\(failureWav\(\)/.test(audioSource));
+assert("starfield rocket is a conical nose-right sprite", /KKNNNNKWWWWCSSWK/.test(planetsSource) && /\.\.\.\.\.\.\.\.\.\.\.\.\.\.KK/.test(planetsSource));
+assert("launchpad rocket keeps a conical nose fins and nozzle", /KRRRRRRK/.test(launchpadSource) && /KRRRKWWWWKRRRK/.test(launchpadSource) && /KNNK/.test(launchpadSource));
+assert("chibi astronaut helmet sits on the shoulders", !/"\.\.\.\.KWWWWWWK\.\.\.\.",\n  "\.\.\.KKWWWWWWKK\.\.\."/.test(planetsSource) && /KKWWWWWWWWKK/.test(planetsSource) && /KKWWWWWWWWKK/.test(launchpadSource));
+assert("daily progress persists mid-run state", /function persistDailyProgress/.test(appSource) && /dailyProgress/.test(appSource) && /questionStartedAt/.test(appSource) && /questionId/.test(appSource));
+assert("refresh restores the active daily question", /function restoreDailyProgress/.test(appSource) && /restoreDailyProgress\(store\.dailyProgress\)/.test(appSource));
+assert("iOS audio recovers from interrupted and suspended states", /interrupted/.test(audioSource) && /suspended/.test(audioSource) && /recoverAudio/.test(audioSource) && /pageshow/.test(audioSource) && /visibilitychange/.test(audioSource) && /state === "suspended"/.test(audioSource));
+assert("audio unlock hooks stay persistent and recreate a stuck context", /addEventListener\("touchstart"/.test(audioSource) && /addEventListener\("pointerdown"/.test(audioSource) && /addEventListener\("click"/.test(audioSource) && /destroyContext/.test(audioSource) && !/once:\s*true/.test(audioSource));
+assert("full-screen sky matches the planet deck stepped space bands", /#312682 0 33%/.test(cssSource) && /#261d68 33% 67%/.test(cssSource) && /#1b1448 67% 100%/.test(cssSource) && /background:\s*transparent/.test(cssSource));
+assert("planet deck border blends into the full-screen sky", /\.hud-well \{[\s\S]*border:\s*0/.test(cssSource) && /\.hud-well \{[\s\S]*background:\s*transparent/.test(cssSource));
+assert("reduced motion freezes the background stars", /prefers-reduced-motion/.test(cssSource) && /starfield \.twinkle-plus/.test(cssSource));
 
 console.log("\n== Timer expiry auto-submit ==");
 const mozzarella = { answer: "Mozzarella", acceptedAliases: ["buffalo mozzarella"] };
@@ -400,6 +416,9 @@ async function enterQuestion(page) {
   await page.evaluate(`localStorage.clear()`);
   await page.send("Page.reload", { ignoreCache: true });
   await new Promise((resolve) => setTimeout(resolve, 300));
+  await page.evaluate(`localStorage.clear()`);
+  await page.send("Page.reload", { ignoreCache: true });
+  await new Promise((resolve) => setTimeout(resolve, 300));
   await page.evaluate(`
     (async () => {
       const wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -430,6 +449,182 @@ async function waitForFeedback(page) {
     })()
   `);
 }
+
+console.log("\n== Launchpad rocket takeoff browser flow ==");
+const rocketServer = await startStaticServer();
+const { port: rocketHttpPort } = rocketServer.address();
+const rocketUrl = `http://127.0.0.1:${rocketHttpPort}/plutonium/`;
+try {
+  await withChrome(async (debugPort) => {
+    const page = await openPage(debugPort, rocketUrl, 20000);
+    await page.send("Emulation.setDeviceMetricsOverride", {
+      width: 390,
+      height: 664,
+      deviceScaleFactor: 2,
+      mobile: true,
+    });
+    await page.evaluate(`localStorage.clear()`);
+    await page.send("Page.reload", { ignoreCache: true });
+    await new Promise((resolve) => setTimeout(resolve, 350));
+    await page.evaluate(`localStorage.clear()`);
+    await page.send("Page.reload", { ignoreCache: true });
+    await new Promise((resolve) => setTimeout(resolve, 350));
+    const before = await page.evaluate(`
+      (() => {
+        const rocket = document.getElementById("launch-rocket");
+        const layer = document.getElementById("launch-rocket-layer");
+        const box = rocket?.getBoundingClientRect();
+        return {
+          phase: document.body.dataset.phase,
+          hasRocket: Boolean(rocket),
+          layerHidden: layer?.classList.contains("hidden") ?? true,
+          top: box?.top ?? null,
+          inSceneSvg: Boolean(document.querySelector(".launch-scene-svg #launch-rocket")),
+        };
+      })()
+    `);
+    assert("fresh launchpad shows the overlay rocket on the pad", before.phase === "launchpad" && before.hasRocket && !before.layerHidden && !before.inSceneSvg && before.top > 200, JSON.stringify(before));
+
+    const flight = await page.evaluate(`
+      (async () => {
+        const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+        const rocket = document.getElementById("launch-rocket");
+        const startTop = rocket.getBoundingClientRect().top;
+        document.getElementById("liftoff-btn").click();
+        await wait(80);
+        const ignited = rocket.classList.contains("ignited");
+        await wait(420);
+        const midTop = rocket.getBoundingClientRect().top;
+        const takingOff = rocket.classList.contains("taking-off");
+        const lifting = document.getElementById("launchpad").classList.contains("lifting");
+        await wait(220);
+        const laterTop = rocket.getBoundingClientRect().top;
+        const start = Date.now();
+        while (document.body.dataset.phase !== "category" && Date.now() - start < 2500) await wait(40);
+        const layer = document.getElementById("launch-rocket-layer");
+        const launch = document.getElementById("launchpad");
+        return {
+          ignited,
+          takingOff,
+          lifting,
+          startTop,
+          midTop,
+          laterTop,
+          climbed: laterTop < midTop && midTop < startTop - 24,
+          phase: document.body.dataset.phase,
+          overlayGone: launch.classList.contains("hidden") && layer.classList.contains("hidden"),
+        };
+      })()
+    `);
+    assert("rocket ignites and takes off upward during liftoff", flight.ignited && flight.takingOff && flight.lifting && flight.climbed, JSON.stringify(flight));
+    assert("rocket takeoff overlay cleans up after the game is revealed", flight.phase === "category" && flight.overlayGone, JSON.stringify(flight));
+    await page.close();
+  });
+} catch (error) {
+  assert("launchpad rocket takeoff browser flow completes", false, error.message);
+} finally {
+  rocketServer.close();
+}
+
+console.log("\n== Mid-run refresh persistence ==");
+const persistServer = await startStaticServer();
+const { port: persistHttpPort } = persistServer.address();
+const persistUrl = `http://127.0.0.1:${persistHttpPort}/plutonium/`;
+try {
+  await withChrome(async (debugPort) => {
+    const page = await openPage(debugPort, persistUrl, 20000);
+    await page.send("Emulation.setDeviceMetricsOverride", {
+      width: 390,
+      height: 664,
+      deviceScaleFactor: 2,
+      mobile: true,
+    });
+    await page.evaluate(`localStorage.clear()`);
+    await page.send("Page.reload", { ignoreCache: true });
+    await new Promise((resolve) => setTimeout(resolve, 350));
+    await page.evaluate(`localStorage.clear()`);
+    await page.send("Page.reload", { ignoreCache: true });
+    await new Promise((resolve) => setTimeout(resolve, 350));
+    await page.evaluate(`
+      (async () => {
+        const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+        document.getElementById("liftoff-btn").click();
+        const start = Date.now();
+        while (document.body.dataset.phase !== "category" && Date.now() - start < 4000) await wait(50);
+        document.querySelector('.fuel[data-value="40"]').click();
+        const qStart = Date.now();
+        while (document.body.dataset.phase !== "question" && Date.now() - qStart < 5000) await wait(50);
+      })()
+    `);
+    const beforeReload = await page.evaluate(`
+      (() => ({
+        phase: document.body.dataset.phase,
+        prompt: document.querySelector(".prompt")?.textContent || "",
+        score: document.getElementById("score-label")?.textContent || "",
+        launchHidden: document.getElementById("launchpad")?.classList.contains("hidden") || false,
+        store: JSON.parse(localStorage.getItem("make-it-to-pluto-v1") || "{}"),
+      }))()
+    `);
+    assert("mid-question progress is written before refresh", beforeReload.phase === "question" && Boolean(beforeReload.prompt) && beforeReload.store?.dailyProgress?.phase === "question" && beforeReload.store?.dailyProgress?.selectedChip === 40, JSON.stringify(beforeReload));
+
+    await page.send("Page.reload", { ignoreCache: true });
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    await page.evaluate(`
+      (async () => {
+        const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+        const start = Date.now();
+        while (document.body.dataset.phase !== "question" && Date.now() - start < 2500) await wait(40);
+      })()
+    `);
+    const afterReload = await page.evaluate(`
+      (() => ({
+        phase: document.body.dataset.phase,
+        prompt: document.querySelector(".prompt")?.textContent || "",
+        score: document.getElementById("score-label")?.textContent || "",
+        launchHidden: document.getElementById("launchpad")?.classList.contains("hidden") || false,
+        timer: document.getElementById("timer")?.textContent || "",
+      }))()
+    `);
+    assert("refresh restores the same active question without replaying launchpad", afterReload.phase === "question" && afterReload.prompt === beforeReload.prompt && afterReload.launchHidden && afterReload.score === beforeReload.score, JSON.stringify({ beforeReload, afterReload }));
+
+    await page.evaluate(`
+      (async () => {
+        const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+        const prompt = document.querySelector(".prompt")?.textContent || "";
+        document.getElementById("skip-btn").click();
+        const start = Date.now();
+        while (document.body.dataset.phase !== "feedback" && Date.now() - start < 4000) await wait(40);
+      })()
+    `);
+    await page.send("Page.reload", { ignoreCache: true });
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    await page.evaluate(`
+      (async () => {
+        const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+        const start = Date.now();
+        while (document.body.dataset.phase !== "feedback" && Date.now() - start < 2500) await wait(40);
+      })()
+    `);
+    const afterScoreReload = await page.evaluate(`
+      (() => ({
+        phase: document.body.dataset.phase,
+        score: document.getElementById("score-label")?.textContent || "",
+        launchHidden: document.getElementById("launchpad")?.classList.contains("hidden") || false,
+        headline: document.querySelector(".result-score")?.textContent || "",
+      }))()
+    `);
+    assert("refresh restores mid-run score and result screen", afterScoreReload.launchHidden && afterScoreReload.phase === "feedback" && afterScoreReload.score === beforeReload.score, JSON.stringify(afterScoreReload));
+    await page.close();
+  });
+} catch (error) {
+  assert("mid-run refresh persistence flow completes", false, error.message);
+} finally {
+  persistServer.close();
+}
+
+console.log("\n== iOS audio recovery ==");
+assert("recoverAudio is exported for interrupted context repair", /export function recoverAudio/.test(audioSource) && /ctx\.state !== "running"/.test(audioSource));
+assert("sound triggers recover a non-running context before playback", /function withAudio[\s\S]*recoverAudio\(\)/.test(audioSource) && /htmlFallback\?\.\(\)/.test(audioSource));
 
 console.log("\n== Timer expiry browser flow ==");
 const server = await startStaticServer();

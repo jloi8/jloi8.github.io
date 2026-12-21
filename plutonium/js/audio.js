@@ -122,6 +122,55 @@ function chimeWav() {
   );
 }
 
+function squareAt(t, freq) {
+  return Math.sin(2 * Math.PI * freq * t) >= 0 ? 1 : -1;
+}
+
+function successWav() {
+  return wavUrl("success", () =>
+    encodeWav(
+      synthSamples({
+        duration: 0.42,
+        render: (t) => {
+          const notes = [523.25, 659.25, 783.99, 1046.5];
+          let sample = 0;
+          notes.forEach((freq, i) => {
+            const start = i * 0.07;
+            if (t < start) return;
+            const local = t - start;
+            const env = Math.exp(-local * 9);
+            sample += squareAt(local, freq) * env * 0.16;
+          });
+          return sample;
+        },
+      }),
+    ),
+  );
+}
+
+function failureWav() {
+  return wavUrl("failure", () =>
+    encodeWav(
+      synthSamples({
+        duration: 0.46,
+        render: (t) => {
+          const notes = [392, 311.13, 246.94];
+          let sample = 0;
+          notes.forEach((freq, i) => {
+            const start = i * 0.12;
+            if (t < start) return;
+            const local = t - start;
+            const env = Math.exp(-local * 7);
+            const wave = i === 2 ? Math.sin(2 * Math.PI * freq * local) : squareAt(local, freq);
+            sample += wave * env * 0.18;
+          });
+          return sample;
+        },
+      }),
+    ),
+  );
+}
+
 function tickerWav() {
   return wavUrl("ticker", () =>
     encodeWav(
@@ -232,8 +281,30 @@ function unlockHtmlAudio() {
   }
 }
 
+function destroyContext() {
+  try {
+    ctx?.close();
+  } catch {
+    // Closing a stuck iOS context is best-effort.
+  }
+  ctx = null;
+  master = null;
+  compressor = null;
+}
+
+function bindContextRecovery(ac) {
+  if (!ac || ac.__plutoniumBound) return;
+  ac.__plutoniumBound = true;
+  ac.onstatechange = () => {
+    if (document.visibilityState === "visible" && ac.state !== "running") {
+      recoverAudio();
+    }
+  };
+}
+
 function ensureContext() {
   try {
+    if (ctx && ctx.state === "closed") destroyContext();
     if (!ctx) {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return null;
@@ -248,11 +319,63 @@ function ensureContext() {
       compressor.release.value = 0.16;
       master.connect(compressor);
       compressor.connect(ctx.destination);
+      bindContextRecovery(ctx);
     }
     return ctx;
   } catch {
     return null;
   }
+}
+
+function contextNeedsRebuild(ac) {
+  return !ac || ac.state === "closed" || ac.state === "interrupted";
+}
+
+export function recoverAudio() {
+  setPlaybackSession();
+  unlockHtmlAudio();
+  if (contextNeedsRebuild(ctx)) destroyContext();
+  const ac = ensureContext();
+  if (!ac) {
+    unlocked = true;
+    return null;
+  }
+  kickSilentBuffer(ac);
+  if (ac.state === "suspended" || ac.state === "interrupted" || ac.state !== "running") {
+    try {
+      const resume = ac.resume();
+      if (resume && typeof resume.then === "function") {
+        resume
+          .then(() => {
+            if (ctx && ctx.state !== "running") {
+              destroyContext();
+              const rebuilt = ensureContext();
+              if (rebuilt) {
+                kickSilentBuffer(rebuilt);
+                resumeContext(rebuilt);
+              }
+            }
+          })
+          .catch(() => {
+            destroyContext();
+            const rebuilt = ensureContext();
+            if (rebuilt) {
+              kickSilentBuffer(rebuilt);
+              resumeContext(rebuilt);
+            }
+          });
+      }
+    } catch {
+      destroyContext();
+      const rebuilt = ensureContext();
+      if (rebuilt) {
+        kickSilentBuffer(rebuilt);
+        resumeContext(rebuilt);
+      }
+    }
+  }
+  unlocked = true;
+  return ctx;
 }
 
 function kickSilentBuffer(ac) {
@@ -292,6 +415,7 @@ function output() {
 
 function withAudio(webPlay, htmlFallback) {
   if (muted) return;
+  recoverAudio();
   const out = output();
   if (!out) {
     htmlFallback?.();
@@ -308,22 +432,8 @@ function withAudio(webPlay, htmlFallback) {
     run();
     return;
   }
-  try {
-    const resume = out.ac.resume();
-    if (resume && typeof resume.then === "function") {
-      resume
-        .then(() => {
-          if (out.ac.state === "running") run();
-          else htmlFallback?.();
-        })
-        .catch(() => htmlFallback?.());
-      return;
-    }
-  } catch {
-    htmlFallback?.();
-    return;
-  }
-  run();
+  htmlFallback?.();
+  resumeContext(out.ac);
 }
 
 export function setMuted(value) {
@@ -343,16 +453,7 @@ export function isMuted() {
 }
 
 export function unlockAudio() {
-  setPlaybackSession();
-  unlockHtmlAudio();
-  const ac = ensureContext();
-  if (!ac) {
-    unlocked = true;
-    return;
-  }
-  kickSilentBuffer(ac);
-  resumeContext(ac);
-  unlocked = true;
+  recoverAudio();
 }
 
 export function audioDebugState() {
@@ -368,16 +469,23 @@ export function audioDebugState() {
 export function initAudio() {
   muted = readMuted();
   setPlaybackSession();
-  const unlock = () => unlockAudio();
+  const unlock = () => {
+    if (!ctx || ctx.state !== "running") recoverAudio();
+    else unlockAudio();
+  };
   const opts = { capture: true, passive: true };
   window.addEventListener("pointerdown", unlock, opts);
   window.addEventListener("touchstart", unlock, opts);
   window.addEventListener("touchend", unlock, opts);
   window.addEventListener("mousedown", unlock, opts);
+  window.addEventListener("click", unlock, opts);
   window.addEventListener("keydown", unlock, opts);
-  document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible" && unlocked) unlockAudio();
-  });
+  const wake = () => {
+    if (document.visibilityState === "visible") recoverAudio();
+  };
+  document.addEventListener("visibilitychange", wake);
+  window.addEventListener("pageshow", wake);
+  window.addEventListener("focus", wake);
 }
 
 function envGain(ac, dest, start, peak, attack, release) {
@@ -700,9 +808,65 @@ export function payoutChime(big = false) {
   rocketThruster(big ? 70 : 30);
 }
 
+export function playSuccess() {
+  if (muted) return;
+  withAudio(
+    (ac, dest) => {
+      const now = ac.currentTime;
+      [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
+        const start = now + i * 0.07;
+        const osc = ac.createOscillator();
+        osc.type = "square";
+        osc.frequency.setValueAtTime(freq, start);
+        const gain = envGain(ac, dest, start, 0.16, 0.004, 0.12);
+        osc.connect(gain);
+        osc.start(start);
+        osc.stop(start + 0.14);
+      });
+    },
+    () => playHtml(successWav(), 1),
+  );
+}
+
+export function playFailure() {
+  if (muted) return;
+  withAudio(
+    (ac, dest) => {
+      const now = ac.currentTime;
+      [392, 311.13, 246.94].forEach((freq, i) => {
+        const start = now + i * 0.12;
+        const osc = ac.createOscillator();
+        osc.type = i === 2 ? "triangle" : "square";
+        osc.frequency.setValueAtTime(freq, start);
+        osc.frequency.exponentialRampToValueAtTime(Math.max(80, freq * 0.92), start + 0.16);
+        const gain = envGain(ac, dest, start, 0.18, 0.006, 0.16);
+        osc.connect(gain);
+        osc.start(start);
+        osc.stop(start + 0.18);
+      });
+    },
+    () => playHtml(failureWav(), 1),
+  );
+}
+
+export function playClick() {
+  hardwareClick();
+}
+
+export function playTick() {
+  reelTick();
+}
+
+export function playRocket(points = 10) {
+  rocketThruster(points);
+}
+
+export function playLiftoff() {
+  rocketLiftoff();
+}
+
 export function missThud() {
-  tone({ freq: 110, type: "sine", dur: 0.2, peak: 0.24, slide: -50 });
-  noiseBurst({ dur: 0.08, peak: 0.16, hp: 150 });
+  playFailure();
 }
 
 export function timerTick() {

@@ -35,7 +35,7 @@ html, body {
   overflow-y: auto;
   color: var(--text);
   font-family: var(--body);
-  background: #1b1448;
+  background: #261d68;
 }
 
 body {
@@ -48,7 +48,7 @@ body {
   inset: 0;
   pointer-events: none;
   background:
-    linear-gradient(180deg, #312682 0%, #261d68 46%, #1b1448 100%);
+    linear-gradient(180deg, #312682 0 33%, #261d68 33% 67%, #1b1448 67% 100%);
 }
 
 .starfield::before,
@@ -58,84 +58,69 @@ body {
   width: 2px;
   height: 2px;
   background: #fff8e7;
+  opacity: 0.38;
 }
 
 .starfield::before {
   box-shadow:
     18px 22px #fff8e7,
-    42px 68px #ffe9a0,
     76px 18px #5ce1e6,
-    110px 90px #fff8e7,
     148px 36px #ffe9a0,
-    190px 14px #fff8e7,
-    228px 72px #5ce1e6,
     266px 28px #fff8e7,
-    304px 84px #ffe9a0,
-    338px 16px #fff8e7,
+    338px 16px #5ce1e6,
     24px 140px #5ce1e6,
-    64px 188px #fff8e7,
-    98px 240px #ffe9a0,
-    136px 176px #fff8e7,
-    174px 260px #5ce1e6,
-    212px 198px #fff8e7,
-    250px 248px #ffe9a0,
-    288px 164px #fff8e7,
-    326px 220px #5ce1e6,
-    16px 320px #fff8e7,
-    54px 372px #ffe9a0,
-    92px 340px #5ce1e6,
-    130px 404px #fff8e7,
-    168px 356px #ffe9a0,
-    206px 420px #fff8e7,
-    244px 332px #5ce1e6,
-    282px 388px #fff8e7,
-    320px 348px #ffe9a0,
-    36px 480px #fff8e7,
-    80px 528px #5ce1e6,
-    124px 496px #ffe9a0,
-    162px 560px #fff8e7,
-    200px 512px #5ce1e6,
-    238px 572px #fff8e7,
-    276px 504px #ffe9a0,
-    314px 548px #fff8e7,
-    28px 640px #5ce1e6,
-    70px 688px #fff8e7,
-    112px 652px #ffe9a0,
-    154px 720px #fff8e7,
-    196px 668px #5ce1e6,
-    234px 736px #fff8e7,
-    272px 692px #ffe9a0,
-    310px 748px #fff8e7,
-    48px 800px #ffe9a0,
-    140px 812px #5ce1e6,
-    220px 792px #fff8e7,
-    300px 824px #ffe9a0;
-  animation: star-blink 1.2s steps(2, end) infinite;
+    326px 168px #fff8e7,
+    16px 320px #c9c2ff,
+    358px 348px #ffe9a0,
+    28px 520px #5ce1e6,
+    352px 548px #fff8e7,
+    42px 688px #c9c2ff,
+    340px 720px #5ce1e6,
+    18px 812px #fff8e7,
+    360px 804px #ffe9a0;
+  animation: star-blink 1.8s steps(2, end) infinite;
 }
 
 .starfield::after {
-  background: #ffe9a0;
+  width: 1px;
+  height: 1px;
+  background: #c9c2ff;
+  opacity: 0.28;
   box-shadow:
     58px 44px #ffe9a0,
-    122px 54px #fff8e7,
     184px 48px #5ce1e6,
-    246px 58px #ffe9a0,
     312px 46px #fff8e7,
     40px 210px #5ce1e6,
-    156px 228px #ffe9a0,
-    272px 214px #fff8e7,
-    88px 460px #5ce1e6,
-    208px 476px #ffe9a0,
-    328px 452px #fff8e7,
+    348px 228px #c9c2ff,
+    22px 460px #fff8e7,
+    362px 476px #5ce1e6,
+    36px 640px #c9c2ff,
+    350px 668px #ffe9a0,
     64px 760px #5ce1e6,
-    188px 772px #ffe9a0,
-    292px 756px #fff8e7;
-  animation: star-blink 1.6s steps(2, end) infinite reverse;
+    328px 772px #fff8e7;
+  animation: star-blink 2.4s steps(2, end) infinite reverse;
 }
 
+.starfield .pixel-plus {
+  position: absolute;
+  width: 2px;
+  height: 2px;
+  background: #fff8e7;
+  opacity: 0.32;
+  box-shadow:
+    0 -2px 0 #fff8e7,
+    0 2px 0 #fff8e7,
+    -2px 0 0 #fff8e7,
+    2px 0 0 #fff8e7;
+}
+
+.starfield .pixel-plus.plus-b { background: #ffe9a0; box-shadow: 0 -2px 0 #ffe9a0, 0 2px 0 #ffe9a0, -2px 0 0 #ffe9a0, 2px 0 0 #ffe9a0; }
+.starfield .pixel-plus.plus-c { background: #5ce1e6; box-shadow: 0 -2px 0 #5ce1e6, 0 2px 0 #5ce1e6, -2px 0 0 #5ce1e6, 2px 0 0 #5ce1e6; }
+.starfield .twinkle-plus { animation: star-blink 2.2s steps(2, end) infinite; }
+
 @keyframes star-blink {
-  0%, 49% { opacity: 1; }
-  50%, 100% { opacity: 0.35; }
+  0%, 49% { opacity: 0.42; }
+  50%, 100% { opacity: 0.22; }
 }
 
 button, input { font: inherit; }
@@ -154,7 +139,7 @@ button, input { font: inherit; }
   justify-content: flex-start;
   gap: 8px;
   overflow: visible;
-  background: linear-gradient(180deg, #312682, #261d68 42%, #1b1448);
+  background: transparent;
   box-shadow:
     0 0 0 3px #fff8e7,
     0 0 0 6px #0e0929;
@@ -274,11 +259,9 @@ button, input { font: inherit; }
   max-height: none;
   display: block;
   padding: 0;
-  background: #261d68;
-  border: 3px solid #fff8e7;
-  box-shadow:
-    0 0 0 3px #7c83fd,
-    4px 4px 0 var(--shadow);
+  background: transparent;
+  border: 0;
+  box-shadow: none;
 }
 
 #solar-svg {
@@ -863,6 +846,11 @@ body[data-phase="results"] .stage {
   transform: translateY(0);
 }
 
+.launchpad.rumbling,
+.launchpad.lifting {
+  overflow: visible;
+}
+
 .launch-copy {
   flex: 0 0 auto;
   text-align: center;
@@ -917,15 +905,105 @@ body[data-phase="results"] .stage {
   shape-rendering: crispEdges;
 }
 
+.launch-rocket-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.launch-rocket-layer.fading {
+  animation: launch-fade 0.16s linear forwards;
+}
+
 .launch-rocket {
-  transform-box: fill-box;
+  position: absolute;
+  transform: translate3d(0, 0, 0);
   transform-origin: center bottom;
+  will-change: transform;
+  image-rendering: pixelated;
+}
+
+.launch-rocket-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  image-rendering: pixelated;
+  shape-rendering: crispEdges;
+}
+
+.launch-rocket.ignited {
+  animation: rocket-ignite 0.08s steps(2, end) infinite;
 }
 
 .launch-rocket.ignited .launch-plume {
   opacity: 1;
-  animation: launch-plume 0.14s steps(2, end) infinite;
+  animation: launch-plume 0.12s steps(2, end) infinite;
 }
+
+.launch-rocket.taking-off {
+  animation: rocket-takeoff 0.96s cubic-bezier(0.35, 0, 0.75, 1) forwards;
+}
+
+.rocket-trail {
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  top: 58%;
+  height: 92px;
+  opacity: 0;
+  overflow: visible;
+}
+
+.launch-rocket.ignited .rocket-trail,
+.launch-rocket.taking-off .rocket-trail {
+  opacity: 1;
+}
+
+.rocket-spark {
+  position: absolute;
+  top: 0;
+  width: 6px;
+  height: 6px;
+  background: #fff8e7;
+  box-shadow:
+    0 8px 0 #ffd94a,
+    6px 4px 0 #ff8a3a;
+  image-rendering: pixelated;
+  animation: spark-trail 0.28s steps(3, end) infinite;
+}
+
+.spark-1 { background: #ffd94a; }
+.spark-2 { background: #ffe9a0; width: 4px; height: 4px; }
+.spark-3 { background: #ff8a3a; }
+
+.pad-smoke {
+  position: absolute;
+  left: calc(var(--rocket-left, 40%) + var(--rocket-w, 64px) * 0.15);
+  top: calc(var(--rocket-top, 62%) + var(--rocket-h, 68px) - 6px);
+  width: 12px;
+  height: 12px;
+  background: #fff8e7;
+  box-shadow:
+    12px 2px 0 #e8e0ff,
+    0 -12px 0 #c9c2ff,
+    10px -10px 0 #fff8e7;
+  opacity: 0;
+  image-rendering: pixelated;
+}
+
+.launch-rocket-layer.active .pad-smoke {
+  animation: pad-smoke-billow 0.86s steps(6, end) infinite;
+}
+
+.pad-smoke-1 { margin-left: -28px; animation-delay: 40ms; }
+.pad-smoke-2 { margin-left: 36px; animation-delay: 80ms; }
+.pad-smoke-3 { margin-left: -46px; margin-top: 10px; animation-delay: 120ms; }
+.pad-smoke-4 { margin-left: 52px; margin-top: 8px; animation-delay: 60ms; }
+.pad-smoke-5 { margin-left: -12px; margin-top: 16px; animation-delay: 100ms; }
+.pad-smoke-6 { margin-left: 22px; margin-top: 14px; animation-delay: 140ms; }
 
 .liftoff-btn {
   flex: 0 0 auto;
@@ -1021,10 +1099,6 @@ body[data-phase="results"] .stage {
   animation: launchpad-lift 0.94s cubic-bezier(0.45, 0.05, 0.25, 1) forwards;
 }
 
-.launchpad.lifting .launch-rocket {
-  animation: rocket-liftoff 0.94s cubic-bezier(0.33, 0.1, 0.2, 1) forwards;
-}
-
 .launchpad.fading {
   animation: launch-fade 0.16s linear forwards;
 }
@@ -1040,15 +1114,31 @@ body[data-phase="results"] .stage {
   100% { transform: translateY(-112%); }
 }
 
-@keyframes rocket-liftoff {
-  0% { transform: translateY(0); }
-  18% { transform: translateY(6px); }
-  100% { transform: translateY(-280px); }
+@keyframes rocket-ignite {
+  0% { transform: translate3d(0, 0, 0); }
+  50% { transform: translate3d(1px, -1px, 0); }
+  100% { transform: translate3d(-1px, 1px, 0); }
+}
+
+@keyframes rocket-takeoff {
+  0% { transform: translate3d(0, 0, 0); }
+  100% { transform: translate3d(0, -120vh, 0); }
 }
 
 @keyframes launch-plume {
-  from { transform: translateY(0); opacity: 0.75; }
-  to { transform: translateY(3px); opacity: 1; }
+  from { transform: translateY(0) scaleY(1); opacity: 0.8; }
+  to { transform: translateY(4px) scaleY(1.18); opacity: 1; }
+}
+
+@keyframes spark-trail {
+  from { transform: translate3d(0, 0, 0); opacity: 1; }
+  to { transform: translate3d(0, 42px, 0); opacity: 0; }
+}
+
+@keyframes pad-smoke-billow {
+  0% { transform: translate3d(0, 10px, 0); opacity: 0.2; }
+  30% { opacity: 0.95; }
+  100% { transform: translate3d(18px, -46px, 0); opacity: 0; }
 }
 
 @keyframes flame-dance {
@@ -1068,8 +1158,10 @@ body[data-phase="results"] .stage {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .astronaut-bob, .ship.thrusting .ship-plume, .stage, .starfield::before, .starfield::after, .pixel-star,
-  .launch-rocket.ignited .launch-plume, .pixel-flame, .pixel-smoke, .launchpad.rumbling, .launchpad.lifting, .launchpad.lifting .launch-rocket {
+  .astronaut-bob, .ship.thrusting .ship-plume, .stage, .starfield::before, .starfield::after, .starfield .twinkle-plus, .pixel-star,
+  .launch-rocket.ignited, .launch-rocket.ignited .launch-plume, .launch-rocket.taking-off,
+  .rocket-spark, .pad-smoke, .pixel-flame, .pixel-smoke, .launchpad.rumbling, .launchpad.lifting,
+  .launch-rocket-layer.fading {
     animation: none;
     transition: none;
   }

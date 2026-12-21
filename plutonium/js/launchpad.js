@@ -69,8 +69,7 @@ const ASTRO_ROWS = [
   "..KWCCCCCCCCWK..",
   "..KWWCCCCCCWWK..",
   "...KWWWWWWWWK...",
-  "....KWWWWWWK....",
-  "...KKWWWWWWKK...",
+  "..KKWWWWWWWWKK..",
   "..KWWWWWWWWWWK..",
   "..KWBWWWWWWBWK..",
   "..KWWWWWWWWWWK..",
@@ -89,26 +88,26 @@ const ROCKET_PALETTE = {
   G: "#ffd94a",
   Y: "#ffe9a0",
   O: "#ff8a3a",
+  N: "#3a3358",
 };
 
 const ROCKET_ROWS = [
   ".......KK.......",
   "......KRRK......",
   ".....KRRRRK.....",
-  ".....KRWWRK.....",
-  "....KWWWWWWK....",
-  "....KWWCCWWK....",
-  "....KWCCCCWK....",
-  "....KWCSSCWK....",
-  "....KWCCCCWK....",
-  "....KWWCCWWK....",
-  "....KWWWWWWK....",
+  "....KRRRRRRK....",
+  "....KRWWWWRK....",
+  "...KWWWWWWWWK...",
+  "...KWWWCCWWWK...",
+  "...KWWCSSCWWK...",
+  "...KWWWCCWWWK...",
+  "...KWWWWWWWWK...",
   "....KWWWWWWK....",
   "...KKWWWWWWKK...",
   "..KRRKWWWWKRRK..",
-  "..KRRKKKKKKRRK..",
-  "...KK.KGGK.KK...",
-  "......KYYK......",
+  ".KRRRKWWWWKRRRK.",
+  "..KKKKKNNKKKKK..",
+  "......KNNK......",
 ];
 
 function padMarkup() {
@@ -165,27 +164,41 @@ export function launchpadSceneMarkup() {
         ${sprite(PLUTO_ROWS, PLUTO_PALETTE, 0, 0, 3)}
       </g>
       ${padMarkup()}
-      <g transform="translate(132 324)" shape-rendering="crispEdges">
-        <g id="launch-rocket" class="launch-rocket">
-          <g class="launch-plume" opacity="0">
-            ${rect(22, 68, 8, 10, "#fff8e7")}
-            ${rect(18, 76, 16, 10, "#ffd94a")}
-            ${rect(14, 84, 24, 10, "#ff8a3a")}
-            ${rect(20, 92, 12, 8, "#ff6b5a")}
-          </g>
-          ${sprite(ROCKET_ROWS, ROCKET_PALETTE, 0, 0, 4)}
-        </g>
-      </g>
-      <g class="launch-astro" transform="translate(236 341)" shape-rendering="crispEdges">
+      <rect id="launch-rocket-slot" class="launch-rocket-slot" x="132" y="328" width="64" height="64" fill="transparent"/>
+      <g class="launch-astro" transform="translate(236 344)" shape-rendering="crispEdges">
         <g class="astronaut-bob">
           ${sprite(ASTRO_ROWS, ASTRO_PALETTE, 0, 0, 3)}
-          ${rect(40, 30, 6, 14, OUTLINE)}
-          ${rect(42, 32, 6, 12, "#7c83fd")}
-          ${rect(42, 36, 6, 3, "#5ce1e6")}
-          ${rect(46, 42, 3, 3, "#ffd94a")}
+          ${rect(40, 27, 6, 14, OUTLINE)}
+          ${rect(42, 29, 6, 12, "#7c83fd")}
+          ${rect(42, 33, 6, 3, "#5ce1e6")}
+          ${rect(46, 39, 3, 3, "#ffd94a")}
         </g>
       </g>
     </svg>`;
+}
+
+export function launchRocketMarkup() {
+  const sparks = Array.from({ length: 10 }, (_, i) => {
+    const left = 18 + (i % 5) * 14;
+    const delay = (i % 5) * 40;
+    return `<i class="rocket-spark spark-${i % 4}" style="left:${left}%;animation-delay:${delay}ms"></i>`;
+  }).join("");
+  const padSmoke = Array.from({ length: 7 }, (_, i) => `<b class="pad-smoke pad-smoke-${i}"></b>`).join("");
+  return `
+    ${padSmoke}
+    <div class="launch-rocket" id="launch-rocket">
+      <div class="rocket-trail" aria-hidden="true">${sparks}</div>
+      <svg class="launch-rocket-svg" viewBox="0 0 64 120" overflow="visible" preserveAspectRatio="xMidYMin meet" shape-rendering="crispEdges" aria-hidden="true">
+        <g class="launch-plume" opacity="0">
+          ${rect(26, 64, 12, 16, "#fff8e7")}
+          ${rect(22, 78, 20, 14, "#ffd94a")}
+          ${rect(16, 90, 32, 12, "#ffe9a0")}
+          ${rect(20, 100, 24, 10, "#ff8a3a")}
+          ${rect(26, 108, 12, 8, "#ff6b5a")}
+        </g>
+        ${sprite(ROCKET_ROWS, ROCKET_PALETTE, 0, 0, 4)}
+      </svg>
+    </div>`;
 }
 
 export function liftoffFxMarkup() {
