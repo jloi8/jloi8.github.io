@@ -16,9 +16,18 @@
   --shadow: #0c0724;
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --safe-top: env(safe-area-inset-top, 0px);
+  --vvh: 100vh;
   --vvh: 100dvh;
   --vv-top: 0px;
   --reel-h: 32px;
+  --app-gap: clamp(8px, 1.6dvh, 18px);
+  --deck-gap: clamp(6px, 1.2dvh, 14px);
+  --deck-h: clamp(116px, 22dvh, 210px);
+  --stage-pad-y: clamp(10px, 1.8dvh, 22px);
+  --fuel-h: clamp(44px, 7.2dvh, 68px);
+  --fuel-gap: clamp(8px, 1.2dvh, 12px);
+  --app-pad-y: clamp(6px, 1.15dvh, 14px);
+  --app-pad-b: clamp(8px, 1.4dvh, 18px);
   --hud: "Press Start 2P", monospace;
   --display: "Press Start 2P", monospace;
   --body: "Silkscreen", "Space Mono", monospace;
@@ -31,6 +40,8 @@ html, body {
   margin: 0;
   width: 100%;
   min-height: 100%;
+  min-height: 100vh;
+  min-height: var(--vvh);
   overflow-x: hidden;
   overflow-y: auto;
   color: var(--text);
@@ -132,12 +143,12 @@ button, input { font: inherit; }
   transform: translateX(-50%);
   width: min(430px, 100%);
   min-height: var(--vvh);
-  height: auto;
-  padding: calc(8px + var(--safe-top)) 12px calc(10px + var(--safe-bottom));
+  height: var(--vvh);
+  padding: calc(var(--app-pad-y) + var(--safe-top)) 12px calc(var(--app-pad-b) + var(--safe-bottom));
   display: flex;
   flex-direction: column;
   justify-content: flex-start;
-  gap: 8px;
+  gap: var(--app-gap);
   overflow: visible;
   background: transparent;
   box-shadow:
@@ -247,7 +258,7 @@ button, input { font: inherit; }
   min-height: auto;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--deck-gap);
 }
 
 .hud-well {
@@ -255,9 +266,12 @@ button, input { font: inherit; }
   overflow: hidden;
   flex: 0 0 auto;
   flex-shrink: 0;
-  min-height: 0;
+  min-height: var(--deck-h);
+  height: var(--deck-h);
   max-height: none;
-  display: block;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   padding: 0;
   background: transparent;
   border: 0;
@@ -269,7 +283,7 @@ button, input { font: inherit; }
   width: 100%;
   height: auto;
   max-width: 100%;
-  max-height: none;
+  max-height: 100%;
   aspect-ratio: 360 / 128;
   flex-shrink: 0;
   image-rendering: pixelated;
@@ -443,13 +457,13 @@ button, input { font: inherit; }
 .radar-face.hard strong { color: var(--crimson); }
 
 .stage {
-  flex: 0 0 auto;
+  flex: 1 0 auto;
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
-  justify-content: flex-start;
-  min-height: auto;
-  padding: 10px 10px 12px;
+  justify-content: center;
+  min-height: 0;
+  padding: var(--stage-pad-y) 12px calc(var(--stage-pad-y) + 2px);
   overflow: visible;
   background: var(--panel);
   border: 3px solid #fff8e7;
@@ -620,7 +634,7 @@ button, input { font: inherit; }
 .fuel-tray {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: 8px;
+  gap: var(--fuel-gap);
   margin-top: 0;
   padding: 2px 1px 4px;
   flex: 0 0 auto;
@@ -628,7 +642,7 @@ button, input { font: inherit; }
 }
 
 .fuel {
-  min-height: 46px;
+  min-height: var(--fuel-h);
   border: 2px solid #fff8e7;
   background: var(--peri);
   color: var(--ivory);
@@ -822,8 +836,25 @@ button, input { font: inherit; }
 body.keyboard-up .flight-deck,
 body.keyboard-up .fuel-tray { display: none; }
 body.keyboard-up { --reel-h: 32px; }
-body.keyboard-up #app { gap: 6px; padding-top: calc(8px + var(--safe-top)); }
-body.keyboard-up .stage { flex: 0 0 auto; }
+body.keyboard-up #app {
+  gap: 6px;
+  padding-top: calc(8px + var(--safe-top));
+  height: auto;
+  min-height: var(--vvh);
+  overflow-y: auto;
+}
+body.keyboard-up .stage { flex: 0 0 auto; min-height: 0; justify-content: flex-start; }
+
+@media (max-height: 520px) {
+  .flight-deck,
+  .fuel-tray { display: none; }
+  #app {
+    height: auto;
+    min-height: var(--vvh);
+    gap: 6px;
+  }
+  .stage { flex: 0 0 auto; justify-content: flex-start; }
+}
 
 body[data-phase="results"] .radar,
 body[data-phase="results"] .fuel-tray { display: none; }
@@ -839,8 +870,8 @@ body[data-phase="results"] .stage {
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 10px;
-  padding: calc(18px + var(--safe-top)) 16px calc(18px + var(--safe-bottom));
+  gap: clamp(8px, 1.35dvh, 14px);
+  padding: calc(clamp(12px, 2.1dvh, 22px) + var(--safe-top)) 16px calc(clamp(12px, 2.1dvh, 22px) + var(--safe-bottom));
   overflow: hidden;
   background: linear-gradient(180deg, #312682 0%, #261d68 46%, #1b1448 100%);
   transform: translateY(0);
@@ -1008,8 +1039,8 @@ body[data-phase="results"] .stage {
 .liftoff-btn {
   flex: 0 0 auto;
   width: 100%;
-  min-height: 58px;
-  padding: 16px 12px;
+  min-height: clamp(52px, 7dvh, 68px);
+  padding: clamp(12px, 1.8dvh, 18px) 12px;
   border: 3px solid #fff8e7;
   border-radius: 0;
   background: var(--gold);
@@ -1168,12 +1199,56 @@ body[data-phase="results"] .stage {
 }
 
 @media (max-height: 700px) {
-  #app { gap: 6px; padding-top: calc(6px + var(--safe-top)); padding-bottom: calc(8px + var(--safe-bottom)); }
+  :root {
+    --app-gap: 6px;
+    --deck-gap: 6px;
+    --deck-h: auto;
+    --stage-pad-y: 8px;
+    --fuel-h: 44px;
+    --fuel-gap: 6px;
+    --app-pad-y: 6px;
+    --app-pad-b: 8px;
+  }
+  #app { height: auto; min-height: var(--vvh); gap: 6px; padding-top: calc(6px + var(--safe-top)); padding-bottom: calc(8px + var(--safe-bottom)); }
   .flight-deck { gap: 6px; }
-  .stage { padding: 8px 10px 10px; }
+  .hud-well { height: auto; min-height: 0; display: block; }
+  .stage { flex: 0 0 auto; justify-content: flex-start; padding: 8px 10px 10px; min-height: 0; }
+  .fuel-tray { margin-top: auto; }
   .prompt { font-size: 0.9rem; }
+  .fuel { min-height: 44px; }
+}
+
+@media (max-height: 667px) {
+  :root {
+    --deck-h: auto;
+    --fuel-h: 42px;
+  }
+  .chip-btn { padding: 7px 6px; }
+  .telemetry { padding: 5px 7px; }
+  .fuel { min-height: 42px; }
+}
+
+@media (min-height: 800px) {
+  :root {
+    --app-gap: clamp(10px, 1.6dvh, 18px);
+    --deck-h: clamp(148px, 22dvh, 210px);
+    --fuel-h: clamp(52px, 7.2dvh, 68px);
+    --stage-pad-y: clamp(14px, 2dvh, 24px);
+  }
+}
+
+@media (min-height: 900px) {
+  :root {
+    --deck-h: clamp(168px, 22dvh, 210px);
+    --fuel-h: clamp(56px, 7.2dvh, 68px);
+  }
+}
+
+@media (min-width: 700px) and (min-height: 760px) {
+  .stage { max-height: min(46dvh, 460px); }
 }
 
 @media (min-width: 700px) {
-  #app { padding-top: 18px; }
+  #app { padding-top: calc(18px + var(--safe-top)); }
 }
+
