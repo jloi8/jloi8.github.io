@@ -306,8 +306,7 @@ const ASTRO_ROWS = [
   "..KWCCCCCCCCWK..",
   "..KWWCCCCCCWWK..",
   "...KWWWWWWWWK...",
-  "....KWWWWWWK....",
-  "...KKWWWWWWKK...",
+  "..KKWWWWWWWWKK..",
   "..KWWWWWWWWWWK..",
   "..KWBWWWWWWBWK..",
   "..KWWWWWWWWWWK..",
@@ -322,10 +321,10 @@ function astronautMarkup() {
     <g id="astronaut" class="astronaut" transform="translate(6 4)" shape-rendering="crispEdges">
       <g class="astronaut-bob">
         ${sprite(ASTRO_ROWS, ASTRO_PALETTE, 0, 0, 2)}
-        ${rect(26, 20, 4, 10, OUTLINE)}
-        ${rect(28, 22, 4, 8, "#7c83fd")}
-        ${rect(28, 24, 4, 2, "#5ce1e6")}
-        ${rect(30, 30, 2, 2, "#ffd94a")}
+        ${rect(26, 18, 4, 10, OUTLINE)}
+        ${rect(28, 20, 4, 8, "#7c83fd")}
+        ${rect(28, 22, 4, 2, "#5ce1e6")}
+        ${rect(30, 28, 2, 2, "#ffd94a")}
       </g>
     </g>`;
 }
@@ -337,32 +336,33 @@ const SHIP_PALETTE = {
   C: "#5ce1e6",
   S: "#b8fff6",
   G: "#ffd94a",
+  N: "#3a3358",
 };
 
 const SHIP_ROWS = [
-  "..........KK..",
-  "........KKRRK.",
-  "......KKRRRRRK",
-  ".KKKKKWWWWWWCK",
-  "KWWWWWWWWWWWCK",
-  "KWWWWWWWWWWWSK",
-  "KWWWWWWWWWWWCK",
-  ".KKKKKWWWWWWCK",
-  "......KKRRRRRK",
-  "........KKRRK.",
-  "..........KK..",
+  "..............KK",
+  "............KKRK",
+  "..........KKRRRK",
+  "........KKRWWWWK",
+  "..KKKKKKWWWWCCWK",
+  "KKNNNNKWWWWCSSWK",
+  "..KKKKKKWWWWCCWK",
+  "........KKWWWWWK",
+  "..........KKRRRK",
+  "............KKRK",
+  "..............KK",
 ];
 
 function shipMarkup() {
   return `
     <g id="ship" class="ship" shape-rendering="crispEdges">
       <g class="ship-plume" opacity="0">
-        ${rect(-24, -4, 4, 8, "#ff8a3a")}
-        ${rect(-20, -6, 4, 12, "#ffd94a")}
-        ${rect(-16, -4, 4, 8, "#fff8e7")}
-        ${rect(-28, -2, 4, 4, "#ff6b9d")}
+        ${rect(-26, -4, 4, 8, "#ff8a3a")}
+        ${rect(-22, -6, 4, 12, "#ffd94a")}
+        ${rect(-18, -4, 4, 8, "#fff8e7")}
+        ${rect(-30, -2, 4, 4, "#ff6b9d")}
       </g>
-      ${sprite(SHIP_ROWS, SHIP_PALETTE, -14, -11, 2)}
+      ${sprite(SHIP_ROWS, SHIP_PALETTE, -16, -11, 2)}
     </g>`;
 }
 

@@ -13,14 +13,15 @@ import {
   remainingAfter,
 } from "./board.js";
 import { radarMarkup, signalDot } from "./icons.js";
-import { launchpadSceneMarkup, liftoffFxMarkup } from "./launchpad.js";
+import { launchpadSceneMarkup, launchRocketMarkup, liftoffFxMarkup } from "./launchpad.js";
 import { applyFlightProgress, solarSystemMarkup } from "./planets.js";
 import {
   chipSlam,
   hardwareClick,
   initAudio,
   isMuted,
-  missThud,
+  playFailure,
+  playSuccess,
   reelLock,
   reelTick,
   rocketLiftoff,
@@ -68,6 +69,7 @@ const els = {
   launchpad: document.getElementById("launchpad"),
   launchScene: document.getElementById("launch-scene"),
   launchDate: document.getElementById("launch-date"),
+  launchRocketLayer: document.getElementById("launch-rocket-layer"),
   liftoffBtn: document.getElementById("liftoff-btn"),
   liftoffFx: document.getElementById("liftoff-fx"),
 };
@@ -95,7 +97,9 @@ const state = {
   lastTickBucket: null,
   solarLitScore: null,
   liftoffTimer: null,
+  rocketFollowRaf: 0,
   answerLocked: false,
+  questionStartedAt: 0,
 };
 
 function playerId() {
@@ -117,6 +121,37 @@ function loadStore() {
 
 function saveStore(patch) {
   localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...loadStore(), ...patch }));
+}
+
+function persistDailyProgress() {
+  if (state.mode !== "daily" || !state.board) return;
+  if (state.phase === "launchpad") return;
+  const existing = loadStore();
+  if (!existing.dailyStarted && state.phase !== "liftoff") return;
+  if (state.phase === "liftoff") {
+    saveStore({ dailyDate: state.date, dailyStarted: true });
+    return;
+  }
+  const round = state.board.rounds?.[state.roundIndex];
+  saveStore({
+    dailyDate: state.date,
+    dailyStarted: true,
+    dailyProgress: {
+      date: state.date,
+      roundIndex: state.roundIndex,
+      phase: state.phase === "spinning" ? "question" : state.phase,
+      selectedChip: state.selectedChip,
+      usedChips: state.usedChips,
+      score: state.score,
+      displayScore: state.displayScore,
+      hits: state.hits,
+      results: state.results,
+      spunCount: state.spunCount,
+      lockedDifficulty: state.lockedDifficulty || round?.difficulty || null,
+      questionId: round?.question?.id || round?.questionId || null,
+      questionStartedAt: state.questionStartedAt || 0,
+    },
+  });
 }
 
 function currentRound() {
@@ -263,6 +298,7 @@ function updateViewport() {
   const keyboardOpen = Boolean(vv && window.innerHeight - vv.height > 120);
   setKeyboardMode(keyboardOpen && state.phase === "question");
   if (state.lockedDifficulty) lockReel(state.lockedDifficulty);
+  placeLaunchRocket();
 }
 
 async function swapStage(html) {
@@ -291,6 +327,7 @@ function placeBet(value) {
   chipSlam();
   hapticChip();
   state.selectedChip = value;
+  persistDailyProgress();
   renderTray(false);
   spinReel();
 }
@@ -315,7 +352,8 @@ async function spinReel() {
   if (!state.selectedChip || state.spinning) return;
   state.spinning = true;
   setPhase("spinning");
-  state.lockedDifficulty = null;
+  state.lockedDifficulty = currentRound().difficulty;
+  persistDailyProgress();
   setReelLocked(false);
   renderTray(false);
   const round = currentRound();
@@ -361,16 +399,17 @@ async function spinReel() {
   startQuestion();
 }
 
-async function startQuestion() {
+async function startQuestion(remainingMs = QUESTION_MS) {
   unlockAudio();
   const round = currentRound();
+  state.lockedDifficulty = round.difficulty;
   await swapStage(`
     <div class="meta-row">
       ${signalDot(round.difficulty, 8)}
       <span class="eyebrow" style="margin:0">${round.category.toUpperCase()}</span>
-      <div class="timer" id="timer">20s</div>
+      <div class="timer" id="timer">${Math.max(1, Math.ceil(remainingMs / 1000))}s</div>
     </div>
-    <div class="timer-bar" id="timer-bar"><i></i></div>
+    <div class="timer-bar" id="timer-bar"><i style="width:${Math.max(0, Math.min(100, (remainingMs / QUESTION_MS) * 100))}%"></i></div>
     <p class="prompt">${escapeHtml(round.question.prompt)}</p>
     <form id="answer-form">
       <input class="answer-input" id="answer-input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" placeholder="Transmit answer" />
@@ -393,14 +432,17 @@ async function startQuestion() {
   } catch {
     input.focus();
   }
-  startTimer();
+  startTimer(remainingMs);
+  persistDailyProgress();
   updateViewport();
   renderTray(false);
 }
 
-function startTimer() {
+function startTimer(remainingMs = QUESTION_MS) {
   stopTimer();
-  state.deadline = performance.now() + QUESTION_MS;
+  const leftMs = Math.max(0, Number(remainingMs) || 0);
+  state.deadline = performance.now() + leftMs;
+  if (!state.questionStartedAt) state.questionStartedAt = Date.now() - (QUESTION_MS - leftMs);
   state.lastTimerSecond = null;
   state.lastTickBucket = null;
   const tick = () => {
@@ -495,20 +537,24 @@ function submitAnswer(raw, skipped, timedOut = false) {
     state.displayScore = state.score;
     applyFlightProgress(els.solarSvg, state.displayScore, { thrusting: false });
   }
+  persistDailyProgress();
   if (milestone) showMilestone(milestone);
   renderFeedback(milestone);
 }
 
-async function renderFeedback(milestone) {
+async function renderFeedback(milestone, { silent = false } = {}) {
   const result = state.results[state.results.length - 1];
   const big = result.correct && (result.difficulty === "hard" || result.wager >= 60);
-  if (result.correct) {
-    rocketThruster(result.delta);
-    hapticWin();
-    if (big) burstConfetti();
-  } else {
-    missThud();
-    hapticMiss();
+  if (!silent) {
+    if (result.correct) {
+      playSuccess();
+      rocketThruster(result.delta);
+      hapticWin();
+      if (big) burstConfetti();
+    } else {
+      playFailure();
+      hapticMiss();
+    }
   }
   const last = state.roundIndex >= 7;
   const headline = result.correct
@@ -522,6 +568,7 @@ async function renderFeedback(milestone) {
     <button class="primary-btn" id="next-btn" type="button">${last ? "FLIGHT LOG" : "NEXT SECTOR"}</button>
   `);
   setPhase("feedback");
+  persistDailyProgress();
   document.getElementById("next-btn").addEventListener("click", nextRound);
   if (state.lockedDifficulty) lockReel(state.lockedDifficulty);
   renderHeader();
@@ -538,6 +585,7 @@ async function nextRound() {
   buildReelIdle();
   await swapStage("");
   renderCategory();
+  persistDailyProgress();
 }
 
 async function finishGame() {
@@ -571,6 +619,8 @@ async function finishGame() {
     stats = { players: 0, percentile: null, histogram: [] };
     saveStore({
       dailyDate: state.date,
+      dailyStarted: true,
+      dailyProgress: null,
       dailyResult: snapshotResult(stats),
     });
   }
@@ -687,12 +737,15 @@ function todayHasSavedRun(store = loadStore(), date = nyToday()) {
   if (store.dailyDate !== date) return false;
   if (store.dailyResult) return true;
   if (store.dailyStarted) return true;
-  const results = store.dailyProgress?.results;
+  const progress = store.dailyProgress;
+  if (progress?.date === date || progress?.started) return true;
+  const results = progress?.results;
   return Array.isArray(results) && results.length > 0;
 }
 
 function markDailyStarted() {
   saveStore({ dailyDate: nyToday(), dailyStarted: true });
+  persistDailyProgress();
 }
 
 function renderLaunchpadCopy() {
@@ -700,19 +753,58 @@ function renderLaunchpadCopy() {
   els.launchDate.textContent = `${formatDisplayDate(state.date)} · ${ramp.label}`;
 }
 
+function stopRocketFollow() {
+  if (state.rocketFollowRaf) {
+    cancelAnimationFrame(state.rocketFollowRaf);
+    state.rocketFollowRaf = 0;
+  }
+}
+
+function placeLaunchRocket() {
+  const slot = document.getElementById("launch-rocket-slot");
+  const rocket = document.getElementById("launch-rocket");
+  const layer = els.launchRocketLayer;
+  if (!slot || !rocket || !layer || layer.classList.contains("hidden")) return;
+  if (rocket.classList.contains("taking-off")) return;
+  const slotBox = slot.getBoundingClientRect();
+  const layerBox = layer.getBoundingClientRect();
+  if (!slotBox.width || !layerBox.width) return;
+  const plumeScale = 120 / 64;
+  rocket.style.width = `${slotBox.width}px`;
+  rocket.style.height = `${slotBox.height * plumeScale}px`;
+  rocket.style.left = `${slotBox.left - layerBox.left}px`;
+  rocket.style.top = `${slotBox.top - layerBox.top}px`;
+  layer.style.setProperty("--rocket-left", `${slotBox.left - layerBox.left}px`);
+  layer.style.setProperty("--rocket-top", `${slotBox.top - layerBox.top}px`);
+  layer.style.setProperty("--rocket-w", `${slotBox.width}px`);
+  layer.style.setProperty("--rocket-h", `${slotBox.height}px`);
+}
+
+function startRocketFollow() {
+  stopRocketFollow();
+  const tick = () => {
+    placeLaunchRocket();
+    state.rocketFollowRaf = requestAnimationFrame(tick);
+  };
+  tick();
+}
+
 function hideLaunchpad() {
   if (state.liftoffTimer) {
     clearTimeout(state.liftoffTimer);
     state.liftoffTimer = null;
   }
+  stopRocketFollow();
   els.launchpad.classList.add("hidden");
   els.launchpad.classList.remove("lifting", "rumbling", "fading");
+  els.launchRocketLayer.classList.add("hidden");
+  els.launchRocketLayer.classList.remove("active", "fading");
   els.liftoffFx.classList.add("hidden");
   els.liftoffFx.classList.remove("active");
   els.liftoffFx.innerHTML = "";
   document.body.classList.remove("liftoff-active");
   const rocket = document.getElementById("launch-rocket");
-  rocket?.classList.remove("ignited");
+  rocket?.classList.remove("ignited", "taking-off");
   els.liftoffBtn.disabled = false;
 }
 
@@ -721,14 +813,23 @@ function showLaunchpad() {
   if (!els.launchScene.innerHTML) {
     els.launchScene.innerHTML = launchpadSceneMarkup();
   }
+  if (!els.launchRocketLayer.innerHTML) {
+    els.launchRocketLayer.innerHTML = launchRocketMarkup();
+  }
   renderLaunchpadCopy();
   els.launchpad.classList.remove("hidden");
+  els.launchRocketLayer.classList.remove("hidden");
   setPhase("launchpad");
+  requestAnimationFrame(() => {
+    placeLaunchRocket();
+    requestAnimationFrame(placeLaunchRocket);
+  });
 }
 
 function finishLiftoff() {
   hideLaunchpad();
   setPhase("category");
+  persistDailyProgress();
 }
 
 async function beginLiftoff() {
@@ -742,9 +843,12 @@ async function beginLiftoff() {
   els.liftoffBtn.disabled = true;
   const rocket = document.getElementById("launch-rocket");
   rocket?.classList.add("ignited");
+  els.launchRocketLayer.classList.add("active");
+  placeLaunchRocket();
 
   if (prefersReducedMotion()) {
     els.launchpad.classList.add("fading");
+    els.launchRocketLayer.classList.add("fading");
     await wait(160);
     finishLiftoff();
     return;
@@ -754,9 +858,13 @@ async function beginLiftoff() {
   els.liftoffFx.classList.remove("hidden");
   els.liftoffFx.classList.add("active");
   els.launchpad.classList.add("rumbling");
+  startRocketFollow();
   await wait(160);
+  stopRocketFollow();
+  placeLaunchRocket();
   els.launchpad.classList.remove("rumbling");
   els.launchpad.classList.add("lifting");
+  rocket?.classList.add("taking-off");
   await wait(960);
   finishLiftoff();
 }
@@ -774,8 +882,43 @@ function startDaily() {
   resetRun();
   buildReelIdle();
   renderCategory();
+  if (store.dailyDate === state.date && store.dailyProgress) {
+    hideLaunchpad();
+    restoreDailyProgress(store.dailyProgress);
+    return;
+  }
   if (todayHasSavedRun(store, state.date)) hideLaunchpad();
   else showLaunchpad();
+}
+
+async function restoreDailyProgress(saved) {
+  if (!saved || saved.date !== state.date) return;
+  state.roundIndex = Math.max(0, Math.min(7, Number(saved.roundIndex) || 0));
+  state.selectedChip = saved.selectedChip ?? null;
+  state.usedChips = Array.isArray(saved.usedChips) ? saved.usedChips : [];
+  state.score = Number(saved.score) || 0;
+  state.displayScore = Number(saved.displayScore ?? saved.score) || 0;
+  state.hits = Number(saved.hits) || 0;
+  state.results = Array.isArray(saved.results) ? saved.results : [];
+  state.spunCount = Number(saved.spunCount) || 0;
+  state.lockedDifficulty = saved.lockedDifficulty || currentRound()?.difficulty || null;
+  state.questionStartedAt = Number(saved.questionStartedAt) || 0;
+  state.solarLitScore = null;
+  ensureSolar(state.score);
+  renderHeader();
+  const phase = saved.phase || "category";
+  if (phase === "feedback" && state.results.length) {
+    if (state.lockedDifficulty) lockReel(state.lockedDifficulty);
+    await renderFeedback(null, { silent: true });
+    return;
+  }
+  if (phase === "question" || phase === "spinning") {
+    const elapsed = state.questionStartedAt ? Date.now() - state.questionStartedAt : 0;
+    const remaining = Math.max(0, QUESTION_MS - elapsed);
+    await startQuestion(remaining || 1);
+    return;
+  }
+  renderCategory();
 }
 
 function startPractice(weekday) {
@@ -829,6 +972,7 @@ function resetRun() {
   state.solarLitScore = null;
   state.shipAnim = null;
   state.answerLocked = false;
+  state.questionStartedAt = 0;
 }
 
 function goHome() {
@@ -948,6 +1092,10 @@ function bindChrome() {
   els.homeLogo.addEventListener("click", goHome);
   window.addEventListener("resize", updateViewport);
   window.addEventListener("orientationchange", updateViewport);
+  window.addEventListener("pagehide", persistDailyProgress);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") persistDailyProgress();
+  });
   if (window.visualViewport) {
     window.visualViewport.addEventListener("resize", updateViewport);
     window.visualViewport.addEventListener("scroll", updateViewport);
