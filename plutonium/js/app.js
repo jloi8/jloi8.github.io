@@ -1,6 +1,6 @@
 import { QUESTIONS } from "./questions.js";
 import { resolveAnswer, timeoutAnswer } from "./grade.js";
-import { shareWagerGrid } from "./share.js";
+import { sharePlanetIndex, sharePlanetTrack, shareWagerGrid } from "./share.js";
 import {
   CHIPS,
   RAMPS,
@@ -1345,6 +1345,7 @@ function shareText() {
   return [
     `🔭 Plutonium ${number} · ${state.score}/360`,
     rank.title,
+    sharePlanetTrack(sharePlanetIndex(state.score)),
     ...shareWagerGrid(state.results),
   ].join("\n");
 }

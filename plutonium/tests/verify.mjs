@@ -22,6 +22,9 @@ import { QUESTIONS } from "../js/questions.js";
 import {
   SHARE_HIT,
   SHARE_MISS,
+  SHARE_PLANET_SCORES,
+  sharePlanetIndex,
+  sharePlanetTrack,
   shareRoundRow,
   shareSquareCount,
   shareWagerGrid,
@@ -220,9 +223,31 @@ assert(
 assert("share text builder inserts the 8-row wager grid", /shareWagerGrid\(state\.results\)/.test(appSource) && /from "\.\/share\.js"/.test(appSource));
 assert("share helper encodes wager tens as green or red squares", /Math\.max\(1, Math\.round\(\(Number\(wager\) \|\| 0\) \/ 10\)\)/.test(shareSource) && shareSource.includes("🟩") && shareSource.includes("🟥"));
 const shareTextFn = appSource.match(/function shareText\(\) \{[\s\S]*?\n\}/)?.[0] || "";
+const shareHeaderLine = shareTextFn.match(/`🔭 Plutonium[^`]*`/)?.[0] || "";
 assert("share text builder uses the telescope emoji", /🔭/.test(shareTextFn) && /🔭 Plutonium/.test(shareTextFn), shareTextFn);
-assert("share text builder omits the rocket emoji", Boolean(shareTextFn) && !/🚀/.test(shareTextFn) && !/🚀/.test(appSource), shareTextFn);
-assert("plutonium user-facing copy has no rocket emoji", !/🚀/.test(appSource) && !/🚀/.test(htmlSource) && !/🚀/.test(shareSource) && !/🚀/.test(cssSource));
+assert("share header starts with the telescope and has no rocket", Boolean(shareHeaderLine) && shareHeaderLine.startsWith("`🔭") && !/🚀/.test(shareHeaderLine), shareHeaderLine);
+assert("share text builder places the planet trajectory under the rank title", /rank\.title,\s*sharePlanetTrack\(sharePlanetIndex\(state\.score\)\),\s*\.\.\.shareWagerGrid\(state\.results\)/.test(shareTextFn), shareTextFn);
+assert("plutonium page chrome has no rocket emoji", !/🚀/.test(appSource) && !/🚀/.test(htmlSource) && !/🚀/.test(cssSource));
+assert("share planet scores match the coded checkpoints", SHARE_PLANET_SCORES.join(",") === PLANETS.map((planet) => planet.score).join(","));
+const planetTracks = [
+  "🚀🌑🌑🌑🌑🌑🌑",
+  "🌍🚀🌑🌑🌑🌑🌑",
+  "🌍✨🚀🌑🌑🌑🌑",
+  "🌍✨✨🚀🌑🌑🌑",
+  "🌍✨✨✨🚀🌑🌑",
+  "🌍✨✨✨✨🚀🌑",
+  "🌍✨✨✨✨✨🚀",
+];
+assert(
+  "planet trajectory matches all 7 stops from Earth to Pluto",
+  planetTracks.every((track, index) => sharePlanetTrack(index) === track) &&
+    [0, 50, 110, 180, 240, 300, 360].every((score, index) => sharePlanetIndex(score) === index && sharePlanetTrack(sharePlanetIndex(score)) === planetTracks[index]) &&
+    sharePlanetIndex(49) === 0 &&
+    sharePlanetIndex(80) === 1 &&
+    sharePlanetIndex(240) === 4 &&
+    sharePlanetIndex(361) === 6,
+  planetTracks.map((track, index) => `${index}:${sharePlanetTrack(index)}`).join(" | "),
+);
 assert("share text builder shows the score out of 360 and the rank title", /\$\{state\.score\}\/360/.test(shareTextFn) && /rank\.title/.test(shareTextFn), shareTextFn);
 assert("share text builder omits Reached planet copy", Boolean(shareTextFn) && !/Reached/.test(shareTextFn), shareTextFn);
 assert("share text builder omits locks counts", Boolean(shareTextFn) && !/\/8 lock/.test(shareTextFn) && !/hits\}\/8/.test(shareTextFn) && !/locks/.test(shareTextFn), shareTextFn);
@@ -1602,7 +1627,7 @@ try {
           if (navigator.clipboard && originalWrite) navigator.clipboard.writeText = originalWrite;
         }
         const shareLines = shared.split("\\n");
-        const shareRows = shareLines.slice(2, 10);
+        const shareRows = shareLines.slice(3, 11);
         return {
           phase: document.body.dataset.phase,
           title: document.querySelector(".rank-title")?.textContent || "",
@@ -1628,6 +1653,7 @@ try {
           shared,
           shareHeader: shareLines[0] || "",
           shareRank: shareLines[1] || "",
+          shareTrack: shareLines[2] || "",
           shareRows,
           shareLineCount: shareLines.length,
         };
@@ -1642,22 +1668,26 @@ try {
         finale.shareRows[0] === "🟩🟩🟩🟩🟩🟩🟩🟩" &&
         finale.shareRows.slice(1).join("\n") === ["🟥", "🟥🟥", "🟥🟥🟥", "🟥🟥🟥🟥", "🟥🟥🟥🟥🟥", "🟥🟥🟥🟥🟥🟥", "🟥🟥🟥🟥🟥🟥🟥"].join("\n") &&
         /^🔭 Plutonium/.test(finale.shareHeader) &&
+        !/🚀/.test(finale.shareHeader) &&
         /80\/360/.test(finale.shareHeader) &&
-        finale.shareRank === "Mars Trailblazer",
-      JSON.stringify({ header: finale.shareHeader, rank: finale.shareRank, rows: finale.shareRows, shared: finale.shared }),
+        finale.shareRank === "Mars Trailblazer" &&
+        finale.shareTrack === "🌍🚀🌑🌑🌑🌑🌑",
+      JSON.stringify({ header: finale.shareHeader, rank: finale.shareRank, track: finale.shareTrack, rows: finale.shareRows, shared: finale.shared }),
     );
     assert(
-      "share text keeps the telescope and drops rocket, planet, locks, and links",
-      finale.shareLineCount === 10 &&
-        /🔭/.test(finale.shared || "") &&
-        !/🚀/.test(finale.shared || "") &&
+      "share text keeps the telescope header, planet trajectory, and drops planet copy, locks, and links",
+      finale.shareLineCount === 11 &&
+        /^🔭/.test(finale.shareHeader || "") &&
+        !/🚀/.test(finale.shareHeader || "") &&
+        finale.shareTrack === "🌍🚀🌑🌑🌑🌑🌑" &&
+        /🚀/.test(finale.shareTrack || "") &&
         !/Reached/.test(finale.shared || "") &&
         !/\/8 locks?/.test(finale.shared || "") &&
         !/https?:\/\//i.test(finale.shared || "") &&
         !/jloi8\.github\.io/i.test(finale.shared || "") &&
         !/\/plutonium\/?/i.test(finale.shared || "") &&
         !/\bwww\./i.test(finale.shared || ""),
-      JSON.stringify({ lines: finale.shareLineCount, shared: finale.shared }),
+      JSON.stringify({ lines: finale.shareLineCount, header: finale.shareHeader, track: finale.shareTrack, shared: finale.shared }),
     );
     await page.close();
   });
