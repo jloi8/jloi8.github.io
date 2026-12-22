@@ -180,11 +180,11 @@ export const DEEP_SPACE_SCORE = 360;
 
 export const PLANETS = [
   { name: "Earth", score: 0 },
-  { name: "Mars", score: 40 },
-  { name: "Jupiter", score: 100 },
-  { name: "Saturn", score: 160 },
-  { name: "Uranus", score: 220 },
-  { name: "Neptune", score: 270 },
+  { name: "Mars", score: 30 },
+  { name: "Jupiter", score: 70 },
+  { name: "Saturn", score: 120 },
+  { name: "Uranus", score: 180 },
+  { name: "Neptune", score: 250 },
   { name: "Pluto", score: PLUTO_SCORE },
 ];
 

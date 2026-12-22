@@ -254,10 +254,11 @@ const planetTracks = [
 assert(
   "planet trajectory matches all 7 stops from Earth to Pluto",
   planetTracks.every((track, index) => sharePlanetTrack(index) === track) &&
-    [0, 40, 100, 160, 220, 270, 320].every((score, index) => sharePlanetIndex(score) === index && sharePlanetTrack(sharePlanetIndex(score)) === planetTracks[index]) &&
-    sharePlanetIndex(39) === 0 &&
-    sharePlanetIndex(80) === 1 &&
-    sharePlanetIndex(220) === 4 &&
+    [0, 30, 70, 120, 180, 250, 320].every((score, index) => sharePlanetIndex(score) === index && sharePlanetTrack(sharePlanetIndex(score)) === planetTracks[index]) &&
+    sharePlanetIndex(29) === 0 &&
+    sharePlanetIndex(69) === 1 &&
+    sharePlanetIndex(80) === 2 &&
+    sharePlanetIndex(180) === 4 &&
     sharePlanetIndex(320) === 6 &&
     sharePlanetIndex(359) === 6 &&
     sharePlanetIndex(360) === 6,
@@ -471,28 +472,29 @@ assert("round selector refuses a repeated category", /usedCategories/.test(board
 console.log("\n== Planet markers, milestones, and ranks ==");
 assert(
   "planet checkpoints stay at the coded thresholds",
-  PLANETS.map((planet) => planet.score).join(",") === "0,40,100,160,220,270,320" &&
+  PLANETS.map((planet) => planet.score).join(",") === "0,30,70,120,180,250,320" &&
     PLUTO_SCORE === 320 &&
     DEEP_SPACE_SCORE === 360,
 );
 assert("solar map draws a point marker for every planet", /planet-score/.test(planetsSource) && /data-score="\$\{planet\.score\}"/.test(planetsSource));
 assert("reached markers light up", /planet-score/.test(planetsSource) && /\.planet-score\.lit/.test(cssSource) && /querySelectorAll\("\.planet-score"\)/.test(planetsSource));
 assert("upcoming markers stay muted lavender", /\.planet-score \{[\s\S]*fill:\s*#9a93c9/.test(cssSource));
-assert("crossing Mars celebrates the furthest new planet", crossedMilestone(20, 40)?.text === "YOU REACHED MARS!");
-assert("a big wager celebrates the furthest planet crossed", crossedMilestone(40, 120)?.name === "Jupiter" && crossedMilestone(40, 120)?.text === "YOU REACHED JUPITER!");
-assert("Saturn milestone uses the welcome line", crossedMilestone(150, 160)?.text === "WELCOME TO SATURN!");
-assert("Pluto milestone fires at 320", crossedMilestone(270, 320)?.text === "YOU REACHED PLUTO!");
+assert("crossing Mars celebrates the furthest new planet", crossedMilestone(20, 30)?.text === "YOU REACHED MARS!");
+assert("a big wager celebrates the furthest planet crossed", crossedMilestone(30, 80)?.name === "Jupiter" && crossedMilestone(30, 80)?.text === "YOU REACHED JUPITER!");
+assert("Saturn milestone uses the welcome line", crossedMilestone(110, 120)?.text === "WELCOME TO SATURN!");
+assert("Pluto milestone fires at 320", crossedMilestone(250, 320)?.text === "YOU REACHED PLUTO!");
 assert("Deep Space milestone fires only at a perfect 360", crossedMilestone(320, 360)?.text === "WELCOME TO DEEP SPACE!" && crossedMilestone(300, 360)?.name === "Deep Space" && crossedMilestone(320, 359) == null);
-assert("a miss that stays put triggers no milestone", crossedMilestone(40, 40) == null);
+assert("a miss that stays put triggers no milestone", crossedMilestone(30, 30) == null);
 assert("milestone banner includes a planet sprite and fanfare", /planetBadgeMarkup/.test(appSource) && /playFanfare\(\)/.test(appSource) && /export function playFanfare/.test(audioSource));
-assert("Earth rank is Orbital Stargazer", flightRank(0).title === "Orbital Stargazer" && flightRank(39).title === "Orbital Stargazer");
-assert("Mars rank is Mars Trailblazer", flightRank(40).title === "Mars Trailblazer" && flightRank(99).title === "Mars Trailblazer");
-assert("Jupiter rank is Jupiter Voyager", flightRank(100).title === "Jupiter Voyager");
-assert("Saturn rank is Saturn Ring Hopper", flightRank(160).title === "Saturn Ring Hopper");
-assert("Uranus rank is Uranus Explorer", flightRank(220).title === "Uranus Explorer");
-assert("Neptune rank is Neptune Navigator", flightRank(270).title === "Neptune Navigator");
+assert("Earth rank is Orbital Stargazer", flightRank(0).title === "Orbital Stargazer" && flightRank(29).title === "Orbital Stargazer");
+assert("Mars rank is Mars Trailblazer", flightRank(30).title === "Mars Trailblazer" && flightRank(69).title === "Mars Trailblazer");
+assert("Jupiter rank is Jupiter Voyager", flightRank(70).title === "Jupiter Voyager" && flightRank(119).title === "Jupiter Voyager");
+assert("Saturn rank is Saturn Ring Hopper", flightRank(120).title === "Saturn Ring Hopper" && flightRank(179).title === "Saturn Ring Hopper");
+assert("Uranus rank is Uranus Explorer", flightRank(180).title === "Uranus Explorer" && flightRank(249).title === "Uranus Explorer");
+assert("Neptune rank is Neptune Navigator", flightRank(250).title === "Neptune Navigator" && flightRank(319).title === "Neptune Navigator");
 assert("Pluto rank is Pluto Legend", flightRank(320).title === "Pluto Legend" && flightRank(359).title === "Pluto Legend" && planetReached(359) === "Pluto");
 assert("Deep Space is the perfect 360 tier", planetReached(360) === "Deep Space" && flightRank(360).title === "Deep Space Legend" && approachingPlanet(320) === "Deep Space" && approachingPlanet(359) === "Deep Space");
+assert("HUD approaches the next expanding checkpoint", approachingPlanet(0) === "Mars" && approachingPlanet(29) === "Mars" && approachingPlanet(30) === "Jupiter" && approachingPlanet(69) === "Jupiter" && approachingPlanet(70) === "Saturn" && approachingPlanet(120) === "Uranus" && approachingPlanet(180) === "Neptune" && approachingPlanet(250) === "Pluto" && approachingPlanet(319) === "Pluto");
 assert("a small miss can still leave Pluto in reach", planetReached(280) === "Neptune" && planetReached(319) === "Neptune" && 320 - 40 === 280);
 
 console.log("\n== Info modal, FTUE, voice, focus mode, and flight log ==");
@@ -552,7 +554,7 @@ assert("finale astronaut floats around the planet", /@keyframes portrait-float/.
 assert("reduced motion freezes the finale astronaut float", /prefers-reduced-motion:\s*reduce[\s\S]*\.portrait-astro/.test(cssSource));
 
 console.log("\n== Gameplay ascent and finale flight ==");
-assert("ascent overlay markup is present", /id="ascent"/.test(htmlSource) && /id="ascent-sky"/.test(htmlSource) && /id="ascent-rocket"/.test(htmlSource) && /id="ascent-delta"/.test(htmlSource) && /id="ascent-progress-fill"/.test(htmlSource) && /id="ascent-planet"/.test(htmlSource));
+assert("ascent overlay markup is present", /id="ascent"/.test(htmlSource) && /id="ascent-sky"/.test(htmlSource) && /id="ascent-rocket"/.test(htmlSource) && /id="ascent-delta"/.test(htmlSource) && /id="ascent-progress-fill"/.test(htmlSource) && /id="ascent-planet"/.test(htmlSource) && /0 \/ 30 TO MARS/.test(htmlSource));
 assert("ascent rocket is a conical nose-up sprite with pixel flame", /export function ascentRocketMarkup/.test(launchpadSource) && /ascent-plume/.test(launchpadSource) && /KRRRRRRK/.test(launchpadSource));
 assert("correct answers play the vertical space-ascent", /async function playAscent/.test(appSource) && /await playAscent\(/.test(appSource) && /graded\.correct/.test(appSource));
 assert("ascent climb scales gently with the wager", /function ascentClimbMs/.test(appSource) && /900 \+ t \* 300/.test(appSource));
@@ -1624,7 +1626,7 @@ try {
         };
       })()
     `);
-    assert("an 80-point hit reaches Mars and shows the milestone banner", result.phase === "feedback" && result.banner === "YOU REACHED MARS!" && result.nextEnabled && !result.mapVisible, JSON.stringify(result));
+    assert("an 80-point hit reaches Jupiter and shows the milestone banner", result.phase === "feedback" && result.banner === "YOU REACHED JUPITER!" && result.nextEnabled && !result.mapVisible, JSON.stringify(result));
 
     const finale = await page.evaluate(`
       (async () => {
@@ -1705,9 +1707,9 @@ try {
         };
       })()
     `);
-    assert("end of game shows a warm rank, portrait, journey, and actions", finale.phase === "results" && finale.title === "Mars Trailblazer" && finale.portrait && finale.portraitAstro && !finale.kicker && finale.legs === 8 && finale.share && finale.practice, JSON.stringify(finale));
+    assert("end of game shows a warm rank, portrait, journey, and actions", finale.phase === "results" && finale.title === "Jupiter Voyager" && finale.portrait && finale.portraitAstro && !finale.kicker && finale.legs === 8 && finale.share && finale.practice, JSON.stringify(finale));
     assert("finale actions and labels use journey wording", finale.shareLabel === "Share Journey Log" && finale.practiceLabel === "Practice another journey" && finale.logEyebrow === "JOURNEY LOG" && finale.homeAria === "Return to today's journey" && finale.practiceTitle === "Practice journeys" && !/flight/i.test(`${finale.shareLabel} ${finale.practiceLabel} ${finale.logEyebrow} ${finale.dayLabel} ${finale.homeAria} ${finale.practiceTitle}`), JSON.stringify(finale));
-    assert("finale screen shows the solar-system map, markers, and settled rocket", finale.solar && finale.scores.join(",") === "0,40,100,160,220,270,320" && /80/.test(finale.ticker) && /translate\(/.test(finale.ship), JSON.stringify(finale));
+    assert("finale screen shows the solar-system map, markers, and settled rocket", finale.solar && finale.scores.join(",") === "0,30,70,120,180,250,320" && /80/.test(finale.ticker) && /translate\(/.test(finale.ship), JSON.stringify(finale));
     assert("finale screen offers a Share Card button", finale.shareCard && finale.shareCardLabel === "Share Card", JSON.stringify(finale));
     assert(
       "share text uses eight wager rows of green and red squares",
@@ -1717,8 +1719,8 @@ try {
         /^🔭 Plutonium/.test(finale.shareHeader) &&
         !/🚀/.test(finale.shareHeader) &&
         /80\/360/.test(finale.shareHeader) &&
-        finale.shareRank === "Mars Trailblazer" &&
-        finale.shareTrack === "🌍🚀🌑🌑🌑🌑🌑",
+        finale.shareRank === "Jupiter Voyager" &&
+        finale.shareTrack === "🌍✨🚀🌑🌑🌑🌑",
       JSON.stringify({ header: finale.shareHeader, rank: finale.shareRank, track: finale.shareTrack, rows: finale.shareRows, shared: finale.shared }),
     );
     assert(
@@ -1726,7 +1728,7 @@ try {
       finale.shareLineCount === 12 &&
         /^🔭/.test(finale.shareHeader || "") &&
         !/🚀/.test(finale.shareHeader || "") &&
-        finale.shareTrack === "🌍🚀🌑🌑🌑🌑🌑" &&
+        finale.shareTrack === "🌍✨🚀🌑🌑🌑🌑" &&
         /🚀/.test(finale.shareTrack || "") &&
         !/Reached/.test(finale.shared || "") &&
         !/\/8 locks?/.test(finale.shared || "") &&
@@ -1872,7 +1874,7 @@ try {
         const wait = (ms) => new Promise((r) => setTimeout(r, ms));
         const catStart = Date.now();
         while (document.body.dataset.phase !== "category" && Date.now() - catStart < 4000) await wait(40);
-        document.querySelector('.fuel[data-value="30"]').click();
+        document.querySelector('.fuel[data-value="20"]').click();
         const qStart = Date.now();
         while (document.body.dataset.phase !== "question" && Date.now() - qStart < 5000) await wait(40);
         return document.querySelector(".prompt")?.textContent || "";
@@ -1933,7 +1935,7 @@ try {
       })()
     `);
     assert("a correct answer launches the vertical space-ascent", ascent.phaseSeen && /translate3d\(0(?:px)?,/.test(ascent.skyTransform) && /translate3d\(-50%/.test(ascent.rocketTransform), JSON.stringify(ascent));
-    assert("the ascent rocket climbs and the round result follows", ascent.climbed && ascent.phase === "feedback" && /^\+30/.test(ascent.headline) && ascent.overlayGone, JSON.stringify(ascent));
+    assert("the ascent rocket climbs and the round result follows", ascent.climbed && ascent.phase === "feedback" && /^\+20/.test(ascent.headline) && ascent.overlayGone, JSON.stringify(ascent));
     assert("a non-checkpoint hit auto-advances without a Continue button", ascent.continueHidden && ascent.phase === "feedback" && ascent.overlayGone, JSON.stringify(ascent));
     assert("ascent hold shows progress toward the next planet", ascent.holdBeat === "hold" && /→/.test(ascent.scoreLine) && /TO /.test(ascent.progress), JSON.stringify(ascent));
     assert("ascent HUD and rocket stay clear of each other", !ascent.hudRocketOverlap, JSON.stringify(ascent));
@@ -2052,7 +2054,7 @@ try {
       assert(
         `checkpoint Continue layout stays clear at ${viewport.width}x${viewport.height}`,
         layout.phase === "ascent" && layout.beat === "checkpoint" && layout.waiting && layout.overlayVisible
-          && layout.banner === "REACHED MARS!" && layout.continueLabel === "CONTINUE" && layout.continueVisible && layout.stillAscent
+          && layout.banner === "REACHED JUPITER!" && layout.continueLabel === "CONTINUE" && layout.continueVisible && layout.stillAscent
           && layout.hudInside && layout.planetInside && layout.rocketInside && layout.bannerInside && layout.continueInside
           && noOverlap && layout.planetWidth >= 44 && layout.planetWidth <= 58,
         JSON.stringify(layout),
@@ -2090,7 +2092,7 @@ try {
         };
       })()
     `);
-    assert("checkpoint ascent pauses on Continue instead of auto-advancing", paused.phase === "ascent" && paused.beat === "checkpoint" && paused.continueVisible && paused.banner === "REACHED MARS!" && paused.cruising, JSON.stringify(paused));
+    assert("checkpoint ascent pauses on Continue instead of auto-advancing", paused.phase === "ascent" && paused.beat === "checkpoint" && paused.continueVisible && paused.banner === "REACHED JUPITER!" && paused.cruising, JSON.stringify(paused));
 
     const continued = await page.evaluate(`
       (async () => {
@@ -2231,7 +2233,7 @@ try {
         };
       })()
     `);
-    assert("reduced motion still shows the checkpoint and Continue", reduced.reduced && reduced.phase === "ascent" && reduced.continueVisible && reduced.planetVisible && reduced.banner === "REACHED MARS!", JSON.stringify(reduced));
+    assert("reduced motion still shows the checkpoint and Continue", reduced.reduced && reduced.phase === "ascent" && reduced.continueVisible && reduced.planetVisible && reduced.banner === "REACHED JUPITER!", JSON.stringify(reduced));
     assert("reduced-motion Continue still reaches the result card", reduced.afterPhase === "feedback" && /^\+80/.test(reduced.headline), JSON.stringify(reduced));
     await motionPage.close();
   });
