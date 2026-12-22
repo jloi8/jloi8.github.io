@@ -306,7 +306,8 @@ assert("HTML audio fallback exists for mobile playback", /playsInline/.test(audi
 assert("spin uses mechanical ticker without pitch slide", /export function reelTick\(\)/.test(audioSource) && !/reelTick\(intensity/.test(audioSource) && !/920 \+ intensity/.test(audioSource));
 assert("thruster duration scales from a deep 10-point burn", /export function thrusterDuration/.test(audioSource) && /0\.92 \+ t \* 0\.98/.test(audioSource));
 assert("orbit progress uses curved SVG path dash", /orbit-trail/.test(planetsSource) && /strokeDashoffset/.test(planetsSource) && /getPointAtLength/.test(planetsSource));
-assert("64-bit astronaut is on the finale solar map", /id="astronaut"/.test(planetsSource) && /astronaut-bob/.test(cssSource));
+assert("finale solar map omits the top-left astronaut", !/id="astronaut"/.test(planetsSource) && !/astronautMarkup/.test(planetsSource) && !/class="astronaut"/.test(planetsSource));
+assert("launchpad still bobs the pad astronaut", /astronaut-bob/.test(cssSource) && /launch-astro/.test(launchpadSource) && /astronaut-bob/.test(launchpadSource));
 assert("visualViewport pins the mobile layout", /visualViewport/.test(appSource) && /--vvh/.test(cssSource) && /--vv-top/.test(cssSource));
 assert("focus mode tracks visualViewport height and offset", /--vv-height/.test(appSource) && /--vv-offset-top/.test(appSource) && /--vv-height/.test(cssSource) && /--vv-offset-top/.test(cssSource));
 assert("keyboard-open compact state triggers at a constrained visual viewport", /vv-compact/.test(appSource) && /roundedHeight <= 500/.test(appSource) && /body\.vv-compact\[data-phase="question"\]/.test(cssSource));
@@ -1689,6 +1690,44 @@ try {
         !/\bwww\./i.test(finale.shared || ""),
       JSON.stringify({ lines: finale.shareLineCount, header: finale.shareHeader, track: finale.shareTrack, shared: finale.shared }),
     );
+    for (const viewport of [
+      { width: 390, height: 664, mobile: true },
+      { width: 390, height: 844, mobile: true },
+      { width: 1280, height: 800, mobile: false },
+    ]) {
+      await page.send("Emulation.setDeviceMetricsOverride", {
+        width: viewport.width,
+        height: viewport.height,
+        deviceScaleFactor: viewport.mobile ? 2 : 1,
+        mobile: viewport.mobile,
+      });
+      const astronauts = await page.evaluate(`
+        (() => {
+          const card = document.querySelector(".flight-log");
+          const portrait = card?.querySelector(".flight-portrait");
+          const portraitAstros = [...(card?.querySelectorAll(".portrait-astro") || [])];
+          const mapAstros = [...(card?.querySelectorAll("#astronaut, .astronaut, #solar-svg .astronaut-bob") || [])];
+          return {
+            phase: document.body.dataset.phase,
+            card: Boolean(card),
+            portraitAstros: portraitAstros.length,
+            mapAstros: mapAstros.length,
+            portraitHasAstro: Boolean(portrait && portraitAstros[0] && portrait.contains(portraitAstros[0])),
+            width: window.innerWidth,
+            height: window.innerHeight,
+          };
+        })()
+      `);
+      assert(
+        `final card shows one astronaut in the center portrait at ${viewport.width}x${viewport.height}`,
+        astronauts.phase === "results" &&
+          astronauts.card &&
+          astronauts.portraitAstros === 1 &&
+          astronauts.mapAstros === 0 &&
+          astronauts.portraitHasAstro,
+        JSON.stringify(astronauts),
+      );
+    }
     await page.close();
   });
 } catch (error) {

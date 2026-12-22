@@ -332,19 +332,6 @@ const ASTRO_ROWS = [
   "....KKK..KKK....",
 ];
 
-function astronautMarkup() {
-  return `
-    <g id="astronaut" class="astronaut" transform="translate(6 4)" shape-rendering="crispEdges">
-      <g class="astronaut-bob">
-        ${sprite(ASTRO_ROWS, ASTRO_PALETTE, 0, 0, 2)}
-        ${rect(26, 18, 4, 10, OUTLINE)}
-        ${rect(28, 20, 4, 8, "#7c83fd")}
-        ${rect(28, 22, 4, 2, "#5ce1e6")}
-        ${rect(30, 28, 2, 2, "#ffd94a")}
-      </g>
-    </g>`;
-}
-
 const SHIP_PALETTE = {
   K: OUTLINE,
   W: "#fff8e7",
@@ -419,7 +406,6 @@ export function solarSystemMarkup(litScore = 0) {
     ${starPlus(48, 108, "#fff8e7", "twinkle-b")}
     ${starPlus(300, 106, "#ffe9a0", "twinkle-a")}
     ${starfieldMarkup()}
-    ${astronautMarkup()}
     <path id="orbit-path" d="${path}" fill="none" stroke="#7c83fd" stroke-width="2" stroke-dasharray="3 5" stroke-linecap="square" opacity=".7"/>
     <path id="orbit-trail" d="${path}" fill="none" stroke="#ffd94a" stroke-width="3" stroke-linecap="square"/>
     ${planets}
