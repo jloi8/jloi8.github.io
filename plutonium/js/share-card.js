@@ -1,4 +1,4 @@
-import { DEEP_SPACE_SCORE, PLANETS, PLUTO_SCORE, planetReached } from "./board.js";
+import { DEEP_SPACE_SCORE, PLANETS, PLUTO_SCORE } from "./board.js";
 import { roundWasHit } from "./share.js";
 
 export const SHARE_CARD_WIDTH = 1080;
@@ -82,6 +82,14 @@ function drawPixelText(ctx, text, x, y, size, color, align = "center") {
   ctx.fillText(String(text), x, y);
 }
 
+function blob(ctx, x, y, r, fill) {
+  px(ctx, x - r + 8, y - r, r * 2 - 16, 8, PALETTE.ink);
+  px(ctx, x - r, y - r + 8, r * 2, r * 2 - 16, PALETTE.ink);
+  px(ctx, x - r + 8, y + r - 8, r * 2 - 16, 8, PALETTE.ink);
+  px(ctx, x - r + 10, y - r + 8, r * 2 - 20, r * 2 - 16, fill);
+  px(ctx, x - r + 8, y - r + 10, r * 2 - 16, r * 2 - 20, fill);
+}
+
 function drawPlanet(ctx, name, x, y, lit) {
   const fill = PLANET_FILL[name] || PALETTE.ivory;
   const dim = lit ? 1 : 0.45;
@@ -92,17 +100,24 @@ function drawPlanet(ctx, name, x, y, lit) {
     ctx.restore();
     return;
   }
-  const r = name === "Jupiter" || name === "Saturn" ? 28 : name === "Earth" ? 24 : 20;
-  px(ctx, x - r, y - r + 6, r * 2, r * 2 - 12, PALETTE.ink);
-  px(ctx, x - r + 6, y - r, r * 2 - 12, r * 2, PALETTE.ink);
-  px(ctx, x - r + 6, y - r + 6, r * 2 - 12, r * 2 - 12, fill);
-  if (name === "Earth") px(ctx, x - 8, y - 6, 14, 10, PALETTE.mint);
-  if (name === "Jupiter") px(ctx, x - 16, y - 2, 32, 8, "#ffb347");
+  const r = name === "Jupiter" || name === "Saturn" ? 30 : name === "Earth" ? 26 : 22;
   if (name === "Saturn") {
-    px(ctx, x - 40, y - 4, 80, 8, PALETTE.ink);
-    px(ctx, x - 36, y - 2, 72, 4, PALETTE.gold);
+    px(ctx, x - 46, y - 6, 92, 12, PALETTE.ink);
+    px(ctx, x - 42, y - 3, 84, 6, PALETTE.gold);
   }
-  if (name === "Pluto") px(ctx, x - 6, y - 2, 8, 8, PALETTE.pink);
+  blob(ctx, x, y, r, fill);
+  if (name === "Earth") {
+    px(ctx, x - 10, y - 8, 16, 12, PALETTE.mint);
+    px(ctx, x + 4, y + 4, 10, 8, PALETTE.mint);
+  }
+  if (name === "Mars") px(ctx, x - 8, y - 4, 10, 8, "#c4453a");
+  if (name === "Jupiter") {
+    px(ctx, x - 18, y - 8, 36, 6, "#ffb347");
+    px(ctx, x - 16, y + 4, 32, 6, "#fff1c2");
+  }
+  if (name === "Uranus") px(ctx, x - 12, y + 2, 24, 6, "#3ec8d0");
+  if (name === "Neptune") px(ctx, x - 10, y - 2, 20, 8, "#7c83fd");
+  if (name === "Pluto") px(ctx, x - 6, y - 2, 10, 8, PALETTE.pink);
   ctx.restore();
 }
 
@@ -118,36 +133,34 @@ function rocketAt(score) {
 }
 
 function drawRocket(ctx, x, y) {
-  px(ctx, x - 10, y - 28, 20, 36, PALETTE.ivory);
-  px(ctx, x - 6, y - 40, 12, 14, PALETTE.pink);
-  px(ctx, x - 18, y - 8, 10, 16, PALETTE.cyan);
-  px(ctx, x + 8, y - 8, 10, 16, PALETTE.cyan);
-  px(ctx, x - 6, y + 8, 12, 10, PALETTE.gold);
-  px(ctx, x - 4, y + 16, 8, 10, PALETTE.pink);
+  px(ctx, x - 8, y - 34, 16, 10, PALETTE.pink);
+  px(ctx, x - 12, y - 24, 24, 28, PALETTE.ivory);
+  px(ctx, x - 6, y - 16, 12, 10, PALETTE.cyan);
+  px(ctx, x - 22, y - 8, 10, 16, PALETTE.cyan);
+  px(ctx, x + 12, y - 8, 10, 16, PALETTE.cyan);
+  px(ctx, x - 8, y + 4, 16, 10, PALETTE.gold);
+  px(ctx, x - 4, y + 14, 8, 12, PALETTE.pink);
 }
 
 function drawPath(ctx, score) {
-  const left = 168;
-  const top = 500;
-  const gap = 92;
-  const reached = planetReached(score);
+  const left = 250;
+  const top = 508;
+  const gap = 90;
   const rocketIndex = rocketAt(score);
 
-  px(ctx, left - 4, top, 8, gap * (STOPS.length - 1), PALETTE.peri);
+  px(ctx, left - 5, top, 10, gap * (STOPS.length - 1), PALETTE.peri);
 
   STOPS.forEach((stop, index) => {
     const y = top + index * gap;
     const lit = score >= stop.score;
     if (index < rocketIndex) {
-      px(ctx, left - 4, top + index * gap, 8, gap, PALETTE.gold);
+      px(ctx, left - 5, top + index * gap, 10, gap, PALETTE.gold);
     }
     drawPlanet(ctx, stop.name, left, y, lit);
-    drawPixelText(ctx, stop.name.toUpperCase(), left + 70, y - 10, 22, lit ? PALETTE.ivory : PALETTE.muted, "left");
-    drawPixelText(ctx, String(stop.score), left + 70, y + 22, 18, lit ? PALETTE.gold : PALETTE.peri, "left");
-    if (index === rocketIndex) drawRocket(ctx, left + 430, y);
+    drawPixelText(ctx, stop.name.toUpperCase(), left + 118, y - 12, 22, lit ? PALETTE.ivory : PALETTE.muted, "left");
+    drawPixelText(ctx, String(stop.score), left + 118, y + 20, 18, lit ? PALETTE.gold : PALETTE.peri, "left");
+    if (index === rocketIndex) drawRocket(ctx, left + 62, y);
   });
-
-  drawPixelText(ctx, reached === "Deep Space" ? "DEEP SPACE" : reached.toUpperCase(), 860, 470, 20, PALETTE.cyan, "right");
 }
 
 function drawWagers(ctx, results) {
@@ -189,7 +202,7 @@ export function renderShareCard(canvas, data = {}) {
   if (dateLabel) drawPixelText(ctx, dateLabel, SHARE_CARD_WIDTH / 2, 222, 18, PALETTE.muted);
   drawPixelText(ctx, rankTitle.toUpperCase(), SHARE_CARD_WIDTH / 2, 286, 26, PALETTE.mint);
   drawPixelText(ctx, `${score} / 360`, SHARE_CARD_WIDTH / 2, 372, 64, PALETTE.ivory);
-  drawPixelText(ctx, "JOURNEY PATH", SHARE_CARD_WIDTH / 2, 450, 20, PALETTE.muted);
+  drawPixelText(ctx, "JOURNEY PATH", SHARE_CARD_WIDTH / 2, 448, 20, PALETTE.muted);
 
   drawPath(ctx, score);
   drawWagers(ctx, data.results || []);

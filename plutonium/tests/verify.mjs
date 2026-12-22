@@ -1872,7 +1872,7 @@ try {
         const wait = (ms) => new Promise((r) => setTimeout(r, ms));
         const catStart = Date.now();
         while (document.body.dataset.phase !== "category" && Date.now() - catStart < 4000) await wait(40);
-        document.querySelector('.fuel[data-value="40"]').click();
+        document.querySelector('.fuel[data-value="30"]').click();
         const qStart = Date.now();
         while (document.body.dataset.phase !== "question" && Date.now() - qStart < 5000) await wait(40);
         return document.querySelector(".prompt")?.textContent || "";
@@ -1933,7 +1933,7 @@ try {
       })()
     `);
     assert("a correct answer launches the vertical space-ascent", ascent.phaseSeen && /translate3d\(0(?:px)?,/.test(ascent.skyTransform) && /translate3d\(-50%/.test(ascent.rocketTransform), JSON.stringify(ascent));
-    assert("the ascent rocket climbs and the round result follows", ascent.climbed && ascent.phase === "feedback" && /^\+40/.test(ascent.headline) && ascent.overlayGone, JSON.stringify(ascent));
+    assert("the ascent rocket climbs and the round result follows", ascent.climbed && ascent.phase === "feedback" && /^\+30/.test(ascent.headline) && ascent.overlayGone, JSON.stringify(ascent));
     assert("a non-checkpoint hit auto-advances without a Continue button", ascent.continueHidden && ascent.phase === "feedback" && ascent.overlayGone, JSON.stringify(ascent));
     assert("ascent hold shows progress toward the next planet", ascent.holdBeat === "hold" && /→/.test(ascent.scoreLine) && /TO /.test(ascent.progress), JSON.stringify(ascent));
     assert("ascent HUD and rocket stay clear of each other", !ascent.hudRocketOverlap, JSON.stringify(ascent));
