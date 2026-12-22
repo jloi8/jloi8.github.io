@@ -1,8 +1,10 @@
 import { QUESTIONS } from "./questions.js";
 import { resolveAnswer, timeoutAnswer } from "./grade.js";
-import { sharePlanetIndex, sharePlanetTrack, shareWagerGrid } from "./share.js";
+import { buildShareText } from "./share.js";
+import { downloadShareCard, renderShareCardBlob, shareJourneyCard } from "./share-card.js";
 import {
   CHIPS,
+  DEEP_SPACE_SCORE,
   RAMPS,
   approachingPlanet,
   buildBoard,
@@ -11,7 +13,7 @@ import {
   formatDisplayDate,
   nyToday,
   PLANETS,
-  planetReached,
+  PLUTO_SCORE,
   practiceSeed,
   puzzleNumber,
   questionLimitMs,
@@ -244,10 +246,8 @@ function renderCounts() {
 
 function flightStatus() {
   if (state.score <= 0) return "Ready for lift off";
-  if (state.score >= 361) return "Deep Space";
-  const reached = planetReached(state.score);
+  if (state.score >= DEEP_SPACE_SCORE) return "Deep Space";
   const next = approachingPlanet(state.score);
-  if (state.score >= 360) return reached;
   return `Approaching ${next}`;
 }
 
@@ -258,8 +258,8 @@ function solarSvg() {
 function ensureSolar(litScore = state.score) {
   const svg = solarSvg();
   if (!svg) return;
-  const needsDeep = litScore >= 361 || state.displayScore >= 361;
-  if (state.solarLitScore === null || needsDeep !== (state.solarLitScore >= 361) || !svg.querySelector("#orbit-path")) {
+  const needsDeep = litScore >= DEEP_SPACE_SCORE || state.displayScore >= DEEP_SPACE_SCORE;
+  if (state.solarLitScore === null || needsDeep !== (state.solarLitScore >= DEEP_SPACE_SCORE) || !svg.querySelector("#orbit-path")) {
     svg.innerHTML = solarSystemMarkup(Math.max(litScore, state.displayScore));
     state.solarLitScore = Math.max(litScore, state.displayScore);
   }
@@ -303,8 +303,12 @@ function ascentDurationMs(wager, milestone = false) {
 
 function planetProgress(score) {
   const shown = Math.max(0, Math.round(score));
-  if (shown >= 361) return { pct: 100, label: "DEEP SPACE" };
-  if (shown >= 360) return { pct: 100, label: "360 / 360 PLUTO" };
+  if (shown >= DEEP_SPACE_SCORE) return { pct: 100, label: "360 / 360 DEEP SPACE" };
+  if (shown >= PLUTO_SCORE) {
+    const span = Math.max(1, DEEP_SPACE_SCORE - PLUTO_SCORE);
+    const pct = Math.max(0, Math.min(100, ((shown - PLUTO_SCORE) / span) * 100));
+    return { pct, label: `${shown} / ${DEEP_SPACE_SCORE} TO DEEP SPACE` };
+  }
   const next = PLANETS.find((planet) => planet.score > shown) || PLANETS[PLANETS.length - 1];
   const prev = [...PLANETS].reverse().find((planet) => planet.score <= shown) || PLANETS[0];
   const span = Math.max(1, next.score - prev.score);
@@ -1325,12 +1329,16 @@ async function renderResults(_stats) {
         <div class="metric"><span>LOCKS</span><b>${state.hits}/8</b></div>
       </div>
       <div class="journey" aria-label="Eight round journey">${legs}</div>
-      <button class="primary-btn" id="share-btn" type="button">Share Journey Log</button>
+      <div class="share-actions">
+        <button class="primary-btn" id="share-btn" type="button">Share Journey Log</button>
+        <button class="primary-btn share-card-btn" id="share-card-btn" type="button">Share Card</button>
+      </div>
       <button class="text-btn" id="again-btn" type="button" style="display:block;margin:12px auto 0">Practice another journey</button>
     </section>
   `);
   setPhase("results");
   document.getElementById("share-btn").addEventListener("click", shareResult);
+  document.getElementById("share-card-btn").addEventListener("click", shareCardResult);
   document.getElementById("again-btn").addEventListener("click", () => {
     els.practiceSheet.classList.remove("hidden");
   });
@@ -1339,15 +1347,29 @@ async function renderResults(_stats) {
   playFinaleFlight(state.score);
 }
 
+function shareNumber() {
+  return state.mode === "practice" ? "Practice" : `#${puzzleNumber(state.date)}`;
+}
+
 function shareText() {
   const rank = flightRank(state.score);
-  const number = state.mode === "practice" ? "Practice" : `#${puzzleNumber(state.date)}`;
-  return [
-    `🔭 Plutonium ${number} · ${state.score}/360`,
-    rank.title,
-    sharePlanetTrack(sharePlanetIndex(state.score)),
-    ...shareWagerGrid(state.results),
-  ].join("\n");
+  return buildShareText({
+    number: shareNumber(),
+    score: state.score,
+    rankTitle: rank.title,
+    results: state.results,
+  });
+}
+
+function shareCardData() {
+  const rank = flightRank(state.score);
+  return {
+    score: state.score,
+    rankTitle: rank.title,
+    runLabel: state.mode === "practice" ? "Practice" : `Daily ${shareNumber()}`,
+    dateLabel: formatDisplayDate(state.date),
+    results: state.results,
+  };
 }
 
 async function shareResult() {
@@ -1365,6 +1387,24 @@ async function shareResult() {
     document.getElementById("share-btn").textContent = "Copied";
   } catch {
     document.getElementById("share-btn").textContent = text;
+  }
+}
+
+async function shareCardResult() {
+  const btn = document.getElementById("share-card-btn");
+  try {
+    const outcome = await shareJourneyCard(shareCardData());
+    if (btn && outcome === "downloaded") btn.textContent = "Saved";
+    if (btn && outcome === "shared") btn.textContent = "Shared";
+  } catch {
+    if (btn) btn.textContent = "Save Card";
+    try {
+      const { blob } = await renderShareCardBlob(shareCardData());
+      downloadShareCard(blob);
+      if (btn) btn.textContent = "Saved";
+    } catch {
+      showToast("Share card unavailable");
+    }
   }
 }
 

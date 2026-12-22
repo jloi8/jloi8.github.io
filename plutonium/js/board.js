@@ -175,18 +175,21 @@ export function maxPossible() {
   return BASE_MAX;
 }
 
+export const PLUTO_SCORE = 320;
+export const DEEP_SPACE_SCORE = 360;
+
 export const PLANETS = [
   { name: "Earth", score: 0 },
-  { name: "Mars", score: 50 },
-  { name: "Jupiter", score: 110 },
-  { name: "Saturn", score: 180 },
-  { name: "Uranus", score: 240 },
-  { name: "Neptune", score: 300 },
-  { name: "Pluto", score: 360 },
+  { name: "Mars", score: 40 },
+  { name: "Jupiter", score: 100 },
+  { name: "Saturn", score: 160 },
+  { name: "Uranus", score: 220 },
+  { name: "Neptune", score: 270 },
+  { name: "Pluto", score: PLUTO_SCORE },
 ];
 
 export function planetReached(score) {
-  if (score >= 361) return "Deep Space";
+  if (score >= DEEP_SPACE_SCORE) return "Deep Space";
   let reached = PLANETS[0];
   for (const planet of PLANETS) {
     if (score >= planet.score) reached = planet;
@@ -195,8 +198,8 @@ export function planetReached(score) {
 }
 
 export function approachingPlanet(score) {
-  if (score >= 361) return "Kuiper Belt";
-  if (score >= 360) return "Pluto";
+  if (score >= DEEP_SPACE_SCORE) return "Deep Space";
+  if (score >= PLUTO_SCORE) return "Deep Space";
   const next = PLANETS.find((planet) => planet.score > score);
   return next ? next.name : "Pluto";
 }
@@ -238,9 +241,9 @@ const FLIGHT_RANKS = {
     cheer: "You made it to Pluto. The Kuiper Belt is cheering.",
   },
   "Deep Space": {
-    title: "Pluto Legend",
+    title: "Deep Space Legend",
     kicker: "Beyond Pluto",
-    cheer: "Past Pluto and still glowing. Legendary journey.",
+    cheer: "A perfect 360. Past Pluto and into Deep Space.",
   },
 };
 
@@ -265,6 +268,9 @@ const MILESTONE_LINES = {
 };
 
 export function crossedMilestone(before, after) {
+  if (before < DEEP_SPACE_SCORE && after >= DEEP_SPACE_SCORE) {
+    return { name: "Deep Space", score: DEEP_SPACE_SCORE, text: MILESTONE_LINES["Deep Space"] };
+  }
   const goals = PLANETS.filter((planet) => planet.score > 0).slice().reverse();
   for (const planet of goals) {
     if (before < planet.score && after >= planet.score) {
@@ -274,9 +280,6 @@ export function crossedMilestone(before, after) {
         text: MILESTONE_LINES[planet.name],
       };
     }
-  }
-  if (before < 361 && after >= 361) {
-    return { name: "Deep Space", score: 361, text: MILESTONE_LINES["Deep Space"] };
   }
   return null;
 }

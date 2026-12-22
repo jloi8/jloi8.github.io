@@ -1,3 +1,5 @@
+import { PLANETS } from "./board.js";
+
 export const SHARE_HIT = "🟩";
 export const SHARE_MISS = "🟥";
 export const SHARE_ROUNDS = 8;
@@ -6,7 +8,8 @@ export const SHARE_PASSED = "✨";
 export const SHARE_ROCKET = "🚀";
 export const SHARE_AHEAD = "🌑";
 export const SHARE_STOPS = 7;
-export const SHARE_PLANET_SCORES = [0, 50, 110, 180, 240, 300, 360];
+export const SHARE_PLANET_SCORES = PLANETS.map((planet) => planet.score);
+export const SHARE_URL = "https://jloi8.github.io/plutonium/";
 
 export function sharePlanetIndex(score) {
   const points = Number(score) || 0;
@@ -45,4 +48,14 @@ export function shareRoundRow(round) {
 
 export function shareWagerGrid(results) {
   return Array.from({ length: SHARE_ROUNDS }, (_, index) => shareRoundRow(results?.[index]));
+}
+
+export function buildShareText({ number, score, rankTitle, results }) {
+  return [
+    `🔭 Plutonium ${number} · ${score}/360`,
+    rankTitle,
+    sharePlanetTrack(sharePlanetIndex(score)),
+    ...shareWagerGrid(results),
+    SHARE_URL,
+  ].join("\n");
 }

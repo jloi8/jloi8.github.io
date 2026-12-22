@@ -1,4 +1,4 @@
-import { PLANETS } from "./board.js";
+import { DEEP_SPACE_SCORE, PLANETS, PLUTO_SCORE } from "./board.js";
 
 export const TRACK = [
   [30, 78],
@@ -35,7 +35,7 @@ export function smoothPath(points) {
 }
 
 function orbitPoints(score) {
-  if (score >= 361) return [...TRACK, DEEP_SPACE];
+  if (score >= DEEP_SPACE_SCORE) return [...TRACK, DEEP_SPACE];
   return TRACK;
 }
 
@@ -440,11 +440,8 @@ function planetLengths(path) {
 export function lengthAtScore(path, score) {
   const { total, lengths } = planetLengths(path);
   const value = Math.max(0, score);
-  if (value >= 361) {
-    const extra = Math.min(1, (value - 360) / 80);
-    return lerp(lengths[lengths.length - 1], total, extra);
-  }
-  if (value >= 360) return lengths[lengths.length - 1];
+  if (value >= DEEP_SPACE_SCORE) return total;
+  if (value >= PLUTO_SCORE) return lengths[PLANETS.length - 1];
   for (let i = 0; i < PLANETS.length - 1; i += 1) {
     const start = PLANETS[i];
     const end = PLANETS[i + 1];
@@ -453,7 +450,7 @@ export function lengthAtScore(path, score) {
       return lerp(lengths[i], lengths[i + 1], t);
     }
   }
-  return lengths[lengths.length - 1];
+  return lengths[PLANETS.length - 1];
 }
 
 export function applyFlightProgress(svg, score, { thrusting = false } = {}) {
