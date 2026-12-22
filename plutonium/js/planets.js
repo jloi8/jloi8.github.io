@@ -528,6 +528,28 @@ export function planetBadgeMarkup(name) {
     </svg>`;
 }
 
+const ASCENT_PLANET_BOX = {
+  Earth: "22 14 36 28",
+  Mars: "26 18 28 22",
+  Jupiter: "22 14 36 28",
+  Saturn: "12 16 56 24",
+  Uranus: "24 16 32 24",
+  Neptune: "24 16 32 24",
+  Pluto: "26 16 28 24",
+};
+
+export function ascentPlanetMarkup(name) {
+  const planet = portraitPlanet(name);
+  const box = ASCENT_PLANET_BOX[planet] || ASCENT_PLANET_BOX.Mars;
+  const wide = planet === "Saturn" ? 58 : 52;
+  const [, , vbW, vbH] = box.split(" ").map(Number);
+  const tall = Math.round(wide * (vbH / vbW));
+  return `
+    <svg class="ascent-planet-svg" viewBox="${box}" width="${wide}" height="${tall}" role="img" aria-label="${planet}" shape-rendering="crispEdges">
+      ${planetArt(planet, 40, 28, true)}
+    </svg>`;
+}
+
 export function flightPortrait(name) {
   const planet = portraitPlanet(name);
   return `
