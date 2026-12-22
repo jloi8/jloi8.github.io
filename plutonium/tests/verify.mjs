@@ -18,6 +18,7 @@ import {
   flightRank,
   maxPossible,
   planetReached,
+  nyToday,
   practiceSeed,
   questionLimitMs,
   scoreRound,
@@ -41,6 +42,7 @@ import {
   SHARE_CARD_HEIGHT,
   SHARE_CARD_WIDTH,
 } from "../js/share-card.js";
+import { spaceBand, spacePalette } from "../js/ascent-sky.js";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const appSource = readFileSync(join(root, "js/app.js"), "utf8");
@@ -52,6 +54,7 @@ const boardSource = readFileSync(join(root, "js/board.js"), "utf8");
 const shareSource = readFileSync(join(root, "js/share.js"), "utf8");
 const shareCardSource = readFileSync(join(root, "js/share-card.js"), "utf8");
 const launchpadSource = readFileSync(join(root, "js/launchpad.js"), "utf8");
+const ascentSkySource = readFileSync(join(root, "js/ascent-sky.js"), "utf8");
 const hapticsSource = readFileSync(join(root, "js/haptics.js"), "utf8");
 const gradeSource = readFileSync(join(root, "js/grade.js"), "utf8");
 const iconsSource = readFileSync(join(root, "js/icons.js"), "utf8");
@@ -265,6 +268,7 @@ assert(
   planetTracks.map((track, index) => `${index}:${sharePlanetTrack(index)}`).join(" | "),
 );
 assert("share text builder shows the score out of 360 and the rank title", /\$\{score\}\/360/.test(shareTextFn) && /rankTitle/.test(shareTextFn), shareTextFn);
+assert("daily text share includes the Plutonium puzzle number", /🔭 Plutonium \$\{number\}/.test(shareTextFn) && /#\$\{puzzleNumber\(state\.date\)\}/.test(appSource));
 assert("share text builder omits Reached planet copy", Boolean(shareTextFn) && !/Reached/.test(shareTextFn), shareTextFn);
 assert("share text builder omits locks counts", Boolean(shareTextFn) && !/\/8 lock/.test(shareTextFn) && !/hits\}\/8/.test(shareTextFn) && !/locks/.test(shareTextFn), shareTextFn);
 assert("share URL constant is the GitHub Pages Plutonium path", SHARE_URL === "https://jloi8.github.io/plutonium/" && /export const SHARE_URL = "https:\/\/jloi8\.github\.io\/plutonium\/"/.test(shareSource));
@@ -365,7 +369,7 @@ assert("HUD still says Ready for lift off at Earth", appSource.includes("Ready f
 assert("correct answers play a rising 8-bit success jingle", /export function playSuccess/.test(audioSource) && /playSuccess\(\)/.test(appSource) && /square/.test(audioSource) && /successWav/.test(audioSource));
 assert("wrong skip and timeout play a descending 8-bit failure sound", /export function playFailure/.test(audioSource) && /playFailure\(\)/.test(appSource) && /failureWav/.test(audioSource));
 assert("success and failure sounds keep iOS WAV fallback", /playHtml\(successWav\(\)/.test(audioSource) && /playHtml\(failureWav\(\)/.test(audioSource));
-assert("starfield rocket is a conical nose-right sprite", /KKNNNNKWWWWCSSWK/.test(planetsSource) && /\.\.\.\.\.\.\.\.\.\.\.\.\.\.KK/.test(planetsSource));
+assert("Journey Log rocket uses the same nose-up 8-bit sprite as ascent", /ROCKET_ROWS/.test(planetsSource) && /ROCKET_PALETTE/.test(planetsSource) && /from "\.\/launchpad\.js"/.test(planetsSource) && /KRRRRRRK/.test(launchpadSource) && /heading \+ 90/.test(planetsSource));
 assert("launchpad rocket keeps a conical nose fins and nozzle", /KRRRRRRK/.test(launchpadSource) && /KRRRKWWWWKRRRK/.test(launchpadSource) && /KNNK/.test(launchpadSource));
 assert("chibi astronaut helmet sits on the shoulders", !/"\.\.\.\.KWWWWWWK\.\.\.\.",\n  "\.\.\.KKWWWWWWKK\.\.\."/.test(planetsSource) && /KKWWWWWWWWKK/.test(planetsSource) && /KKWWWWWWWWKK/.test(launchpadSource));
 assert("daily progress persists mid-run state", /function persistDailyProgress/.test(appSource) && /dailyProgress/.test(appSource) && /questionStartedAt/.test(appSource) && /questionId/.test(appSource));
@@ -485,7 +489,9 @@ assert("Saturn milestone uses the welcome line", crossedMilestone(110, 120)?.tex
 assert("Pluto milestone fires at 320", crossedMilestone(250, 320)?.text === "YOU REACHED PLUTO!");
 assert("Deep Space milestone fires only at a perfect 360", crossedMilestone(320, 360)?.text === "WELCOME TO DEEP SPACE!" && crossedMilestone(300, 360)?.name === "Deep Space" && crossedMilestone(320, 359) == null);
 assert("a miss that stays put triggers no milestone", crossedMilestone(30, 30) == null);
-assert("milestone banner includes a planet sprite and fanfare", /planetBadgeMarkup/.test(appSource) && /playFanfare\(\)/.test(appSource) && /export function playFanfare/.test(audioSource));
+assert("checkpoint fanfare still plays on the ascent celebration", /playFanfare\(\)/.test(appSource) && /export function playFanfare/.test(audioSource) && /showAscentMilestone/.test(appSource));
+assert("feedback screen no longer inserts a disappearing checkpoint banner", !/function showMilestone/.test(appSource) && !/id="milestone"/.test(htmlSource) && !/showMilestone\(/.test(appSource));
+assert("temporary banners and toasts stay out of document flow", /\.toast \{[\s\S]*position:\s*fixed/.test(cssSource) && /\.listen-note \{[\s\S]*position:\s*absolute/.test(cssSource) && /\.ascent-milestone \{[\s\S]*position:\s*absolute/.test(cssSource) && !/id="milestone"/.test(htmlSource));
 assert("Earth rank is Orbital Stargazer", flightRank(0).title === "Orbital Stargazer" && flightRank(29).title === "Orbital Stargazer");
 assert("Mars rank is Mars Trailblazer", flightRank(30).title === "Mars Trailblazer" && flightRank(69).title === "Mars Trailblazer");
 assert("Jupiter rank is Jupiter Voyager", flightRank(70).title === "Jupiter Voyager" && flightRank(119).title === "Jupiter Voyager");
@@ -499,6 +505,9 @@ assert("a small miss can still leave Pluto in reach", planetReached(280) === "Ne
 
 console.log("\n== Info modal, FTUE, voice, focus mode, and flight log ==");
 assert("info button sits in the top bar", /id="info-btn"/.test(htmlSource) && /aria-label="How to play"/.test(htmlSource));
+assert("mute control is an accessible 8-bit speaker icon", /id="mute-btn"/.test(htmlSource) && /aria-label="Mute sound"/.test(htmlSource) && /speaker-on/.test(htmlSource) && /speaker-off/.test(htmlSource) && /aria-label", muted \? "Unmute sound" : "Mute sound"/.test(appSource) && !/textContent = isMuted\(\) \? "Muted" : "Sound"/.test(appSource));
+assert("header controls share one pixel height", /--header-btn-h:\s*30px/.test(cssSource) && /\.top-actions \.chip-btn \{[\s\S]*height:\s*var\(--header-btn-h\)/.test(cssSource) && /\.mute-btn/.test(cssSource));
+assert("sound and help buttons are identical squares", /\.info-btn,\s*\.mute-btn \{[\s\S]*width:\s*var\(--header-btn-h\)/.test(cssSource) && /\.info-btn,\s*\.mute-btn \{[\s\S]*height:\s*var\(--header-btn-h\)/.test(cssSource) && /\.info-btn,\s*\.mute-btn \{[\s\S]*max-width:\s*var\(--header-btn-h\)/.test(cssSource));
 assert("how-to modal lists the four numbered steps", /id="help-sheet"/.test(htmlSource) && /Pick a fuel wager \(10–80\)/.test(htmlSource) && /Easy \(25s\), Medium \(30s\), or Hard \(35s\)/.test(htmlSource) && /tap the mic to answer/.test(htmlSource) && /Reach Pluto \(320 pts\)/.test(htmlSource) && /perfect 360 for Deep Space/.test(htmlSource));
 assert("how-to modal closes from Got it and the backdrop", /id="help-close"/.test(htmlSource) && /event\.target === els\.helpSheet/.test(appSource));
 assert("replay tour button is present", /id="replay-tour"/.test(htmlSource) && /Replay Tour/.test(htmlSource));
@@ -537,6 +546,9 @@ assert(
 assert("final card uses journey wording", /Practice another journey/.test(appSource) && /Share Journey Log/.test(appSource) && /Share Card/.test(appSource) && /JOURNEY LOG/.test(appSource) && /Today's journey/.test(htmlSource) && /Practice journeys/.test(htmlSource));
 assert("share card is a 9:16 1080x1920 PNG with the site footer", SHARE_CARD_WIDTH === 1080 && SHARE_CARD_HEIGHT === 1920 && SHARE_CARD_WIDTH / SHARE_CARD_HEIGHT === 9 / 16 && SHARE_CARD_FILENAME === "plutonium-journey.png" && SHARE_CARD_FOOTER === "jloi8.github.io/plutonium");
 assert("share card renderer draws the starfield, path, wager bars, and footer", /SHARE_CARD_WIDTH = 1080/.test(shareCardSource) && /SHARE_CARD_HEIGHT = 1920/.test(shareCardSource) && /PLUTONIUM/.test(shareCardSource) && /JOURNEY PATH/.test(shareCardSource) && /WAGER LOG/.test(shareCardSource) && /SHARE_CARD_FOOTER/.test(shareCardSource) && /Deep Space/.test(shareCardSource) && /navigator\.canShare\?\.\(\{ files: \[file\] \}\)/.test(shareCardSource) && /plutonium-journey\.png/.test(shareCardSource));
+assert("share card path climbs from Earth at the bottom to Deep Space at the top", /const bottom = 1138/.test(shareCardSource) && /bottom - index \* gap/.test(shareCardSource) && /y - gap/.test(shareCardSource));
+assert("share card omits the Daily puzzle-number header line", !/Daily #/.test(shareCardSource) && !/runLabel/.test(shareCardSource) && !/Daily \$\{shareNumber/.test(appSource));
+assert("share card rocket uses the same pink-nose 8-bit sprite", /ROCKET_ROWS/.test(shareCardSource) && /ROCKET_PALETTE/.test(shareCardSource) && /from "\.\/launchpad\.js"/.test(shareCardSource));
 assert("Journey Log offers Share Card beside the text share", /id="share-card-btn"/.test(appSource) && /shareJourneyCard/.test(appSource) && /share-actions/.test(cssSource));
 assert("tour can be skipped or finished", /ftue-skip/.test(htmlSource) && /ftue-next/.test(htmlSource) && /function endFtue/.test(appSource));
 assert("voice input uses the browser speech recognizer", /SpeechRecognition \|\| window\.webkitSpeechRecognition/.test(appSource) && /interimResults = true/.test(appSource) && /continuous = false/.test(appSource) && /lang = "en-US"/.test(appSource));
@@ -547,14 +559,31 @@ assert("question card omits the old signal-dot difficulty badge", !/signalDot\(r
 assert("focus question card renders a compact difficulty and wager badge", /id="focus-wager"/.test(appSource) && /class="focus-wager \$\{escapeHtml\(difficultyKey\)\}"/.test(appSource) && /PTS<\/span>/.test(appSource) && /focus-head/.test(appSource) && /\.focus-wager\.easy/.test(cssSource) && /\.focus-wager\.medium/.test(cssSource) && /\.focus-wager\.hard/.test(cssSource));
 assert("focus wager badge uses Plutonium easy medium and hard colors", /\.focus-wager\.easy \{ background: var\(--mint\); \}/.test(cssSource) && /\.focus-wager\.medium \{ background: var\(--gold\); \}/.test(cssSource) && /\.focus-wager\.hard \{ background: var\(--crimson\); \}/.test(cssSource));
 assert("finale hides the run score and approaching HUD", /body\[data-phase="results"\] \.flight-deck/.test(cssSource) && /body\[data-phase="results"\] \.radar/.test(cssSource) && /body\[data-phase="results"\] \.fuel-tray/.test(cssSource));
+assert("Journey Log card spaces sections across the viewport", /\.flight-log \{[\s\S]*display:\s*flex/.test(cssSource) && /\.flight-log \{[\s\S]*flex-direction:\s*column/.test(cssSource) && /\.flight-log \{[\s\S]*justify-content:\s*space-between/.test(cssSource) && /body\[data-phase="results"\] #app \{[\s\S]*height:\s*var\(--vv-height/.test(cssSource) && /clamp\(/.test(cssSource));
 assert("flight log shows a portrait, rank, and journey strip", /flightPortrait/.test(appSource) && /rank-title/.test(appSource) && /class="journey"/.test(appSource) && /Orbital Stargazer/.test(boardSource));
+assert("Journey Log squares show wager numbers with green hits and coral misses", /row\.correct \? "hit" : "miss"/.test(appSource) && /\$\{wager\}<\/i>/.test(appSource) && /\.leg\.hit \{ background: #52e396/.test(cssSource) && /\.leg\.miss \{ background: #ff6b5a/.test(cssSource) && !/\.leg\.hit\.easy/.test(cssSource) && !/\.leg\.hit\.medium/.test(cssSource) && !/\.leg\.hit\.hard/.test(cssSource) && !/\.leg\.hit::after/.test(cssSource));
 assert("finale rank title sits without the blue kicker eyebrow", !/rank-kicker/.test(appSource) && !/rank-kicker/.test(cssSource) && !/Red dust trail/.test(appSource));
 assert("finale portrait pulls the astronaut and planet closer", /viewBox="0 0 148 80"/.test(planetsSource) && /transform="translate\(28 22\)"/.test(planetsSource) && /class="portrait-astro"/.test(planetsSource) && /planetArt\(planet, 96, 42, true\)/.test(planetsSource));
 assert("finale astronaut floats around the planet", /@keyframes portrait-float/.test(cssSource) && /\.portrait-astro[\s\S]*animation:\s*portrait-float/.test(cssSource) && /translate\(4px, -5px\) rotate\(4deg\)/.test(cssSource));
 assert("reduced motion freezes the finale astronaut float", /prefers-reduced-motion:\s*reduce[\s\S]*\.portrait-astro/.test(cssSource));
 
 console.log("\n== Gameplay ascent and finale flight ==");
-assert("ascent overlay markup is present", /id="ascent"/.test(htmlSource) && /id="ascent-sky"/.test(htmlSource) && /id="ascent-rocket"/.test(htmlSource) && /id="ascent-delta"/.test(htmlSource) && /id="ascent-progress-fill"/.test(htmlSource) && /id="ascent-planet"/.test(htmlSource) && /0 \/ 30 TO MARS/.test(htmlSource));
+assert("ascent overlay markup is present", /id="ascent"/.test(htmlSource) && /id="ascent-sky"/.test(htmlSource) && /id="ascent-details"/.test(htmlSource) && /id="ascent-rocket"/.test(htmlSource) && /id="ascent-delta"/.test(htmlSource) && /id="ascent-progress-fill"/.test(htmlSource) && /id="ascent-planet"/.test(htmlSource) && /0 \/ 30 TO MARS/.test(htmlSource));
+assert("ascent sky is a smooth progressive gradient without hard bands", /linear-gradient\(180deg, var\(--ascent-top\) 0%, var\(--ascent-mid\) 52%, var\(--ascent-bot\) 100%\)/.test(cssSource) && !/\.ascent \{[\s\S]*#312682 0 33%/.test(cssSource) && !/radial-gradient\(#fff8e7 1px/.test(cssSource));
+assert("ascent starfield is organic mixed-size pixel stars", /ascentStarfieldMarkup/.test(ascentSkySource) && /size = sizeRoll < 0\.62 \? 1 : sizeRoll < 0\.9 \? 2 : 4/.test(ascentSkySource) && /ascent-sparkle/.test(ascentSkySource) && /ascent-stars/.test(cssSource));
+assert("ascent space details appear farther from Earth", /ascentDetailsMarkup/.test(ascentSkySource) && /pixel-ufo/.test(ascentSkySource) && /pixel-alien/.test(ascentSkySource) && /pixel-comet/.test(ascentSkySource) && /shown >= 30/.test(ascentSkySource) && /shown >= 250/.test(ascentSkySource));
+assert(
+  "ascent backdrop grows darker from Earth to Pluto",
+  spacePalette(0).luminance > spacePalette(70).luminance &&
+    spacePalette(70).luminance > spacePalette(180).luminance &&
+    spacePalette(180).luminance > spacePalette(320).luminance &&
+    spacePalette(320).luminance > spacePalette(360).luminance &&
+    spaceBand(0) === "early" &&
+    spaceBand(70) === "mid" &&
+    spaceBand(250) === "deep",
+  JSON.stringify({ earth: spacePalette(0).luminance, jupiter: spacePalette(70).luminance, uranus: spacePalette(180).luminance, pluto: spacePalette(320).luminance, deep: spacePalette(360).luminance }),
+);
+assert("final question skips ascent and feedback for the Journey Log", /if \(state\.roundIndex >= 7\) \{\s*await fadeOutQuestionCard\(\);\s*stopAscent\(\);[\s\S]*await finishGame\(\);/.test(appSource) && /state\.results\.length >= 8/.test(appSource));
 assert("ascent rocket is a conical nose-up sprite with pixel flame", /export function ascentRocketMarkup/.test(launchpadSource) && /ascent-plume/.test(launchpadSource) && /KRRRRRRK/.test(launchpadSource));
 assert("correct answers play the vertical space-ascent", /async function playAscent/.test(appSource) && /await playAscent\(/.test(appSource) && /graded\.correct/.test(appSource));
 assert("ascent climb scales gently with the wager", /function ascentClimbMs/.test(appSource) && /900 \+ t \* 300/.test(appSource));
@@ -1610,23 +1639,36 @@ try {
       (async () => {
         const wait = (ms) => new Promise((r) => setTimeout(r, ms));
         const start = Date.now();
-        while (document.body.dataset.phase !== "feedback" && Date.now() - start < 9000) {
-          const cont = document.getElementById("ascent-continue");
-          if (cont && !cont.classList.contains("hidden") && !cont.disabled) cont.click();
-          await wait(40);
-        }
+        while (document.getElementById("ascent")?.dataset.beat !== "checkpoint" && Date.now() - start < 9000) await wait(40);
+        const ascentBanner = document.querySelector("#ascent-milestone .milestone-banner strong")?.textContent || "";
+        const cont = document.getElementById("ascent-continue");
+        if (cont && !cont.classList.contains("hidden") && !cont.disabled) cont.click();
+        const feedbackStart = Date.now();
+        while (document.body.dataset.phase !== "feedback" && Date.now() - feedbackStart < 4000) await wait(40);
+        const fadeStart = Date.now();
+        while (!(document.getElementById("ascent")?.classList.contains("hidden")) && Date.now() - fadeStart < 1500) await wait(40);
+        await wait(420);
         const next = document.getElementById("next-btn");
-        const banner = document.querySelector(".milestone-banner strong")?.textContent || "";
+        const banner = document.querySelector("#stage .milestone-banner, #milestone .milestone-banner, .milestone .milestone-banner");
+        const resultScore = document.querySelector(".result-score");
+        const nextBox = next?.getBoundingClientRect();
+        const scoreBox = resultScore?.getBoundingClientRect();
+        await wait(1900);
+        const nextBoxAfter = document.getElementById("next-btn")?.getBoundingClientRect();
+        const scoreBoxAfter = document.querySelector(".result-score")?.getBoundingClientRect();
         return {
           phase: document.body.dataset.phase,
-          banner,
+          ascentBanner,
+          banner: banner?.textContent || "",
+          inlineBanner: Boolean(banner),
           nextEnabled: Boolean(next) && !next.disabled,
           mapVisible: Boolean(document.getElementById("solar-svg")),
           score: document.getElementById("score-label")?.textContent || "",
+          layoutShift: Boolean(nextBox && nextBoxAfter && Math.abs(nextBox.top - nextBoxAfter.top) > 1) || Boolean(scoreBox && scoreBoxAfter && Math.abs(scoreBox.top - scoreBoxAfter.top) > 1),
         };
       })()
     `);
-    assert("an 80-point hit reaches Jupiter and shows the milestone banner", result.phase === "feedback" && result.banner === "YOU REACHED JUPITER!" && result.nextEnabled && !result.mapVisible, JSON.stringify(result));
+    assert("an 80-point hit reaches Jupiter and celebrates on the ascent screen", result.ascentBanner === "REACHED JUPITER!" && result.phase === "feedback" && !result.inlineBanner && result.nextEnabled && !result.mapVisible && !result.layoutShift, JSON.stringify(result));
 
     const finale = await page.evaluate(`
       (async () => {
@@ -1641,9 +1683,9 @@ try {
           while (document.body.dataset.phase !== "question" && Date.now() - qStart < 5000) await wait(40);
           document.getElementById("skip-btn")?.click();
           const fStart = Date.now();
-          while (document.body.dataset.phase !== "feedback" && Date.now() - fStart < 7000) await wait(40);
+          const lastRound = i === 6;
+          while (document.body.dataset.phase !== (lastRound ? "results" : "feedback") && Date.now() - fStart < 7000) await wait(40);
         }
-        document.getElementById("next-btn")?.click();
         const endStart = Date.now();
         while (!document.querySelector(".rank-title") && Date.now() - endStart < 4000) await wait(40);
         await wait(1600);
@@ -1681,6 +1723,10 @@ try {
           kicker: Boolean(document.querySelector(".rank-kicker")),
           portraitAstro: Boolean(document.querySelector(".portrait-astro")),
           legs: document.querySelectorAll(".journey .leg").length,
+          legWagers: [...document.querySelectorAll(".journey .leg")].map((node) => node.textContent.trim()),
+          legKinds: [...document.querySelectorAll(".journey .leg")].map((node) => (node.classList.contains("hit") ? "hit" : node.classList.contains("miss") ? "miss" : "other")),
+          legColors: [...document.querySelectorAll(".journey .leg")].map((node) => getComputedStyle(node).backgroundColor),
+          legInk: [...document.querySelectorAll(".journey .leg")].map((node) => getComputedStyle(node).color),
           share: Boolean(document.getElementById("share-btn")),
           shareLabel: document.getElementById("share-btn")?.textContent || "",
           practice: Boolean(document.getElementById("again-btn")),
@@ -1708,6 +1754,15 @@ try {
       })()
     `);
     assert("end of game shows a warm rank, portrait, journey, and actions", finale.phase === "results" && finale.title === "Jupiter Voyager" && finale.portrait && finale.portraitAstro && !finale.kicker && finale.legs === 8 && finale.share && finale.practice, JSON.stringify(finale));
+    assert(
+      "Journey Log squares show each wager with green hits and coral misses",
+      finale.legWagers?.join(",") === "80,10,20,30,40,50,60,70" &&
+        finale.legKinds?.join(",") === "hit,miss,miss,miss,miss,miss,miss,miss" &&
+        finale.legColors?.[0] === "rgb(82, 227, 150)" &&
+        finale.legColors?.slice(1).every((color) => color === "rgb(255, 107, 90)") &&
+        finale.legInk?.every((color) => color === "rgb(14, 9, 41)"),
+      JSON.stringify({ wagers: finale.legWagers, kinds: finale.legKinds, colors: finale.legColors, ink: finale.legInk }),
+    );
     assert("finale actions and labels use journey wording", finale.shareLabel === "Share Journey Log" && finale.practiceLabel === "Practice another journey" && finale.logEyebrow === "JOURNEY LOG" && finale.homeAria === "Return to today's journey" && finale.practiceTitle === "Practice journeys" && !/flight/i.test(`${finale.shareLabel} ${finale.practiceLabel} ${finale.logEyebrow} ${finale.dayLabel} ${finale.homeAria} ${finale.practiceTitle}`), JSON.stringify(finale));
     assert("finale screen shows the solar-system map, markers, and settled rocket", finale.solar && finale.scores.join(",") === "0,30,70,120,180,250,320" && /80/.test(finale.ticker) && /translate\(/.test(finale.ship), JSON.stringify(finale));
     assert("finale screen offers a Share Card button", finale.shareCard && finale.shareCardLabel === "Share Card", JSON.stringify(finale));
@@ -1716,7 +1771,7 @@ try {
       finale.shareRows?.length === 8 &&
         finale.shareRows[0] === "🟩🟩🟩🟩🟩🟩🟩🟩" &&
         finale.shareRows.slice(1).join("\n") === ["🟥", "🟥🟥", "🟥🟥🟥", "🟥🟥🟥🟥", "🟥🟥🟥🟥🟥", "🟥🟥🟥🟥🟥🟥", "🟥🟥🟥🟥🟥🟥🟥"].join("\n") &&
-        /^🔭 Plutonium/.test(finale.shareHeader) &&
+        /^🔭 Plutonium #/.test(finale.shareHeader) &&
         !/🚀/.test(finale.shareHeader) &&
         /80\/360/.test(finale.shareHeader) &&
         finale.shareRank === "Jupiter Voyager" &&
@@ -1760,6 +1815,15 @@ try {
             document.getElementById("score-label")?.textContent || "",
             document.getElementById("planet-label")?.textContent || "",
           ].join(" ");
+          const stage = document.getElementById("stage");
+          const again = document.getElementById("again-btn");
+          const share = document.getElementById("share-btn");
+          const cardBox = card?.getBoundingClientRect();
+          const stageBox = stage?.getBoundingClientRect();
+          const againBox = again?.getBoundingClientRect();
+          const shareBox = share?.getBoundingClientRect();
+          const mapBox = document.getElementById("finale-map")?.getBoundingClientRect();
+          const portraitBox = portrait?.getBoundingClientRect();
           return {
             phase: document.body.dataset.phase,
             card: Boolean(card),
@@ -1776,6 +1840,17 @@ try {
             })(),
             width: window.innerWidth,
             height: window.innerHeight,
+            justify: card ? getComputedStyle(card).justifyContent : "",
+            display: card ? getComputedStyle(card).display : "",
+            bottomGap: stageBox && againBox ? Math.round(stageBox.bottom - againBox.bottom) : 999,
+            topGap: stageBox && cardBox ? Math.round(cardBox.top - stageBox.top) : 999,
+            clipped: Boolean(
+              (againBox && againBox.bottom > window.innerHeight + 1) ||
+              (shareBox && shareBox.bottom > window.innerHeight + 1) ||
+              (mapBox && mapBox.top < -1) ||
+              (portraitBox && portraitBox.bottom > window.innerHeight + 1)
+            ),
+            fillsCard: Boolean(stageBox && cardBox && cardBox.height >= stageBox.height - 48),
           };
         })()
       `);
@@ -1793,6 +1868,17 @@ try {
         finaleChrome.phase === "results" && finaleChrome.hudHidden && finaleChrome.topbarVisible,
         JSON.stringify(finaleChrome),
       );
+      assert(
+        `Journey Log sections breathe without clipping at ${viewport.width}x${viewport.height}`,
+        finaleChrome.phase === "results" &&
+          finaleChrome.display === "flex" &&
+          finaleChrome.justify === "space-between" &&
+          finaleChrome.fillsCard &&
+          !finaleChrome.clipped &&
+          finaleChrome.bottomGap >= 0 &&
+          finaleChrome.bottomGap <= 36,
+        JSON.stringify(finaleChrome),
+      );
     }
     await page.close();
   });
@@ -1800,6 +1886,113 @@ try {
   assert("polish browser flow completes", false, error.message);
 } finally {
   polishServer.close();
+}
+
+console.log("\n== Header control height and speaker icon ==");
+const headerServer = await startStaticServer();
+const { port: headerHttpPort } = headerServer.address();
+const headerUrl = `http://127.0.0.1:${headerHttpPort}/plutonium/`;
+try {
+  await withChrome(async (debugPort) => {
+    for (const viewport of [
+      { width: 390, height: 844, mobile: true },
+      { width: 1280, height: 800, mobile: false },
+    ]) {
+      const page = await openPage(debugPort, headerUrl, 20000);
+      await page.send("Emulation.setDeviceMetricsOverride", {
+        width: viewport.width,
+        height: viewport.height,
+        deviceScaleFactor: viewport.mobile ? 2 : 1,
+        mobile: viewport.mobile,
+      });
+      await page.evaluate(`localStorage.clear()`);
+      await page.send("Page.reload", { ignoreCache: true });
+      await new Promise((resolve) => setTimeout(resolve, 350));
+      const header = await page.evaluate(`
+        (async () => {
+          const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+          document.getElementById("liftoff-btn")?.click();
+          const start = Date.now();
+          while (document.body.dataset.phase !== "category" && Date.now() - start < 4000) await wait(40);
+          document.getElementById("ftue-skip")?.click();
+          const practice = document.getElementById("practice-btn");
+          const mute = document.getElementById("mute-btn");
+          const info = document.getElementById("info-btn");
+          const box = (node) => {
+            const rect = node?.getBoundingClientRect();
+            return { width: rect?.width || 0, height: rect?.height || 0 };
+          };
+          const practiceBox = box(practice);
+          const muteBox = box(mute);
+          const infoBox = box(info);
+          const heights = [practiceBox.height, muteBox.height, infoBox.height];
+          const before = {
+            label: mute?.getAttribute("aria-label") || "",
+            pressed: mute?.getAttribute("aria-pressed") || "",
+            onVisible: !(mute?.querySelector(".speaker-on")?.classList.contains("hidden") ?? true),
+            offHidden: mute?.querySelector(".speaker-off")?.classList.contains("hidden") ?? false,
+            text: mute?.textContent?.trim() || "",
+          };
+          mute?.click();
+          await wait(40);
+          return {
+            heights,
+            practiceBox,
+            muteBox,
+            infoBox,
+            delta: Math.max(...heights) - Math.min(...heights),
+            squareDelta: Math.max(
+              Math.abs(muteBox.width - muteBox.height),
+              Math.abs(infoBox.width - infoBox.height),
+              Math.abs(muteBox.width - infoBox.width),
+              Math.abs(muteBox.height - infoBox.height),
+            ),
+            before,
+            after: {
+              label: mute?.getAttribute("aria-label") || "",
+              pressed: mute?.getAttribute("aria-pressed") || "",
+              onHidden: mute?.querySelector(".speaker-on")?.classList.contains("hidden") ?? false,
+              offVisible: !(mute?.querySelector(".speaker-off")?.classList.contains("hidden") ?? true),
+              mutedClass: mute?.classList.contains("muted") || false,
+            },
+          };
+        })()
+      `);
+      assert(
+        `header controls share one pixel height at ${viewport.width}x${viewport.height}`,
+        header.heights?.length === 3 && header.heights.every((value) => value > 20) && header.delta <= 0.5,
+        JSON.stringify(header),
+      );
+      assert(
+        `sound and help buttons are identical squares at ${viewport.width}x${viewport.height}`,
+        header.muteBox?.width > 20 &&
+          header.infoBox?.width > 20 &&
+          header.squareDelta <= 0.5 &&
+          Math.abs((header.muteBox?.height || 0) - (header.practiceBox?.height || 0)) <= 0.5 &&
+          Math.abs((header.infoBox?.height || 0) - (header.practiceBox?.height || 0)) <= 0.5,
+        JSON.stringify(header),
+      );
+      assert(
+        `speaker icon toggles mute state at ${viewport.width}x${viewport.height}`,
+        header.before.label === "Mute sound" &&
+          header.before.pressed === "false" &&
+          header.before.onVisible &&
+          header.before.offHidden &&
+          !/sound|muted/i.test(header.before.text) &&
+          header.after.label === "Unmute sound" &&
+          header.after.pressed === "true" &&
+          header.after.onHidden &&
+          header.after.offVisible &&
+          header.after.mutedClass,
+        JSON.stringify(header),
+      );
+      await page.close();
+    }
+  });
+} catch (error) {
+  assert("header control height and speaker icon flow completes", false, error.message);
+} finally {
+  headerServer.close();
 }
 
 console.log("\n== Ascent and miss browser flow ==");
@@ -2628,10 +2821,11 @@ try {
       await page.evaluate(`
         (async () => {
           const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+          const lastRound = ${round} >= 7;
           document.getElementById("skip-btn")?.click();
           const start = Date.now();
-          while (document.body.dataset.phase !== "feedback" && Date.now() - start < 4000) await wait(40);
-          document.getElementById("next-btn")?.click();
+          while (document.body.dataset.phase !== (lastRound ? "results" : "feedback") && Date.now() - start < 4000) await wait(40);
+          if (!lastRound) document.getElementById("next-btn")?.click();
         })()
       `);
     }
@@ -2722,6 +2916,106 @@ try {
   badgeServer.close();
 }
 
+console.log("\n== Final question Journey Log shortcut ==");
+const finaleSkipServer = await startStaticServer();
+const { port: finaleSkipPort } = finaleSkipServer.address();
+const finaleSkipUrl = `http://127.0.0.1:${finaleSkipPort}/plutonium/`;
+try {
+  await withChrome(async (debugPort) => {
+    const page = await openPage(debugPort, finaleSkipUrl, 20000);
+    await page.send("Emulation.setDeviceMetricsOverride", {
+      width: 390,
+      height: 844,
+      deviceScaleFactor: 2,
+      mobile: true,
+    });
+    const date = nyToday();
+    const board = buildBoard({ date, bank: QUESTIONS });
+    const prior = board.rounds.slice(0, 7).map((round, index) => ({
+      round: index + 1,
+      category: round.category,
+      difficulty: round.difficulty,
+      wager: [10, 20, 30, 40, 50, 60, 70][index],
+      typed: "(skipped)",
+      answer: round.question.answer,
+      correct: false,
+      fuzzy: false,
+      delta: 0,
+      skipped: true,
+      timedOut: false,
+      funFact: round.question.funFact,
+    }));
+    await page.evaluate(`
+      (() => {
+        localStorage.clear();
+        localStorage.setItem("plutonium_ftue_seen_v1", "1");
+        localStorage.setItem("make-it-to-pluto-v1", JSON.stringify({
+          dailyDate: ${JSON.stringify(date)},
+          dailyStarted: true,
+          dailyProgress: {
+            date: ${JSON.stringify(date)},
+            roundIndex: 7,
+            phase: "category",
+            selectedChip: null,
+            usedChips: [10, 20, 30, 40, 50, 60, 70],
+            score: 0,
+            displayScore: 0,
+            hits: 0,
+            results: ${JSON.stringify(prior)},
+            spunCount: 7,
+            lockedDifficulty: null,
+            questionId: null,
+            questionStartedAt: 0,
+            questionLimitMs: 0,
+          },
+        }));
+      })()
+    `);
+    await page.send("Page.reload", { ignoreCache: true });
+    await new Promise((resolve) => setTimeout(resolve, 350));
+    const q8 = await page.evaluate(`
+      (async () => {
+        const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+        document.getElementById("ftue-skip")?.click();
+        const catStart = Date.now();
+        while (document.body.dataset.phase !== "category" && Date.now() - catStart < 4000) await wait(40);
+        document.querySelector('.fuel[data-value="80"]')?.click();
+        const qStart = Date.now();
+        while (document.body.dataset.phase !== "question" && Date.now() - qStart < 5000) await wait(40);
+        const sawAscent = [];
+        const sawFeedback = [];
+        document.getElementById("skip-btn")?.click();
+        const start = Date.now();
+        while (!document.querySelector(".flight-log .eyebrow") && Date.now() - start < 5000) {
+          sawAscent.push(document.body.dataset.phase === "ascent");
+          sawFeedback.push(document.body.dataset.phase === "feedback" || Boolean(document.getElementById("next-btn")));
+          await wait(30);
+        }
+        return {
+          phase: document.body.dataset.phase,
+          ascentSeen: sawAscent.some(Boolean),
+          feedbackSeen: sawFeedback.some(Boolean),
+          log: document.querySelector(".flight-log .eyebrow")?.textContent || "",
+          score: document.querySelector(".metric b")?.textContent || "",
+          ship: Boolean(document.getElementById("ship")),
+          rocketSprite: Boolean(document.querySelector("#ship rect")),
+          nextBtn: Boolean(document.getElementById("next-btn")),
+        };
+      })()
+    `);
+    assert(
+      "the eighth question goes straight to the Journey Log",
+      q8.phase === "results" && !q8.ascentSeen && !q8.feedbackSeen && q8.log === "JOURNEY LOG" && q8.ship && !q8.nextBtn,
+      JSON.stringify(q8),
+    );
+    await page.close();
+  });
+} catch (error) {
+  assert("final question Journey Log shortcut completes", false, error.message);
+} finally {
+  finaleSkipServer.close();
+}
+
 console.log("\n== 9:16 share card canvas ==");
 const cardServer = await startStaticServer();
 const { port: cardHttpPort } = cardServer.address();
@@ -2746,7 +3040,6 @@ try {
         mod.renderShareCard(canvas, {
           score: 320,
           rankTitle: "Pluto Legend",
-          runLabel: "Daily #12",
           dateLabel: "Tuesday, Dec 22",
           results,
         });
@@ -2754,7 +3047,6 @@ try {
         mod.renderShareCard(perfect, {
           score: 360,
           rankTitle: "Deep Space Legend",
-          runLabel: "Practice",
           dateLabel: "Tuesday, Dec 22",
           results: results.map((row) => ({ ...row, correct: true, delta: row.wager })),
         });
@@ -2767,7 +3059,18 @@ try {
         for (let i = 0; i < footer.length; i += 4) {
           if (footer[i] > 180 && footer[i + 1] > 160) footerInk += 1;
         }
+        const sample = (x, y) => {
+          const pixel = ctx.getImageData(x, y, 1, 1).data;
+          return [pixel[0], pixel[1], pixel[2]];
+        };
+        const earthBand = sample(250, 1138);
+        const deepBand = sample(250, 508);
         return {
+          earthY: 1138,
+          deepY: 508,
+          earthBand,
+          deepBand,
+          earthBelowDeep: 1138 > 508,
           width: canvas.width,
           height: canvas.height,
           perfectWidth: perfect.width,
@@ -2791,6 +3094,11 @@ try {
     assert(
       "share card stamps the Plutonium URL footer",
       card.filename === "plutonium-journey.png" && card.footer === "jloi8.github.io/plutonium" && card.footerInk > 40,
+      JSON.stringify(card),
+    );
+    assert(
+      "share card canvas puts Earth below Deep Space",
+      card.earthBelowDeep && card.earthBand?.[2] > card.earthBand?.[0] && card.deepBand?.[0] > 160,
       JSON.stringify(card),
     );
     await page.close();

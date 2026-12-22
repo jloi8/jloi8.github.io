@@ -79,7 +79,7 @@ const ASTRO_ROWS = [
   "....KKK..KKK....",
 ];
 
-const ROCKET_PALETTE = {
+export const ROCKET_PALETTE = {
   K: OUTLINE,
   W: "#fff8e7",
   R: "#ff6b9d",
@@ -91,7 +91,7 @@ const ROCKET_PALETTE = {
   N: "#3a3358",
 };
 
-const ROCKET_ROWS = [
+export const ROCKET_ROWS = [
   ".......KK.......",
   "......KRRK......",
   ".....KRRRRK.....",

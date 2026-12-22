@@ -21,7 +21,8 @@ import {
 } from "./board.js";
 import { radarMarkup, signalDot, SIGNALS } from "./icons.js";
 import { ascentRocketMarkup, launchpadSceneMarkup, launchRocketMarkup, liftoffFxMarkup } from "./launchpad.js";
-import { applyFlightProgress, ascentPlanetMarkup, flightPortrait, planetBadgeMarkup, solarSystemMarkup } from "./planets.js";
+import { applyFlightProgress, ascentPlanetMarkup, flightPortrait, solarSystemMarkup } from "./planets.js";
+import { ascentDetailsMarkup, ascentStarfieldMarkup, spacePalette } from "./ascent-sky.js";
 import {
   chipSlam,
   hardwareClick,
@@ -105,7 +106,6 @@ const els = {
   dayGrid: document.getElementById("day-grid"),
   closePractice: document.getElementById("close-practice"),
   confetti: document.getElementById("confetti"),
-  milestone: document.getElementById("milestone"),
   homeLogo: document.getElementById("home-logo"),
   launchpad: document.getElementById("launchpad"),
   launchScene: document.getElementById("launch-scene"),
@@ -115,6 +115,7 @@ const els = {
   liftoffFx: document.getElementById("liftoff-fx"),
   ascent: document.getElementById("ascent"),
   ascentSky: document.getElementById("ascent-sky"),
+  ascentDetails: document.getElementById("ascent-details"),
   ascentRocket: document.getElementById("ascent-rocket"),
   ascentPlanet: document.getElementById("ascent-planet"),
   ascentDelta: document.getElementById("ascent-delta"),
@@ -154,7 +155,6 @@ const state = {
   questionLimitMs: 0,
   ftueActive: false,
   ftueIndex: 0,
-  milestoneTimer: null,
   recognition: null,
   listening: false,
   toastTimer: null,
@@ -202,7 +202,14 @@ function persistDailyProgress() {
     dailyProgress: {
       date: state.date,
       roundIndex: state.roundIndex,
-      phase: state.phase === "spinning" ? "question" : state.phase === "ascent" ? "feedback" : state.phase,
+      phase:
+        state.results.length >= 8
+          ? "results"
+          : state.phase === "spinning"
+            ? "question"
+            : state.phase === "ascent"
+              ? "feedback"
+              : state.phase,
       selectedChip: state.selectedChip,
       usedChips: state.usedChips,
       score: state.score,
@@ -319,6 +326,24 @@ function planetProgress(score) {
 function setAscentBeat(beat) {
   if (!els.ascent) return;
   els.ascent.dataset.beat = beat;
+}
+
+function paintAscentSky(score, { rebuild = false } = {}) {
+  const palette = spacePalette(score);
+  if (els.ascent) {
+    els.ascent.dataset.band = palette.band;
+    els.ascent.dataset.depth = palette.depth.toFixed(3);
+    els.ascent.style.setProperty("--ascent-top", palette.top);
+    els.ascent.style.setProperty("--ascent-mid", palette.mid);
+    els.ascent.style.setProperty("--ascent-bot", palette.bot);
+  }
+  if (els.ascentSky && (rebuild || !els.ascentSky.querySelector(".ascent-stars"))) {
+    els.ascentSky.innerHTML = ascentStarfieldMarkup(score, `${state.date}:${state.roundIndex}`);
+  }
+  if (els.ascentDetails && (rebuild || !els.ascentDetails.childElementCount)) {
+    els.ascentDetails.innerHTML = ascentDetailsMarkup(score);
+    els.ascentDetails.dataset.band = palette.band;
+  }
 }
 
 function renderAscentHud(from, shown, wager) {
@@ -476,7 +501,18 @@ function stopAscent() {
   els.ascent?.classList.remove("leaving", "entering", "holding", "waiting", "miss");
   els.ascent?.setAttribute("aria-hidden", "true");
   setAscentBeat("idle");
-  if (els.ascentSky) els.ascentSky.style.transform = "";
+  if (els.ascentSky) {
+    els.ascentSky.style.transform = "";
+    els.ascentSky.innerHTML = "";
+  }
+  if (els.ascentDetails) {
+    els.ascentDetails.innerHTML = "";
+    delete els.ascentDetails.dataset.band;
+  }
+  if (els.ascent) {
+    delete els.ascent.dataset.band;
+    delete els.ascent.dataset.depth;
+  }
   if (els.ascentRocket) {
     els.ascentRocket.style.transform = "";
     els.ascentRocket.classList.remove("climbing", "cruising");
@@ -580,6 +616,7 @@ function presentAscentStage({ from, to, wager, climbing }) {
   els.ascentRocket.innerHTML = ascentRocketMarkup();
   els.ascentRocket.classList.toggle("climbing", climbing);
   els.ascentRocket.classList.toggle("cruising", !climbing);
+  paintAscentSky(climbing ? from : to, { rebuild: true });
   renderAscentHud(from, climbing ? from : to, wager);
   els.ascent.classList.remove("hidden", "leaving", "holding", "waiting", "miss");
   els.ascent.classList.add("entering");
@@ -640,11 +677,14 @@ async function playAscent({ from, to, wager, milestone }) {
     const rocketLift = eased * rocketTravel;
     els.ascentSky.style.transform = `translate3d(0, ${skyShift}vh, 0)`;
     els.ascentRocket.style.transform = `translate3d(-50%, ${-rocketLift}vh, 0)`;
-    renderAscentHud(from, from + (to - from) * eased, wager);
+    const shown = from + (to - from) * eased;
+    paintAscentSky(shown);
+    renderAscentHud(from, shown, wager);
   });
   if (!climbed || state.ascentAborted) return "cancelled";
 
   await holdAscentCheckpoint(milestone);
+  paintAscentSky(to);
   renderAscentHud(from, to, wager);
 
   const held = await runAscentTween(holdMs, (t) => {
@@ -671,6 +711,7 @@ async function playMissDrift({ from }) {
   if (!els.ascent || !els.ascentRocket) return "done";
 
   presentAscentStage({ from, to: from, wager: 0, climbing: false });
+  paintAscentSky(from, { rebuild: true });
   els.ascent.classList.add("holding", "miss");
   els.ascentRocket.style.transform = "translate3d(-50%, 0, 0)";
   renderAscentHud(from, from, 0);
@@ -691,35 +732,6 @@ async function playMissDrift({ from }) {
   setAscentBeat("crossfade");
   state.displayScore = from;
   return "done";
-}
-
-function showMilestone(milestone) {
-  if (state.milestoneTimer) {
-    clearTimeout(state.milestoneTimer);
-    state.milestoneTimer = null;
-  }
-  if (!milestone) {
-    els.milestone.classList.add("hidden");
-    els.milestone.innerHTML = "";
-    return;
-  }
-  els.milestone.innerHTML = `
-    <div class="milestone-banner">
-      ${planetBadgeMarkup(milestone.name)}
-      <div class="milestone-copy">
-        <span>CHECKPOINT</span>
-        <strong>${escapeHtml(milestone.text)}</strong>
-      </div>
-      <i class="ms-spark s1" aria-hidden="true"></i>
-      <i class="ms-spark s2" aria-hidden="true"></i>
-      <i class="ms-spark s3" aria-hidden="true"></i>
-    </div>
-  `;
-  els.milestone.classList.remove("hidden");
-  state.milestoneTimer = setTimeout(() => {
-    els.milestone.classList.add("hidden");
-    state.milestoneTimer = null;
-  }, 1700);
 }
 
 function showToast(message) {
@@ -1029,8 +1041,8 @@ async function startQuestion(remainingMs, { keepStart = false } = {}) {
       <div class="answer-field">
         <input class="answer-input" id="answer-input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" placeholder="Transmit answer" />
         <button class="mic-btn" id="mic-btn" type="button" aria-label="Speak your answer" aria-pressed="false">${MIC_MARKUP}</button>
+        <p class="listen-note hidden" id="listen-note">Listening...</p>
       </div>
-      <p class="listen-note hidden" id="listen-note">Listening...</p>
       <div class="action-row">
         <button class="skip-btn" id="skip-btn" type="button">Skip</button>
         <button class="primary-btn" type="submit">Submit</button>
@@ -1146,6 +1158,19 @@ async function submitAnswer(raw, skipped, timedOut = false) {
     playSuccess();
     rocketThruster(Math.max(10, graded.delta));
     hapticWin();
+  } else {
+    playFailure();
+    hapticMiss();
+    state.displayScore = state.score;
+  }
+  if (state.roundIndex >= 7) {
+    await fadeOutQuestionCard();
+    stopAscent();
+    els.stage.classList.remove("focus-exit", "result-enter");
+    await finishGame();
+    return;
+  }
+  if (graded.correct) {
     await fadeOutQuestionCard();
     const ascentOutcome = await playAscent({
       from: before,
@@ -1156,21 +1181,18 @@ async function submitAnswer(raw, skipped, timedOut = false) {
     if (ascentOutcome === "cancelled") {
       if (state.phase === "ascent" && state.results.length) {
         state.displayScore = state.score;
-        await renderFeedback(milestone, { silent: true });
+        await renderFeedback({ silent: true });
         els.stage.classList.remove("focus-exit", "result-enter");
       }
       return;
     }
   } else {
-    playFailure();
-    hapticMiss();
-    state.displayScore = state.score;
     await fadeOutQuestionCard();
     const missOutcome = await playMissDrift({ from: before });
     if (missOutcome === "cancelled") {
       if (state.phase === "ascent" && state.results.length) {
         state.displayScore = state.score;
-        await renderFeedback(milestone, { silent: true });
+        await renderFeedback({ silent: true });
         els.stage.classList.remove("focus-exit", "result-enter");
       }
       return;
@@ -1181,7 +1203,7 @@ async function submitAnswer(raw, skipped, timedOut = false) {
     els.ascent.classList.add("leaving");
     els.stage.classList.add("result-enter");
   }
-  await renderFeedback(milestone, { silent: true });
+  await renderFeedback({ silent: true });
   if (els.ascent && !els.ascent.classList.contains("hidden")) {
     await wait(350);
     stopAscent();
@@ -1194,7 +1216,7 @@ async function submitAnswer(raw, skipped, timedOut = false) {
   if (bigHit || (milestone && graded.correct)) burstConfetti();
 }
 
-async function renderFeedback(milestone, { silent = false } = {}) {
+async function renderFeedback({ silent = false } = {}) {
   const result = state.results[state.results.length - 1];
   const big = result.correct && (result.difficulty === "hard" || result.wager >= 60);
   if (!silent) {
@@ -1208,7 +1230,6 @@ async function renderFeedback(milestone, { silent = false } = {}) {
       hapticMiss();
     }
   }
-  const last = state.roundIndex >= 7;
   const headline = result.correct ? `+${result.delta}` : missResultHeadline(result);
   await swapStage(`
     <div class="result-score ${result.correct ? "hit" : "miss"}">${headline}</div>
@@ -1216,17 +1237,10 @@ async function renderFeedback(milestone, { silent = false } = {}) {
     ${result.fuzzy ? `<div class="badge">Close spelling accepted</div>` : ""}
     <p class="answer-line"><b>${escapeHtml(result.answer)}</b></p>
     <p class="fact"><b>Did You Know?</b> ${escapeHtml(result.funFact)}</p>
-    <button class="primary-btn" id="next-btn" type="button">${last ? "JOURNEY LOG" : "NEXT SECTOR"}</button>
+    <button class="primary-btn" id="next-btn" type="button">NEXT SECTOR</button>
   `);
   setPhase("feedback");
   restoreCockpit();
-  if (milestone && !silent) {
-    showMilestone(milestone);
-    playFanfare();
-    burstConfetti();
-  } else if (milestone && silent) {
-    showMilestone(milestone);
-  }
   persistDailyProgress();
   document.getElementById("next-btn").addEventListener("click", nextRound);
   if (state.lockedDifficulty) lockReel(state.lockedDifficulty);
@@ -1241,7 +1255,6 @@ async function nextRound() {
   }
   state.roundIndex += 1;
   state.selectedChip = null;
-  showMilestone(null);
   buildReelIdle();
   await swapStage("");
   renderCategory();
@@ -1308,9 +1321,10 @@ async function renderResults(_stats) {
   const legs = Array.from({ length: 8 }, (_, i) => {
     const row = state.results[i];
     if (!row) return `<i class="leg empty" aria-hidden="true"></i>`;
-    const kind = row.correct ? `hit ${row.difficulty}` : "miss";
-    const label = `${row.category} ${row.correct ? `+${Math.max(0, row.delta)}` : "+0"}`;
-    return `<i class="leg ${kind}" title="${escapeHtml(label)}" aria-label="Round ${i + 1}: ${escapeHtml(label)}"></i>`;
+    const kind = row.correct ? "hit" : "miss";
+    const wager = Math.max(10, Math.min(80, Number(row.wager) || 10));
+    const label = `${row.category} ${wager} ${row.correct ? "hit" : "miss"}`;
+    return `<i class="leg ${kind}" title="${escapeHtml(label)}" aria-label="Round ${i + 1}: ${escapeHtml(label)}">${wager}</i>`;
   }).join("");
 
   await swapStage(`
@@ -1333,7 +1347,7 @@ async function renderResults(_stats) {
         <button class="primary-btn" id="share-btn" type="button">Share Journey Log</button>
         <button class="primary-btn share-card-btn" id="share-card-btn" type="button">Share Card</button>
       </div>
-      <button class="text-btn" id="again-btn" type="button" style="display:block;margin:12px auto 0">Practice another journey</button>
+      <button class="text-btn" id="again-btn" type="button">Practice another journey</button>
     </section>
   `);
   setPhase("results");
@@ -1366,7 +1380,6 @@ function shareCardData() {
   return {
     score: state.score,
     rankTitle: rank.title,
-    runLabel: state.mode === "practice" ? "Practice" : `Daily ${shareNumber()}`,
     dateLabel: formatDisplayDate(state.date),
     results: state.results,
   };
@@ -1589,9 +1602,13 @@ async function restoreDailyProgress(saved) {
   state.solarLitScore = null;
   renderHeader();
   const phase = saved.phase || "category";
+  if (state.results.length >= 8 || phase === "results") {
+    await finishGame();
+    return;
+  }
   if (phase === "feedback" && state.results.length) {
     if (state.lockedDifficulty) lockReel(state.lockedDifficulty);
-    await renderFeedback(null, { silent: true });
+    await renderFeedback({ silent: true });
     return;
   }
   if (phase === "question" || phase === "spinning") {
@@ -1663,13 +1680,11 @@ function resetRun() {
   state.questionStartedAt = 0;
   state.questionLimitMs = 0;
   stopVoice();
-  showMilestone(null);
 }
 
 function goHome() {
   els.practiceSheet.classList.add("hidden");
   closeHelp();
-  els.milestone.classList.add("hidden");
   stopAscent();
   setKeyboardMode(false);
   hideLaunchpad();
@@ -1748,8 +1763,12 @@ function wait(ms) {
 }
 
 function syncMuteButton() {
-  els.muteBtn.textContent = isMuted() ? "Muted" : "Sound";
-  els.muteBtn.setAttribute("aria-pressed", isMuted() ? "true" : "false");
+  const muted = isMuted();
+  els.muteBtn.setAttribute("aria-pressed", muted ? "true" : "false");
+  els.muteBtn.setAttribute("aria-label", muted ? "Unmute sound" : "Mute sound");
+  els.muteBtn.classList.toggle("muted", muted);
+  els.muteBtn.querySelector(".speaker-on")?.classList.toggle("hidden", muted);
+  els.muteBtn.querySelector(".speaker-off")?.classList.toggle("hidden", !muted);
 }
 
 function ftueSeen() {

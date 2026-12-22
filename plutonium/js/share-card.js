@@ -1,4 +1,5 @@
 import { DEEP_SPACE_SCORE, PLANETS, PLUTO_SCORE } from "./board.js";
+import { ROCKET_PALETTE, ROCKET_ROWS } from "./launchpad.js";
 import { roundWasHit } from "./share.js";
 
 export const SHARE_CARD_WIDTH = 1080;
@@ -133,28 +134,37 @@ function rocketAt(score) {
 }
 
 function drawRocket(ctx, x, y) {
-  px(ctx, x - 8, y - 34, 16, 10, PALETTE.pink);
-  px(ctx, x - 12, y - 24, 24, 28, PALETTE.ivory);
-  px(ctx, x - 6, y - 16, 12, 10, PALETTE.cyan);
-  px(ctx, x - 22, y - 8, 10, 16, PALETTE.cyan);
-  px(ctx, x + 12, y - 8, 10, 16, PALETTE.cyan);
-  px(ctx, x - 8, y + 4, 16, 10, PALETTE.gold);
-  px(ctx, x - 4, y + 14, 8, 12, PALETTE.pink);
+  const scale = 4;
+  const originX = x - (ROCKET_ROWS[0].length * scale) / 2;
+  const originY = y - (ROCKET_ROWS.length * scale) / 2;
+  for (let r = 0; r < ROCKET_ROWS.length; r += 1) {
+    const row = ROCKET_ROWS[r];
+    for (let c = 0; c < row.length; c += 1) {
+      const fill = ROCKET_PALETTE[row[c]];
+      if (!fill) continue;
+      px(ctx, originX + c * scale, originY + r * scale, scale, scale, fill);
+    }
+  }
+  px(ctx, x - 6, originY + ROCKET_ROWS.length * scale, 12, 10, PALETTE.ivory);
+  px(ctx, x - 10, originY + ROCKET_ROWS.length * scale + 10, 20, 10, PALETTE.gold);
+  px(ctx, x - 8, originY + ROCKET_ROWS.length * scale + 20, 16, 8, "#ffe9a0");
+  px(ctx, x - 5, originY + ROCKET_ROWS.length * scale + 28, 10, 8, "#ff8a3a");
 }
 
 function drawPath(ctx, score) {
   const left = 250;
-  const top = 508;
   const gap = 90;
+  const bottom = 1138;
+  const top = bottom - gap * (STOPS.length - 1);
   const rocketIndex = rocketAt(score);
 
   px(ctx, left - 5, top, 10, gap * (STOPS.length - 1), PALETTE.peri);
 
   STOPS.forEach((stop, index) => {
-    const y = top + index * gap;
+    const y = bottom - index * gap;
     const lit = score >= stop.score;
     if (index < rocketIndex) {
-      px(ctx, left - 5, top + index * gap, 10, gap, PALETTE.gold);
+      px(ctx, left - 5, y - gap, 10, gap, PALETTE.gold);
     }
     drawPlanet(ctx, stop.name, left, y, lit);
     drawPixelText(ctx, stop.name.toUpperCase(), left + 118, y - 12, 22, lit ? PALETTE.ivory : PALETTE.muted, "left");
@@ -193,16 +203,14 @@ export function renderShareCard(canvas, data = {}) {
 
   const score = Math.max(0, Number(data.score) || 0);
   const rankTitle = data.rankTitle || "Orbital Stargazer";
-  const runLabel = data.runLabel || "Practice";
   const dateLabel = data.dateLabel || "";
 
   drawStarfield(ctx);
   drawPixelText(ctx, "PLUTONIUM", SHARE_CARD_WIDTH / 2, 110, 52, PALETTE.gold);
-  drawPixelText(ctx, runLabel, SHARE_CARD_WIDTH / 2, 178, 22, PALETTE.cyan);
-  if (dateLabel) drawPixelText(ctx, dateLabel, SHARE_CARD_WIDTH / 2, 222, 18, PALETTE.muted);
-  drawPixelText(ctx, rankTitle.toUpperCase(), SHARE_CARD_WIDTH / 2, 286, 26, PALETTE.mint);
-  drawPixelText(ctx, `${score} / 360`, SHARE_CARD_WIDTH / 2, 372, 64, PALETTE.ivory);
-  drawPixelText(ctx, "JOURNEY PATH", SHARE_CARD_WIDTH / 2, 448, 20, PALETTE.muted);
+  if (dateLabel) drawPixelText(ctx, dateLabel, SHARE_CARD_WIDTH / 2, 178, 18, PALETTE.muted);
+  drawPixelText(ctx, rankTitle.toUpperCase(), SHARE_CARD_WIDTH / 2, 246, 26, PALETTE.mint);
+  drawPixelText(ctx, `${score} / 360`, SHARE_CARD_WIDTH / 2, 332, 64, PALETTE.ivory);
+  drawPixelText(ctx, "JOURNEY PATH", SHARE_CARD_WIDTH / 2, 418, 20, PALETTE.muted);
 
   drawPath(ctx, score);
   drawWagers(ctx, data.results || []);
