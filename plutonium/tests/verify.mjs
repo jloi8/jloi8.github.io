@@ -509,6 +509,7 @@ assert("focus mode hides cockpit chrome during a question", /body\[data-phase="q
 assert("question card omits the old signal-dot difficulty badge", !/signalDot\(round\.difficulty/.test(appSource) && /focus-timer/.test(appSource));
 assert("focus question card renders a compact difficulty and wager badge", /id="focus-wager"/.test(appSource) && /class="focus-wager \$\{escapeHtml\(difficultyKey\)\}"/.test(appSource) && /PTS<\/span>/.test(appSource) && /focus-head/.test(appSource) && /\.focus-wager\.easy/.test(cssSource) && /\.focus-wager\.medium/.test(cssSource) && /\.focus-wager\.hard/.test(cssSource));
 assert("focus wager badge uses Plutonium easy medium and hard colors", /\.focus-wager\.easy \{ background: var\(--mint\); \}/.test(cssSource) && /\.focus-wager\.medium \{ background: var\(--gold\); \}/.test(cssSource) && /\.focus-wager\.hard \{ background: var\(--crimson\); \}/.test(cssSource));
+assert("finale hides the run score and approaching HUD", /body\[data-phase="results"\] \.flight-deck/.test(cssSource) && /body\[data-phase="results"\] \.radar/.test(cssSource) && /body\[data-phase="results"\] \.fuel-tray/.test(cssSource));
 assert("flight log shows a portrait, rank, and journey strip", /flightPortrait/.test(appSource) && /rank-title/.test(appSource) && /class="journey"/.test(appSource) && /Orbital Stargazer/.test(boardSource));
 assert("finale rank title sits without the blue kicker eyebrow", !/rank-kicker/.test(appSource) && !/rank-kicker/.test(cssSource) && !/Red dust trail/.test(appSource));
 assert("finale portrait pulls the astronaut and planet closer", /viewBox="0 0 148 80"/.test(planetsSource) && /transform="translate\(28 22\)"/.test(planetsSource) && /class="portrait-astro"/.test(planetsSource) && /planetArt\(planet, 96, 42, true\)/.test(planetsSource));
@@ -1468,11 +1469,15 @@ try {
         const scores = [...document.querySelectorAll(".planet-score")].map((node) => node.textContent);
         const ftue = document.getElementById("ftue");
         const box = document.getElementById("ftue-box")?.getBoundingClientRect();
+        const deck = document.querySelector(".flight-deck");
+        const deckStyle = deck ? getComputedStyle(deck) : null;
         return {
           phase: document.body.dataset.phase,
           scores,
           solar: Boolean(document.getElementById("solar-svg")),
           hud: Boolean(document.querySelector(".telemetry")),
+          hudVisible: Boolean(deck && deckStyle && deckStyle.display !== "none" && deckStyle.visibility !== "hidden" && deck.getBoundingClientRect().height > 0),
+          roundLabel: document.getElementById("round-label")?.textContent || "",
           radar: Boolean(document.getElementById("radar")),
           fuels: document.querySelectorAll(".fuel").length,
           info: Boolean(info),
@@ -1489,6 +1494,7 @@ try {
     assert("tour speech box stays on a 390x664 screen", wager.boxInside, JSON.stringify(wager));
     assert("tour mentions the finale planet journey replay", /final summary screen/.test(wager.copy) && /journey/.test(wager.copy) && !/flight/i.test(wager.copy), wager.copy);
     assert("wager screen stays free of the planet map", wager.scores.length === 0 && !wager.solar && wager.hud && wager.radar && wager.fuels === 8, JSON.stringify(wager));
+    assert("gameplay keeps the run score HUD visible", wager.hudVisible && /^RUN [1-8]\/8$/.test(wager.roundLabel), JSON.stringify(wager));
     assert("top bar keeps the info button without wrapping", wager.info && !wager.topbarWrap, JSON.stringify(wager));
 
     await page.evaluate(`document.getElementById("ftue-skip").click()`);
@@ -1701,18 +1707,34 @@ try {
         deviceScaleFactor: viewport.mobile ? 2 : 1,
         mobile: viewport.mobile,
       });
-      const astronauts = await page.evaluate(`
+      const finaleChrome = await page.evaluate(`
         (() => {
           const card = document.querySelector(".flight-log");
           const portrait = card?.querySelector(".flight-portrait");
           const portraitAstros = [...(card?.querySelectorAll(".portrait-astro") || [])];
           const mapAstros = [...(card?.querySelectorAll("#astronaut, .astronaut, #solar-svg .astronaut-bob") || [])];
+          const deck = document.querySelector(".flight-deck");
+          const deckStyle = deck ? getComputedStyle(deck) : null;
+          const deckBox = deck?.getBoundingClientRect();
+          const hudText = [
+            document.getElementById("round-label")?.textContent || "",
+            document.getElementById("score-label")?.textContent || "",
+            document.getElementById("planet-label")?.textContent || "",
+          ].join(" ");
           return {
             phase: document.body.dataset.phase,
             card: Boolean(card),
             portraitAstros: portraitAstros.length,
             mapAstros: mapAstros.length,
             portraitHasAstro: Boolean(portrait && portraitAstros[0] && portrait.contains(portraitAstros[0])),
+            hudHidden: !deck || deckStyle.display === "none" || deckStyle.visibility === "hidden" || !deckBox || deckBox.height === 0,
+            hudText,
+            topbarVisible: (() => {
+              const topbar = document.querySelector(".topbar");
+              if (!topbar) return false;
+              const style = getComputedStyle(topbar);
+              return style.display !== "none" && style.visibility !== "hidden";
+            })(),
             width: window.innerWidth,
             height: window.innerHeight,
           };
@@ -1720,12 +1742,17 @@ try {
       `);
       assert(
         `final card shows one astronaut in the center portrait at ${viewport.width}x${viewport.height}`,
-        astronauts.phase === "results" &&
-          astronauts.card &&
-          astronauts.portraitAstros === 1 &&
-          astronauts.mapAstros === 0 &&
-          astronauts.portraitHasAstro,
-        JSON.stringify(astronauts),
+        finaleChrome.phase === "results" &&
+          finaleChrome.card &&
+          finaleChrome.portraitAstros === 1 &&
+          finaleChrome.mapAstros === 0 &&
+          finaleChrome.portraitHasAstro,
+        JSON.stringify(finaleChrome),
+      );
+      assert(
+        `final card hides the run score approaching HUD at ${viewport.width}x${viewport.height}`,
+        finaleChrome.phase === "results" && finaleChrome.hudHidden && finaleChrome.topbarVisible,
+        JSON.stringify(finaleChrome),
       );
     }
     await page.close();

@@ -1153,6 +1153,7 @@ body.vv-tight[data-phase="question"] .focus-wager {
   .stage { flex: 0 0 auto; justify-content: flex-start; }
 }
 
+body[data-phase="results"] .flight-deck,
 body[data-phase="results"] .radar,
 body[data-phase="results"] .fuel-tray { display: none; }
 
