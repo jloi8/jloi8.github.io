@@ -1,4 +1,5 @@
 import { DEEP_SPACE_SCORE, PLANETS, PLUTO_SCORE } from "./board.js";
+import { ROCKET_PALETTE, ROCKET_ROWS } from "./launchpad.js";
 
 export const TRACK = [
   [30, 78],
@@ -332,40 +333,17 @@ const ASTRO_ROWS = [
   "....KKK..KKK....",
 ];
 
-const SHIP_PALETTE = {
-  K: OUTLINE,
-  W: "#fff8e7",
-  R: "#ff6b9d",
-  C: "#5ce1e6",
-  S: "#b8fff6",
-  G: "#ffd94a",
-  N: "#3a3358",
-};
-
-const SHIP_ROWS = [
-  "..............KK",
-  "............KKRK",
-  "..........KKRRRK",
-  "........KKRWWWWK",
-  "..KKKKKKWWWWCCWK",
-  "KKNNNNKWWWWCSSWK",
-  "..KKKKKKWWWWCCWK",
-  "........KKWWWWWK",
-  "..........KKRRRK",
-  "............KKRK",
-  "..............KK",
-];
-
 function shipMarkup() {
   return `
     <g id="ship" class="ship" shape-rendering="crispEdges">
       <g class="ship-plume" opacity="0">
-        ${rect(-26, -4, 4, 8, "#ff8a3a")}
-        ${rect(-22, -6, 4, 12, "#ffd94a")}
-        ${rect(-18, -4, 4, 8, "#fff8e7")}
-        ${rect(-30, -2, 4, 4, "#ff6b9d")}
+        ${rect(-4, 16, 8, 6, "#fff8e7")}
+        ${rect(-6, 22, 12, 6, "#ffd94a")}
+        ${rect(-8, 28, 16, 5, "#ffe9a0")}
+        ${rect(-5, 33, 10, 4, "#ff8a3a")}
+        ${rect(-3, 37, 6, 3, "#ff6b5a")}
       </g>
-      ${sprite(SHIP_ROWS, SHIP_PALETTE, -16, -11, 2)}
+      ${sprite(ROCKET_ROWS, ROCKET_PALETTE, -16, -16, 2)}
     </g>`;
 }
 
@@ -469,7 +447,7 @@ export function applyFlightProgress(svg, score, { thrusting = false } = {}) {
   const behind = path.getPointAtLength(back);
   const heading = (Math.atan2(ahead.y - behind.y, ahead.x - behind.x) * 180) / Math.PI;
 
-  ship.setAttribute("transform", `translate(${point.x} ${point.y}) rotate(${heading})`);
+  ship.setAttribute("transform", `translate(${point.x} ${point.y}) rotate(${heading + 90})`);
   ship.classList.toggle("thrusting", Boolean(thrusting));
 
   trail.style.strokeDasharray = `${total}`;
@@ -501,14 +479,6 @@ export function pointOnCurve(svg, score) {
 function portraitPlanet(name) {
   if (name === "Deep Space" || name === "Pluto") return "Pluto";
   return name;
-}
-
-export function planetBadgeMarkup(name) {
-  const planet = portraitPlanet(name);
-  return `
-    <svg class="milestone-planet" viewBox="0 0 80 56" role="img" aria-label="${planet}" shape-rendering="crispEdges">
-      ${planetArt(planet, 40, 28, true)}
-    </svg>`;
 }
 
 const ASCENT_PLANET_BOX = {

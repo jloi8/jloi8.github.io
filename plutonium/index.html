@@ -42,7 +42,28 @@
         </button>
         <div class="top-actions">
           <button class="chip-btn" id="practice-btn" type="button">Practice</button>
-          <button class="chip-btn" id="mute-btn" type="button" aria-pressed="false">Sound</button>
+          <button class="chip-btn mute-btn" id="mute-btn" type="button" aria-pressed="false" aria-label="Mute sound">
+            <svg class="speaker-icon speaker-on" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+              <rect x="2" y="6" width="3" height="4" fill="currentColor"/>
+              <rect x="5" y="5" width="2" height="6" fill="currentColor"/>
+              <rect x="7" y="3" width="2" height="10" fill="currentColor"/>
+              <rect x="10" y="5" width="1" height="6" fill="currentColor"/>
+              <rect x="12" y="3" width="1" height="10" fill="currentColor"/>
+              <rect x="14" y="2" width="1" height="12" fill="currentColor"/>
+            </svg>
+            <svg class="speaker-icon speaker-off hidden" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+              <rect x="1" y="6" width="3" height="4" fill="currentColor"/>
+              <rect x="4" y="5" width="2" height="6" fill="currentColor"/>
+              <rect x="6" y="3" width="2" height="10" fill="currentColor"/>
+              <rect x="10" y="4" width="2" height="2" fill="currentColor"/>
+              <rect x="12" y="6" width="2" height="2" fill="currentColor"/>
+              <rect x="10" y="10" width="2" height="2" fill="currentColor"/>
+              <rect x="12" y="8" width="2" height="2" fill="currentColor"/>
+              <rect x="14" y="4" width="2" height="2" fill="currentColor"/>
+              <rect x="14" y="10" width="2" height="2" fill="currentColor"/>
+              <rect x="9" y="7" width="2" height="2" fill="currentColor"/>
+            </svg>
+          </button>
           <button class="chip-btn info-btn" id="info-btn" type="button" aria-label="How to play" aria-haspopup="dialog">?</button>
         </div>
       </header>
@@ -55,8 +76,6 @@
           <span class="hazards" id="counts" aria-live="polite"></span>
         </div>
       </section>
-
-      <div class="milestone hidden" id="milestone"></div>
 
       <section class="radar" id="radar">
         <div class="reel-bezel">
@@ -135,8 +154,9 @@
         <button class="liftoff-btn" id="liftoff-btn" type="button">READY FOR LIFT OFF</button>
       </section>
       <div class="liftoff-fx hidden" id="liftoff-fx" aria-hidden="true"></div>
-      <div class="ascent hidden" id="ascent" aria-hidden="true" data-beat="idle">
+      <div class="ascent hidden" id="ascent" aria-hidden="true" data-beat="idle" data-band="early">
         <div class="ascent-sky" id="ascent-sky"></div>
+        <div class="ascent-details" id="ascent-details" aria-hidden="true"></div>
         <div class="ascent-planet hidden" id="ascent-planet" aria-hidden="true"></div>
         <div class="ascent-rocket" id="ascent-rocket"></div>
         <div class="ascent-hud">
