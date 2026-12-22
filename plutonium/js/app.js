@@ -1,5 +1,6 @@
 import { QUESTIONS } from "./questions.js";
 import { resolveAnswer, timeoutAnswer } from "./grade.js";
+import { shareWagerGrid } from "./share.js";
 import {
   CHIPS,
   RAMPS,
@@ -1310,7 +1311,6 @@ async function renderResults(_stats) {
         <p class="finale-score" id="finale-score">0 / 360</p>
       </div>
       ${flightPortrait(reached)}
-      <p class="rank-kicker">${escapeHtml(rank.kicker)}</p>
       <h2 class="rank-title">${escapeHtml(rank.title)}</h2>
       <p class="rank-cheer">${escapeHtml(rank.cheer)}</p>
       <div class="metric-row">
@@ -1336,14 +1336,10 @@ async function renderResults(_stats) {
 function shareText() {
   const rank = flightRank(state.score);
   const number = state.mode === "practice" ? "Practice" : `#${puzzleNumber(state.date)}`;
-  const stats = loadStore().dailyResult?.stats;
-  const percentile = stats?.percentile;
-  const top = percentile == null ? "" : ` · Top ${Math.max(1, Math.round(100 - percentile))}%`;
-  const scoreLabel = state.score > 360 ? String(state.score) : `${state.score}/360`;
   return [
-    `🚀 Plutonium ${number} · ${rank.title} · Reached ${rank.planet}! ${scoreLabel}${top}`,
-    `${state.hits}/8 locks`,
-    `${location.origin}${location.pathname}`.replace(/\/index\.html$/, "/"),
+    `🔭 Plutonium ${number} · ${state.score}/360`,
+    rank.title,
+    ...shareWagerGrid(state.results),
   ].join("\n");
 }
 

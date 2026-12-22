@@ -19,6 +19,13 @@ import {
   scoreRound,
 } from "../js/board.js";
 import { QUESTIONS } from "../js/questions.js";
+import {
+  SHARE_HIT,
+  SHARE_MISS,
+  shareRoundRow,
+  shareSquareCount,
+  shareWagerGrid,
+} from "../js/share.js";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const appSource = readFileSync(join(root, "js/app.js"), "utf8");
@@ -27,6 +34,7 @@ const htmlSource = readFileSync(join(root, "index.html"), "utf8");
 const cssSource = readFileSync(join(root, "css/app.css"), "utf8");
 const planetsSource = readFileSync(join(root, "js/planets.js"), "utf8");
 const boardSource = readFileSync(join(root, "js/board.js"), "utf8");
+const shareSource = readFileSync(join(root, "js/share.js"), "utf8");
 const launchpadSource = readFileSync(join(root, "js/launchpad.js"), "utf8");
 const hapticsSource = readFileSync(join(root, "js/haptics.js"), "utf8");
 const gradeSource = readFileSync(join(root, "js/grade.js"), "utf8");
@@ -174,6 +182,60 @@ score += scoreRound({ wager: 80, correct: false });
 assert("wrong answer leaves score unchanged", score === 30);
 score = Math.max(0, score + scoreRound({ wager: 20, correct: false }));
 assert("score never drops below previous total", score === 30);
+
+console.log("\n== Share wager squares ==");
+assert("share square count is one per 10 wagered points", [10, 20, 30, 40, 50, 60, 70, 80].every((wager) => shareSquareCount(wager) === wager / 10));
+assert("share square count stays at least 1", shareSquareCount(0) === 1 && shareSquareCount(undefined) === 1);
+assert("wager 80 hit is eight green squares", shareRoundRow({ wager: 80, correct: true, delta: 80 }) === SHARE_HIT.repeat(8));
+assert("wager 20 miss is two red squares", shareRoundRow({ wager: 20, correct: false, delta: 0 }) === SHARE_MISS.repeat(2));
+assert("skipped round uses red squares for the wager", shareRoundRow({ wager: 30, correct: false, delta: 0, typed: "(skipped)" }) === SHARE_MISS.repeat(3));
+assert("timed-out round uses red squares for the wager", shareRoundRow({ wager: 40, correct: false, delta: 0, typed: "(timeout)" }) === SHARE_MISS.repeat(4));
+assert("earned points count as a hit even without the correct flag", shareRoundRow({ wager: 50, delta: 50 }) === SHARE_HIT.repeat(5));
+const sampleShareRows = shareWagerGrid([
+  { wager: 80, correct: true, delta: 80 },
+  { wager: 20, correct: false, delta: 0 },
+  { wager: 10, correct: true, delta: 10 },
+  { wager: 70, correct: false, delta: 0, typed: "(skipped)" },
+  { wager: 40, correct: false, delta: 0, typed: "(timeout)" },
+  { wager: 60, correct: true, delta: 60 },
+  { wager: 30, correct: false, delta: 0 },
+  { wager: 50, correct: true, delta: 50 },
+]);
+assert("share grid has one row per round", sampleShareRows.length === 8, String(sampleShareRows.length));
+assert(
+  "share grid rows match wager tens and hit or miss color",
+  sampleShareRows.join("\n") ===
+    [
+      "🟩🟩🟩🟩🟩🟩🟩🟩",
+      "🟥🟥",
+      "🟩",
+      "🟥🟥🟥🟥🟥🟥🟥",
+      "🟥🟥🟥🟥",
+      "🟩🟩🟩🟩🟩🟩",
+      "🟥🟥🟥",
+      "🟩🟩🟩🟩🟩",
+    ].join("\n"),
+  sampleShareRows.join(" | "),
+);
+assert("share text builder inserts the 8-row wager grid", /shareWagerGrid\(state\.results\)/.test(appSource) && /from "\.\/share\.js"/.test(appSource));
+assert("share helper encodes wager tens as green or red squares", /Math\.max\(1, Math\.round\(\(Number\(wager\) \|\| 0\) \/ 10\)\)/.test(shareSource) && shareSource.includes("🟩") && shareSource.includes("🟥"));
+const shareTextFn = appSource.match(/function shareText\(\) \{[\s\S]*?\n\}/)?.[0] || "";
+assert("share text builder uses the telescope emoji", /🔭/.test(shareTextFn) && /🔭 Plutonium/.test(shareTextFn), shareTextFn);
+assert("share text builder omits the rocket emoji", Boolean(shareTextFn) && !/🚀/.test(shareTextFn) && !/🚀/.test(appSource), shareTextFn);
+assert("plutonium user-facing copy has no rocket emoji", !/🚀/.test(appSource) && !/🚀/.test(htmlSource) && !/🚀/.test(shareSource) && !/🚀/.test(cssSource));
+assert("share text builder shows the score out of 360 and the rank title", /\$\{state\.score\}\/360/.test(shareTextFn) && /rank\.title/.test(shareTextFn), shareTextFn);
+assert("share text builder omits Reached planet copy", Boolean(shareTextFn) && !/Reached/.test(shareTextFn), shareTextFn);
+assert("share text builder omits locks counts", Boolean(shareTextFn) && !/\/8 lock/.test(shareTextFn) && !/hits\}\/8/.test(shareTextFn) && !/locks/.test(shareTextFn), shareTextFn);
+assert(
+  "share text builder omits any URL or site link",
+  Boolean(shareTextFn) &&
+    !/https?:\/\//i.test(shareTextFn) &&
+    !/location\.origin/.test(shareTextFn) &&
+    !/location\.pathname/.test(shareTextFn) &&
+    !/jloi8\.github\.io/i.test(shareTextFn) &&
+    !/\/plutonium\//i.test(shareTextFn),
+  shareTextFn,
+);
 
 assert("max possible is 360", maxPossible() === BASE_MAX && BASE_MAX === 360);
 assert("fuel efficiency helper is removed", !/wagerEfficiency/.test(boardSource) && !/wagerEfficiency/.test(appSource));
@@ -420,6 +482,10 @@ assert("question screen includes a microphone button", /id="mic-btn"/.test(appSo
 assert("focus mode hides cockpit chrome during a question", /body\[data-phase="question"\] \.topbar/.test(cssSource) && /body\[data-phase="question"\] \.flight-deck/.test(cssSource) && /body\[data-phase="question"\] \.radar/.test(cssSource) && /body\[data-phase="question"\] \.fuel-tray/.test(cssSource));
 assert("question card omits the difficulty badge", !/signalDot\(round\.difficulty/.test(appSource) && /focus-timer/.test(appSource));
 assert("flight log shows a portrait, rank, and journey strip", /flightPortrait/.test(appSource) && /rank-title/.test(appSource) && /class="journey"/.test(appSource) && /Orbital Stargazer/.test(boardSource));
+assert("finale rank title sits without the blue kicker eyebrow", !/rank-kicker/.test(appSource) && !/rank-kicker/.test(cssSource) && !/Red dust trail/.test(appSource));
+assert("finale portrait pulls the astronaut and planet closer", /viewBox="0 0 148 80"/.test(planetsSource) && /transform="translate\(28 22\)"/.test(planetsSource) && /class="portrait-astro"/.test(planetsSource) && /planetArt\(planet, 96, 42, true\)/.test(planetsSource));
+assert("finale astronaut floats around the planet", /@keyframes portrait-float/.test(cssSource) && /\.portrait-astro[\s\S]*animation:\s*portrait-float/.test(cssSource) && /translate\(4px, -5px\) rotate\(4deg\)/.test(cssSource));
+assert("reduced motion freezes the finale astronaut float", /prefers-reduced-motion:\s*reduce[\s\S]*\.portrait-astro/.test(cssSource));
 
 console.log("\n== Gameplay ascent and finale flight ==");
 assert("ascent overlay markup is present", /id="ascent"/.test(htmlSource) && /id="ascent-sky"/.test(htmlSource) && /id="ascent-rocket"/.test(htmlSource) && /id="ascent-delta"/.test(htmlSource) && /id="ascent-progress-fill"/.test(htmlSource) && /id="ascent-planet"/.test(htmlSource));
@@ -1512,11 +1578,34 @@ try {
         const box = log?.getBoundingClientRect();
         const scores = [...document.querySelectorAll(".planet-score")].map((node) => node.textContent);
         const ship = document.getElementById("ship")?.getAttribute("transform") || "";
+        let shared = "";
+        const originalShare = navigator.share;
+        const originalWrite = navigator.clipboard?.writeText?.bind(navigator.clipboard);
+        try {
+          navigator.share = async (payload) => {
+            shared = String(payload?.text || "");
+          };
+          if (navigator.clipboard) {
+            navigator.clipboard.writeText = async (text) => {
+              shared = String(text || "");
+            };
+          }
+          document.getElementById("share-btn")?.click();
+          const shareStart = Date.now();
+          while (!shared && Date.now() - shareStart < 1500) await wait(40);
+        } finally {
+          navigator.share = originalShare;
+          if (navigator.clipboard && originalWrite) navigator.clipboard.writeText = originalWrite;
+        }
+        const shareLines = shared.split("\\n");
+        const shareRows = shareLines.slice(2, 10);
         return {
           phase: document.body.dataset.phase,
           title: document.querySelector(".rank-title")?.textContent || "",
           planet: document.querySelector(".metric b")?.parentElement?.textContent || "",
           portrait: Boolean(document.querySelector(".flight-portrait")),
+          kicker: Boolean(document.querySelector(".rank-kicker")),
+          portraitAstro: Boolean(document.querySelector(".portrait-astro")),
           legs: document.querySelectorAll(".journey .leg").length,
           share: Boolean(document.getElementById("share-btn")),
           shareLabel: document.getElementById("share-btn")?.textContent || "",
@@ -1532,12 +1621,40 @@ try {
           ship,
           fits: box ? box.bottom <= window.innerHeight + 24 && box.left >= 0 : false,
           height: box?.height || 0,
+          shared,
+          shareHeader: shareLines[0] || "",
+          shareRank: shareLines[1] || "",
+          shareRows,
+          shareLineCount: shareLines.length,
         };
       })()
     `);
-    assert("end of game shows a warm rank, portrait, journey, and actions", finale.phase === "results" && finale.title === "Mars Trailblazer" && finale.portrait && finale.legs === 8 && finale.share && finale.practice, JSON.stringify(finale));
+    assert("end of game shows a warm rank, portrait, journey, and actions", finale.phase === "results" && finale.title === "Mars Trailblazer" && finale.portrait && finale.portraitAstro && !finale.kicker && finale.legs === 8 && finale.share && finale.practice, JSON.stringify(finale));
     assert("finale actions and labels use journey wording", finale.shareLabel === "Share Journey Log" && finale.practiceLabel === "Practice another journey" && finale.logEyebrow === "JOURNEY LOG" && finale.homeAria === "Return to today's journey" && finale.practiceTitle === "Practice journeys" && !/flight/i.test(`${finale.shareLabel} ${finale.practiceLabel} ${finale.logEyebrow} ${finale.dayLabel} ${finale.homeAria} ${finale.practiceTitle}`), JSON.stringify(finale));
     assert("finale screen shows the solar-system map, markers, and settled rocket", finale.solar && finale.scores.join(",") === "0,50,110,180,240,300,360" && /80/.test(finale.ticker) && /translate\(/.test(finale.ship), JSON.stringify(finale));
+    assert(
+      "share text uses eight wager rows of green and red squares",
+      finale.shareRows?.length === 8 &&
+        finale.shareRows[0] === "🟩🟩🟩🟩🟩🟩🟩🟩" &&
+        finale.shareRows.slice(1).join("\n") === ["🟥", "🟥🟥", "🟥🟥🟥", "🟥🟥🟥🟥", "🟥🟥🟥🟥🟥", "🟥🟥🟥🟥🟥🟥", "🟥🟥🟥🟥🟥🟥🟥"].join("\n") &&
+        /^🔭 Plutonium/.test(finale.shareHeader) &&
+        /80\/360/.test(finale.shareHeader) &&
+        finale.shareRank === "Mars Trailblazer",
+      JSON.stringify({ header: finale.shareHeader, rank: finale.shareRank, rows: finale.shareRows, shared: finale.shared }),
+    );
+    assert(
+      "share text keeps the telescope and drops rocket, planet, locks, and links",
+      finale.shareLineCount === 10 &&
+        /🔭/.test(finale.shared || "") &&
+        !/🚀/.test(finale.shared || "") &&
+        !/Reached/.test(finale.shared || "") &&
+        !/\/8 locks?/.test(finale.shared || "") &&
+        !/https?:\/\//i.test(finale.shared || "") &&
+        !/jloi8\.github\.io/i.test(finale.shared || "") &&
+        !/\/plutonium\/?/i.test(finale.shared || "") &&
+        !/\bwww\./i.test(finale.shared || ""),
+      JSON.stringify({ lines: finale.shareLineCount, shared: finale.shared }),
+    );
     await page.close();
   });
 } catch (error) {
