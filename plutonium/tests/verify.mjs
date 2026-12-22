@@ -14,6 +14,7 @@ import {
   crossedMilestone,
   flightRank,
   maxPossible,
+  nyToday,
   practiceSeed,
   questionLimitMs,
   scoreRound,
@@ -271,6 +272,10 @@ assert("wager buttons stay disabled through the spin and landed hold", /state\.s
 assert("idle radar shows unknown difficulty as ???", /radar-face idle[\s\S]*\?\?\?/.test(iconsSource) && !/RADAR/.test(iconsSource) && !/<strong>READY<\/strong>/.test(iconsSource) && !/RADAR READY/i.test(appSource + htmlSource + cssSource + iconsSource));
 assert("locked radar still shows EASY MEDIUM HARD", /short: "EASY"/.test(iconsSource) && /short: "MEDIUM"/.test(iconsSource) && /short: "HARD"/.test(iconsSource));
 assert("wager category header is centered and enlarged", /body\[data-phase="category"\] \.stage[\s\S]*text-align:\s*center/.test(cssSource) && /body\[data-phase="category"\] \.eyebrow[\s\S]*text-align:\s*center/.test(cssSource) && /\.sector-title \{[\s\S]*text-align:\s*center/.test(cssSource) && /\.sector-title \{[\s\S]*font-size:\s*clamp\(1\.08rem/.test(cssSource));
+assert("Before & After help matches the category case-insensitively", /function isBeforeAfterCategory/.test(appSource) && /before and after/.test(appSource) && /replace\(\/&\/g, "and"\)/.test(appSource));
+assert("Before & After wager screen can render a contextual help button", /id="ba-help-btn"/.test(appSource) && /sector-help-btn/.test(appSource) && /withHelp: true/.test(appSource));
+assert("Before & After help modal explains the mashup with Wheel of Fortune Cookie", /id="ba-help-sheet"/.test(htmlSource) && /shared overlapping word/.test(htmlSource) && /TV letter-spinning game show meets a crispy takeout treat/.test(htmlSource) && /Wheel of <mark class="ba-bridge">Fortune<\/mark>/.test(htmlSource) && /<mark class="ba-bridge">Fortune<\/mark> Cookie/.test(htmlSource) && /Wheel of <mark class="ba-bridge">Fortune<\/mark> Cookie/.test(htmlSource));
+assert("Before & After help modal closes from Got it, backdrop, and Escape", /id="ba-help-close"/.test(htmlSource) && /event\.target === els\.baHelpSheet/.test(appSource) && /event\.key !== "Escape"/.test(appSource) && /closeBeforeAfterHelp\(\)/.test(appSource));
 assert("difficulty spinner is taller with larger badges", /--reel-h:\s*46px/.test(cssSource) && /\.radar-badge \{[\s\S]*font-size:\s*0\.58rem/.test(cssSource) && /\.radar-face\.idle strong \{[\s\S]*font-size:\s*0\.88rem/.test(cssSource));
 assert("landed difficulty gets a locked-in highlight", /reel-window\.landed/.test(cssSource) && /classList\.add\("landed"\)/.test(appSource) && /@keyframes reel-land/.test(cssSource));
 assert("sound defaults on unless stored mute", /return localStorage.getItem\(MUTE_KEY\) === "1"/.test(audioSource));
@@ -440,6 +445,7 @@ assert("Pluto rank is Pluto Legend", flightRank(360).title === "Pluto Legend");
 
 console.log("\n== Info modal, FTUE, voice, focus mode, and flight log ==");
 assert("info button sits in the top bar", /id="info-btn"/.test(htmlSource) && /aria-label="How to play"/.test(htmlSource));
+assert("header actions stretch so the info button matches Practice and Sound", /\.top-actions \{[\s\S]*align-items:\s*stretch/.test(cssSource) && /\.info-btn \{[\s\S]*align-self:\s*stretch/.test(cssSource) && /\.info-btn \{[\s\S]*height:\s*auto/.test(cssSource));
 assert("how-to modal lists the four numbered steps", /id="help-sheet"/.test(htmlSource) && /Pick a fuel wager \(10–80\)/.test(htmlSource) && /Easy \(25s\), Medium \(30s\), or Hard \(35s\)/.test(htmlSource) && /tap the mic to answer/.test(htmlSource) && /Reach Pluto \(360 pts\)/.test(htmlSource));
 assert("how-to modal closes from Got it and the backdrop", /id="help-close"/.test(htmlSource) && /event\.target === els\.helpSheet/.test(appSource));
 assert("replay tour button is present", /id="replay-tour"/.test(htmlSource) && /Replay Tour/.test(htmlSource));
@@ -2394,6 +2400,328 @@ try {
   assert("wager screen category and radar browser flow completes", false, error.message);
 } finally {
   wagerUiServer.close();
+}
+
+console.log("\n== Before & After contextual help ==");
+const baHelpServer = await startStaticServer();
+const { port: baHelpHttpPort } = baHelpServer.address();
+const baHelpUrl = `http://127.0.0.1:${baHelpHttpPort}/plutonium/`;
+const baHelpDate = nyToday();
+const baHelpBoard = buildBoard({ date: baHelpDate, bank: QUESTIONS });
+const baHelpViewports = [
+  { width: 390, height: 664, mobile: true },
+  { width: 390, height: 844, mobile: true },
+  { width: 375, height: 667, mobile: true },
+  { width: 1280, height: 800, mobile: false },
+];
+const baRoundIndex = baHelpBoard.rounds.findIndex((round) => /before\s*(?:&|and)\s*after/i.test(round.category));
+const otherRoundIndex = baHelpBoard.rounds.findIndex((round) => !/before\s*(?:&|and)\s*after/i.test(round.category));
+assert("today's board includes a Before & After round", baRoundIndex >= 0, JSON.stringify(baHelpBoard.categories));
+assert("today's board includes a non Before & After round", otherRoundIndex >= 0, JSON.stringify(baHelpBoard.categories));
+
+async function openFreshWager(page, viewport) {
+  await page.send("Emulation.setDeviceMetricsOverride", {
+    width: viewport.width,
+    height: viewport.height,
+    deviceScaleFactor: viewport.mobile ? 2 : 1,
+    mobile: viewport.mobile,
+  });
+  await page.evaluate(`
+    (() => {
+      const wipe = () => localStorage.clear();
+      wipe();
+      window.addEventListener("pagehide", wipe);
+    })()
+  `);
+  await page.send("Page.reload", { ignoreCache: true });
+  await new Promise((resolve) => setTimeout(resolve, 350));
+  await page.evaluate(`
+    (async () => {
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      document.getElementById("liftoff-btn")?.click();
+      const start = Date.now();
+      while (document.body.dataset.phase !== "category" && Date.now() - start < 4000) await wait(40);
+      document.getElementById("ftue-skip")?.click();
+      if (document.fonts?.ready) await document.fonts.ready;
+      await wait(80);
+    })()
+  `);
+}
+
+async function skipToNextWager(page) {
+  await page.evaluate(`
+    (async () => {
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      const fuel = [...document.querySelectorAll(".fuel")].find((btn) => !btn.disabled);
+      fuel?.click();
+      const questionStart = Date.now();
+      while (document.body.dataset.phase !== "question" && Date.now() - questionStart < 6000) await wait(40);
+      document.getElementById("skip-btn")?.click();
+      const feedbackStart = Date.now();
+      while (
+        (
+          document.body.dataset.phase !== "feedback"
+          || !document.getElementById("next-btn")
+          || !(document.getElementById("ascent")?.classList.contains("hidden") ?? true)
+        )
+        && Date.now() - feedbackStart < 8000
+      ) await wait(40);
+      document.getElementById("next-btn")?.click();
+      const nextStart = Date.now();
+      while (document.body.dataset.phase !== "category" && Date.now() - nextStart < 4000) await wait(40);
+      if (document.fonts?.ready) await document.fonts.ready;
+      await wait(80);
+    })()
+  `);
+}
+
+async function advanceToBeforeAfter(page) {
+  for (let i = 0; i < 8; i += 1) {
+    const category = await page.evaluate(`document.querySelector(".sector-title")?.textContent || ""`);
+    if (/before\s*(?:&|and)\s*after/i.test(category)) return category;
+    await skipToNextWager(page);
+  }
+  return page.evaluate(`document.querySelector(".sector-title")?.textContent || ""`);
+}
+
+async function ensureOtherCategory(page) {
+  const category = await page.evaluate(`document.querySelector(".sector-title")?.textContent || ""`);
+  if (/before\s*(?:&|and)\s*after/i.test(category)) await skipToNextWager(page);
+}
+
+try {
+  await withChrome(async (debugPort) => {
+    const otherPage = await openPage(debugPort, baHelpUrl, 20000);
+    await openFreshWager(otherPage, { width: 390, height: 664, mobile: true });
+    await ensureOtherCategory(otherPage);
+    const other = await otherPage.evaluate(`
+      (() => {
+        const btn = document.getElementById("ba-help-btn");
+        const sheet = document.getElementById("ba-help-sheet");
+        return {
+          phase: document.body.dataset.phase,
+          category: document.querySelector(".sector-title")?.textContent || "",
+          helpBtn: Boolean(btn),
+          sheetHidden: !sheet || sheet.classList.contains("hidden"),
+        };
+      })()
+    `);
+    assert(
+      "Before & After help button is hidden for other categories",
+      other.phase === "category" && !/before\s*(?:&|and)\s*after/i.test(other.category) && !other.helpBtn && other.sheetHidden,
+      JSON.stringify(other),
+    );
+    await otherPage.close();
+
+    const helpPage = await openPage(debugPort, baHelpUrl, 20000);
+    await openFreshWager(helpPage, { width: 390, height: 664, mobile: true });
+    await advanceToBeforeAfter(helpPage);
+    const shown = await helpPage.evaluate(`
+      (() => {
+        const btn = document.getElementById("ba-help-btn");
+        const title = document.querySelector(".sector-title");
+        const stage = document.getElementById("stage");
+        const btnBox = btn?.getBoundingClientRect();
+        const titleBox = title?.getBoundingClientRect();
+        const stageBox = stage?.getBoundingClientRect();
+        return {
+          phase: document.body.dataset.phase,
+          category: title?.textContent || "",
+          helpBtn: Boolean(btn),
+          btnText: btn?.textContent || "",
+          nextToTitle: Boolean(btnBox && titleBox && btnBox.left >= titleBox.left && btnBox.top < titleBox.bottom + 8 && btnBox.bottom > titleBox.top - 8),
+          titleCentered: Boolean(titleBox && stageBox && Math.abs((titleBox.left + titleBox.right) / 2 - (stageBox.left + stageBox.right) / 2) <= 2),
+        };
+      })()
+    `);
+    assert(
+      "Before & After help button appears on the wager screen",
+      shown.phase === "category" && /before\s*(?:&|and)\s*after/i.test(shown.category) && shown.helpBtn && shown.btnText === "?" && shown.nextToTitle && shown.titleCentered,
+      JSON.stringify(shown),
+    );
+
+    const opened = await helpPage.evaluate(`
+      (() => {
+        document.getElementById("ba-help-btn").click();
+        const sheet = document.getElementById("ba-help-sheet");
+        const copy = sheet?.innerText || "";
+        return {
+          phase: document.body.dataset.phase,
+          open: Boolean(sheet && !sheet.classList.contains("hidden")),
+          copy,
+          spinning: document.body.dataset.phase !== "category",
+          timer: Boolean(document.getElementById("timer")),
+        };
+      })()
+    `);
+    assert(
+      "clicking ? opens the Before & After explanation without starting the question",
+      opened.open && opened.phase === "category" && !opened.timer && /shared overlapping word/i.test(opened.copy) && /TV letter-spinning game show meets a crispy takeout treat/.test(opened.copy) && /Wheel of Fortune/.test(opened.copy) && /Fortune Cookie/.test(opened.copy) && /Wheel of Fortune Cookie/.test(opened.copy),
+      JSON.stringify(opened),
+    );
+
+    const closed = await helpPage.evaluate(`
+      (() => {
+        document.getElementById("ba-help-close").click();
+        const sheet = document.getElementById("ba-help-sheet");
+        return {
+          phase: document.body.dataset.phase,
+          closed: Boolean(sheet && sheet.classList.contains("hidden")),
+          helpBtn: Boolean(document.getElementById("ba-help-btn")),
+          timer: Boolean(document.getElementById("timer")),
+          fuels: document.querySelectorAll(".fuel:not(:disabled)").length,
+          tray: document.querySelectorAll(".fuel").length,
+        };
+      })()
+    `);
+    assert(
+      "Got it closes the Before & After modal and leaves the wager screen ready",
+      closed.closed && closed.phase === "category" && closed.helpBtn && !closed.timer && closed.tray === 8 && closed.fuels > 0,
+      JSON.stringify(closed),
+    );
+
+    const escaped = await helpPage.evaluate(`
+      (() => {
+        document.getElementById("ba-help-btn").click();
+        document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+        const sheet = document.getElementById("ba-help-sheet");
+        return {
+          phase: document.body.dataset.phase,
+          closed: Boolean(sheet && sheet.classList.contains("hidden")),
+        };
+      })()
+    `);
+    assert("Escape closes the Before & After modal without starting the question", escaped.closed && escaped.phase === "category", JSON.stringify(escaped));
+
+    const backdrop = await helpPage.evaluate(`
+      (() => {
+        document.getElementById("ba-help-btn").click();
+        document.getElementById("ba-help-sheet").click();
+        const sheet = document.getElementById("ba-help-sheet");
+        return {
+          phase: document.body.dataset.phase,
+          closed: Boolean(sheet && sheet.classList.contains("hidden")),
+        };
+      })()
+    `);
+    assert("backdrop click closes the Before & After modal without starting the question", backdrop.closed && backdrop.phase === "category", JSON.stringify(backdrop));
+    await helpPage.close();
+
+    for (const viewport of baHelpViewports) {
+      const page = await openPage(debugPort, baHelpUrl, 20000);
+      await openFreshWager(page, viewport);
+      await advanceToBeforeAfter(page);
+      const layout = await page.evaluate(`
+        (() => {
+          const stage = document.getElementById("stage");
+          const title = document.querySelector(".sector-title");
+          const btn = document.getElementById("ba-help-btn");
+          const heading = document.querySelector(".sector-heading");
+          const vh = window.visualViewport?.height || window.innerHeight;
+          const vw = window.innerWidth;
+          const box = (node) => node.getBoundingClientRect();
+          const inside = (node) => {
+            const rect = box(node);
+            return rect.left >= -0.5 && rect.right <= vw + 0.5 && rect.top >= -0.5 && rect.bottom <= vh + 0.5;
+          };
+          const overflows = (node) => node.scrollWidth > node.clientWidth + 1 || node.scrollHeight > node.clientHeight + 1;
+          const titleBox = box(title);
+          const stageBox = box(stage);
+          const btnBox = box(btn);
+          document.getElementById("ba-help-btn").click();
+          const card = document.querySelector(".ba-help-card");
+          const sheet = document.getElementById("ba-help-sheet");
+          const cardBox = card.getBoundingClientRect();
+          const copy = sheet.innerText || "";
+          document.getElementById("ba-help-close").click();
+          return {
+            phase: document.body.dataset.phase,
+            category: title.textContent,
+            titleAlign: getComputedStyle(title).textAlign,
+            titleCentered: Math.abs((titleBox.left + titleBox.right) / 2 - (stageBox.left + stageBox.right) / 2) <= 2,
+            titleInside: inside(title),
+            btnInside: inside(btn),
+            headingInside: inside(heading),
+            stageInside: inside(stage),
+            titleOverflow: overflows(title),
+            btnOverflow: overflows(btn),
+            noHorizontalOverflow: document.documentElement.scrollWidth <= vw + 1 && document.body.scrollWidth <= vw + 1,
+            btnNextToTitle: btnBox.left >= titleBox.left && btnBox.right <= stageBox.right + 1 && Math.abs((btnBox.top + btnBox.bottom) / 2 - (titleBox.top + titleBox.bottom) / 2) <= 16,
+            modalFits: cardBox.left >= -0.5 && cardBox.right <= vw + 0.5 && cardBox.top >= -0.5 && cardBox.bottom <= vh + 0.5,
+            modalHasExample: /Wheel of Fortune Cookie/.test(copy) && /Fortune/.test(copy),
+            closedAfter: sheet.classList.contains("hidden") && document.body.dataset.phase === "category",
+          };
+        })()
+      `);
+      const label = `${viewport.width}x${viewport.height}`;
+      assert(
+        `Before & After help stays centered and unclipped at ${label}`,
+        layout.phase === "category" && /before\s*(?:&|and)\s*after/i.test(layout.category) && layout.titleAlign === "center" && layout.titleCentered && layout.titleInside && layout.btnInside && layout.headingInside && layout.stageInside && !layout.titleOverflow && !layout.btnOverflow && layout.noHorizontalOverflow && layout.btnNextToTitle && layout.modalFits && layout.modalHasExample && layout.closedAfter,
+        JSON.stringify(layout),
+      );
+      await page.close();
+    }
+  });
+} catch (error) {
+  assert("Before & After help browser flow completes", false, error.message);
+} finally {
+  baHelpServer.close();
+}
+
+console.log("\n== Header info button height ==");
+const headerServer = await startStaticServer();
+const { port: headerHttpPort } = headerServer.address();
+const headerUrl = `http://127.0.0.1:${headerHttpPort}/plutonium/`;
+const headerViewports = [
+  { width: 390, height: 664, mobile: true },
+  { width: 390, height: 844, mobile: true },
+  { width: 1280, height: 800, mobile: false },
+];
+try {
+  await withChrome(async (debugPort) => {
+    for (const viewport of headerViewports) {
+      const page = await openPage(debugPort, headerUrl, 20000);
+      await page.send("Emulation.setDeviceMetricsOverride", {
+        width: viewport.width,
+        height: viewport.height,
+        deviceScaleFactor: viewport.mobile ? 2 : 1,
+        mobile: viewport.mobile,
+      });
+      await page.evaluate(`localStorage.clear()`);
+      await page.send("Page.reload", { ignoreCache: true });
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      const heights = await page.evaluate(`
+        (async () => {
+          const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+          document.getElementById("liftoff-btn")?.click();
+          const start = Date.now();
+          while (document.body.dataset.phase !== "category" && Date.now() - start < 4000) await wait(40);
+          document.getElementById("ftue-skip")?.click();
+          await wait(80);
+          const practice = document.getElementById("practice-btn").getBoundingClientRect();
+          const sound = document.getElementById("mute-btn").getBoundingClientRect();
+          const info = document.getElementById("info-btn").getBoundingClientRect();
+          return {
+            practice: practice.height,
+            sound: sound.height,
+            info: info.height,
+            same: practice.height === sound.height && sound.height === info.height,
+          };
+        })()
+      `);
+      const label = `${viewport.width}x${viewport.height}`;
+      assert(
+        `header Practice, Sound, and ? buttons share the same height at ${label}`,
+        heights.same && heights.info > 0,
+        JSON.stringify(heights),
+      );
+      await page.close();
+    }
+  });
+} catch (error) {
+  assert("header info button height browser flow completes", false, error.message);
+} finally {
+  headerServer.close();
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

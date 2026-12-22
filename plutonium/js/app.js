@@ -88,6 +88,8 @@ const els = {
   infoBtn: document.getElementById("info-btn"),
   helpSheet: document.getElementById("help-sheet"),
   helpClose: document.getElementById("help-close"),
+  baHelpSheet: document.getElementById("ba-help-sheet"),
+  baHelpClose: document.getElementById("ba-help-close"),
   replayTour: document.getElementById("replay-tour"),
   ftue: document.getElementById("ftue"),
   ftueRing: document.getElementById("ftue-ring"),
@@ -893,6 +895,7 @@ function updateViewport() {
   if (state.lockedDifficulty) lockReel(state.lockedDifficulty);
   placeLaunchRocket();
   if (state.ftueActive) placeFtue();
+  placeBeforeAfterHelp();
 }
 
 async function swapStage(html) {
@@ -902,14 +905,72 @@ async function swapStage(html) {
   els.stage.classList.remove("switching");
 }
 
+function isBeforeAfterCategory(category) {
+  const key = String(category || "")
+    .toLowerCase()
+    .replace(/&/g, "and")
+    .replace(/\s+/g, " ")
+    .trim();
+  return key === "before and after";
+}
+
+function categoryStageMarkup(round, { withHelp = false } = {}) {
+  const title = `<h1 class="sector-title">${escapeHtml(round.category)}</h1>`;
+  if (!withHelp || !isBeforeAfterCategory(round.category)) {
+    return `
+    <p class="eyebrow">SECTOR ${state.roundIndex + 1}</p>
+    ${title}
+  `;
+  }
+  return `
+    <p class="eyebrow">SECTOR ${state.roundIndex + 1}</p>
+    <div class="sector-heading">
+      ${title}
+      <button class="sector-help-btn" id="ba-help-btn" type="button" aria-label="What is Before and After?" aria-haspopup="dialog" aria-controls="ba-help-sheet">?</button>
+    </div>
+  `;
+}
+
+function placeBeforeAfterHelp() {
+  const heading = els.stage?.querySelector(".sector-heading");
+  const title = heading?.querySelector(".sector-title");
+  const btn = heading?.querySelector(".sector-help-btn");
+  if (!heading || !title || !btn) return;
+  const range = document.createRange();
+  range.selectNodeContents(title);
+  const text = range.getBoundingClientRect();
+  const wrap = heading.getBoundingClientRect();
+  const stage = els.stage.getBoundingClientRect();
+  const gap = 6;
+  const pad = 4;
+  let left = text.right - wrap.left + gap;
+  const maxLeft = stage.right - pad - wrap.left - btn.offsetWidth;
+  if (left > maxLeft) left = Math.max(0, maxLeft);
+  const top = text.top - wrap.top + (text.height - btn.offsetHeight) / 2;
+  btn.style.left = `${Math.round(left)}px`;
+  btn.style.top = `${Math.round(top)}px`;
+}
+
+function bindBeforeAfterHelp() {
+  const btn = document.getElementById("ba-help-btn");
+  if (!btn) return;
+  btn.addEventListener("click", (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    openBeforeAfterHelp();
+  });
+  placeBeforeAfterHelp();
+  requestAnimationFrame(placeBeforeAfterHelp);
+  document.fonts?.ready?.then(placeBeforeAfterHelp).catch(() => {});
+}
+
 function renderCategory() {
   const round = currentRound();
   setPhase("category");
+  closeBeforeAfterHelp();
   els.stage.classList.remove("switching");
-  els.stage.innerHTML = `
-    <p class="eyebrow">SECTOR ${state.roundIndex + 1}</p>
-    <h1 class="sector-title">${round.category}</h1>
-  `;
+  els.stage.innerHTML = categoryStageMarkup(round, { withHelp: true });
+  bindBeforeAfterHelp();
   renderTray(true);
   renderHeader();
 }
@@ -917,6 +978,7 @@ function renderCategory() {
 function placeBet(value) {
   if (state.phase !== "category") return;
   if (state.usedChips.includes(value) || state.spinning) return;
+  if (els.baHelpSheet && !els.baHelpSheet.classList.contains("hidden")) return;
   unlockAudio();
   chipSlam();
   hapticChip();
@@ -951,10 +1013,8 @@ async function spinReel() {
   setReelLocked(false);
   renderTray(false);
   const round = currentRound();
-  await swapStage(`
-    <p class="eyebrow">SECTOR ${state.roundIndex + 1}</p>
-    <h1 class="sector-title">${round.category}</h1>
-  `);
+  closeBeforeAfterHelp();
+  await swapStage(categoryStageMarkup(round));
 
   const target = round.difficulty;
   fillReelStrip();
@@ -1622,6 +1682,7 @@ function resetRun() {
 function goHome() {
   els.practiceSheet.classList.add("hidden");
   closeHelp();
+  closeBeforeAfterHelp();
   els.milestone.classList.add("hidden");
   stopAscent();
   setKeyboardMode(false);
@@ -1726,8 +1787,20 @@ function closeHelp() {
 }
 
 function openHelp() {
+  closeBeforeAfterHelp();
   els.practiceSheet.classList.add("hidden");
   els.helpSheet.classList.remove("hidden");
+}
+
+function closeBeforeAfterHelp() {
+  els.baHelpSheet?.classList.add("hidden");
+}
+
+function openBeforeAfterHelp() {
+  if (state.phase !== "category") return;
+  closeHelp();
+  els.practiceSheet.classList.add("hidden");
+  els.baHelpSheet?.classList.remove("hidden");
 }
 
 function maybeStartFtue() {
@@ -1739,6 +1812,7 @@ function maybeStartFtue() {
 
 function startFtue() {
   closeHelp();
+  closeBeforeAfterHelp();
   state.ftueActive = true;
   state.ftueIndex = 0;
   document.body.classList.add("ftue-active");
@@ -1841,6 +1915,7 @@ function bindChrome() {
   });
   els.practiceBtn.addEventListener("click", () => {
     closeHelp();
+    closeBeforeAfterHelp();
     els.practiceSheet.classList.remove("hidden");
   });
   els.closePractice.addEventListener("click", () => {
@@ -1851,6 +1926,16 @@ function bindChrome() {
   els.helpClose.addEventListener("click", closeHelp);
   els.helpSheet.addEventListener("click", (event) => {
     if (event.target === els.helpSheet) closeHelp();
+  });
+  els.baHelpClose?.addEventListener("click", closeBeforeAfterHelp);
+  els.baHelpSheet?.addEventListener("click", (event) => {
+    if (event.target === els.baHelpSheet) closeBeforeAfterHelp();
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape") return;
+    if (els.baHelpSheet && !els.baHelpSheet.classList.contains("hidden")) {
+      closeBeforeAfterHelp();
+    }
   });
   els.replayTour.addEventListener("click", () => {
     closeHelp();
