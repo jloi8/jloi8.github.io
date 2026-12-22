@@ -5,22 +5,26 @@ import {
   RAMPS,
   approachingPlanet,
   buildBoard,
+  crossedMilestone,
+  flightRank,
   formatDisplayDate,
   nyToday,
   planetReached,
   practiceSeed,
   puzzleNumber,
+  questionLimitMs,
   remainingAfter,
 } from "./board.js";
 import { radarMarkup, signalDot } from "./icons.js";
 import { launchpadSceneMarkup, launchRocketMarkup, liftoffFxMarkup } from "./launchpad.js";
-import { applyFlightProgress, solarSystemMarkup } from "./planets.js";
+import { applyFlightProgress, flightPortrait, planetBadgeMarkup, solarSystemMarkup } from "./planets.js";
 import {
   chipSlam,
   hardwareClick,
   initAudio,
   isMuted,
   playFailure,
+  playFanfare,
   playSuccess,
   reelLock,
   reelTick,
@@ -44,8 +48,32 @@ import {
 
 const STORAGE_KEY = "make-it-to-pluto-v1";
 const PLAYER_KEY = "make-it-to-pluto-player";
-const QUESTION_MS = Math.max(250, Number(globalThis.PLUTONIUM_QUESTION_MS) || 20000);
+const FTUE_KEY = "plutonium_ftue_seen_v1";
 const SPIN_MS = 2000;
+const VOICE_UNAVAILABLE = "Voice input unavailable on this browser";
+const MIC_MARKUP = `<svg viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><rect x="6" y="1" width="4" height="7" fill="currentColor"/><rect x="5" y="2" width="1" height="5" fill="currentColor"/><rect x="10" y="2" width="1" height="5" fill="currentColor"/><rect x="4" y="6" width="1" height="3" fill="currentColor"/><rect x="11" y="6" width="1" height="3" fill="currentColor"/><rect x="5" y="9" width="6" height="1" fill="currentColor"/><rect x="7" y="10" width="2" height="2" fill="currentColor"/><rect x="5" y="12" width="6" height="1" fill="currentColor"/></svg>`;
+const FTUE_STEPS = [
+  {
+    target: "#solar-svg",
+    title: "Planet Map",
+    body: "This map is your ride from Earth to Pluto. Tiny point checkpoints under each planet light up as you score.",
+  },
+  {
+    target: ".stage",
+    title: "Category Card",
+    body: "Every round shows a fresh category. A category never repeats on the same day.",
+  },
+  {
+    target: "#chip-tray",
+    title: "Fuel Wager",
+    body: "Pick 10–80 fuel. Each number can be used only once in this 8-round run, so bet high on categories you know.",
+  },
+  {
+    target: "#radar",
+    title: "Radar Bar",
+    body: "Your wager spins the radar — Easy (25s), Medium (30s), or Hard (35s) — and launches the question.",
+  },
+];
 
 const els = {
   dayLabel: document.getElementById("day-label"),
@@ -60,6 +88,20 @@ const els = {
   tray: document.getElementById("chip-tray"),
   muteBtn: document.getElementById("mute-btn"),
   practiceBtn: document.getElementById("practice-btn"),
+  infoBtn: document.getElementById("info-btn"),
+  helpSheet: document.getElementById("help-sheet"),
+  helpClose: document.getElementById("help-close"),
+  replayTour: document.getElementById("replay-tour"),
+  ftue: document.getElementById("ftue"),
+  ftueRing: document.getElementById("ftue-ring"),
+  ftueArrow: document.getElementById("ftue-arrow"),
+  ftueBox: document.getElementById("ftue-box"),
+  ftueStep: document.getElementById("ftue-step"),
+  ftueTitle: document.getElementById("ftue-title"),
+  ftueCopy: document.getElementById("ftue-copy"),
+  ftueNext: document.getElementById("ftue-next"),
+  ftueSkip: document.getElementById("ftue-skip"),
+  toast: document.getElementById("toast"),
   practiceSheet: document.getElementById("practice-sheet"),
   dayGrid: document.getElementById("day-grid"),
   closePractice: document.getElementById("close-practice"),
@@ -100,6 +142,13 @@ const state = {
   rocketFollowRaf: 0,
   answerLocked: false,
   questionStartedAt: 0,
+  questionLimitMs: 0,
+  ftueActive: false,
+  ftueIndex: 0,
+  milestoneTimer: null,
+  recognition: null,
+  listening: false,
+  toastTimer: null,
 };
 
 function playerId() {
@@ -150,6 +199,7 @@ function persistDailyProgress() {
       lockedDifficulty: state.lockedDifficulty || round?.difficulty || null,
       questionId: round?.question?.id || round?.questionId || null,
       questionStartedAt: state.questionStartedAt || 0,
+      questionLimitMs: state.questionLimitMs || 0,
     },
   });
 }
@@ -239,10 +289,144 @@ function animateShip(from, to, points = 10) {
   state.shipAnim = requestAnimationFrame(step);
 }
 
-function showMilestone(text) {
-  els.milestone.textContent = text;
+function showMilestone(milestone) {
+  if (state.milestoneTimer) {
+    clearTimeout(state.milestoneTimer);
+    state.milestoneTimer = null;
+  }
+  if (!milestone) {
+    els.milestone.classList.add("hidden");
+    els.milestone.innerHTML = "";
+    return;
+  }
+  els.milestone.innerHTML = `
+    <div class="milestone-banner">
+      ${planetBadgeMarkup(milestone.name)}
+      <div class="milestone-copy">
+        <span>CHECKPOINT</span>
+        <strong>${escapeHtml(milestone.text)}</strong>
+      </div>
+      <i class="ms-spark s1" aria-hidden="true"></i>
+      <i class="ms-spark s2" aria-hidden="true"></i>
+      <i class="ms-spark s3" aria-hidden="true"></i>
+    </div>
+  `;
   els.milestone.classList.remove("hidden");
-  setTimeout(() => els.milestone.classList.add("hidden"), 1400);
+  state.milestoneTimer = setTimeout(() => {
+    els.milestone.classList.add("hidden");
+    state.milestoneTimer = null;
+  }, 1700);
+}
+
+function showToast(message) {
+  if (!els.toast) return;
+  els.toast.textContent = message;
+  els.toast.classList.remove("hidden");
+  if (state.toastTimer) clearTimeout(state.toastTimer);
+  state.toastTimer = setTimeout(() => {
+    els.toast.classList.add("hidden");
+    state.toastTimer = null;
+  }, 2200);
+}
+
+function speechCtor() {
+  return window.SpeechRecognition || window.webkitSpeechRecognition || null;
+}
+
+function syncMic() {
+  const btn = document.getElementById("mic-btn");
+  const note = document.getElementById("listen-note");
+  const input = document.getElementById("answer-input");
+  if (!btn) return;
+  btn.classList.toggle("live", state.listening);
+  btn.setAttribute("aria-pressed", state.listening ? "true" : "false");
+  if (note) note.classList.toggle("hidden", !state.listening);
+  if (input) input.placeholder = state.listening ? "Listening..." : "Transmit answer";
+}
+
+function stopVoice() {
+  state.listening = false;
+  const rec = state.recognition;
+  state.recognition = null;
+  if (rec) {
+    rec.onresult = null;
+    rec.onerror = null;
+    rec.onend = null;
+    try {
+      rec.stop();
+    } catch {
+      // Recognition may already be idle.
+    }
+  }
+  syncMic();
+}
+
+function toggleVoice() {
+  const Ctor = speechCtor();
+  if (!Ctor) {
+    showToast(VOICE_UNAVAILABLE);
+    return;
+  }
+  if (state.listening) {
+    stopVoice();
+    return;
+  }
+  try {
+    const rec = new Ctor();
+    rec.interimResults = true;
+    rec.continuous = false;
+    rec.lang = "en-US";
+    rec.onresult = (event) => {
+      let text = "";
+      for (let i = 0; i < event.results.length; i += 1) {
+        text += event.results[i][0]?.transcript || "";
+      }
+      const input = document.getElementById("answer-input");
+      if (input && state.phase === "question") input.value = text.replace(/\s+/g, " ").trim();
+    };
+    rec.onerror = (event) => {
+      const code = event?.error || "";
+      state.listening = false;
+      syncMic();
+      if (code === "not-allowed" || code === "service-not-allowed" || code === "audio-capture") {
+        showToast(VOICE_UNAVAILABLE);
+      }
+    };
+    rec.onend = () => {
+      if (state.recognition === rec) state.recognition = null;
+      state.listening = false;
+      syncMic();
+    };
+    state.recognition = rec;
+    state.listening = true;
+    rec.start();
+    syncMic();
+  } catch {
+    state.listening = false;
+    state.recognition = null;
+    syncMic();
+    showToast(VOICE_UNAVAILABLE);
+  }
+}
+
+function bindMic() {
+  const btn = document.getElementById("mic-btn");
+  if (!btn) return;
+  if (!speechCtor()) {
+    btn.disabled = true;
+    btn.title = VOICE_UNAVAILABLE;
+    btn.setAttribute("aria-label", VOICE_UNAVAILABLE);
+    return;
+  }
+  btn.title = "Speak your answer";
+  btn.addEventListener("click", toggleVoice);
+}
+
+function restoreCockpit() {
+  document.body.classList.remove("cockpit-return");
+  void document.body.offsetWidth;
+  document.body.classList.add("cockpit-return");
+  setTimeout(() => document.body.classList.remove("cockpit-return"), 240);
 }
 
 function setReelLocked(locked) {
@@ -299,6 +483,7 @@ function updateViewport() {
   setKeyboardMode(keyboardOpen && state.phase === "question");
   if (state.lockedDifficulty) lockReel(state.lockedDifficulty);
   placeLaunchRocket();
+  if (state.ftueActive) placeFtue();
 }
 
 async function swapStage(html) {
@@ -399,20 +584,31 @@ async function spinReel() {
   startQuestion();
 }
 
-async function startQuestion(remainingMs = QUESTION_MS) {
+function activeLimit(difficulty) {
+  return questionLimitMs(difficulty);
+}
+
+async function startQuestion(remainingMs, { keepStart = false } = {}) {
   unlockAudio();
+  stopVoice();
   const round = currentRound();
+  const limit = activeLimit(round.difficulty);
+  const budget = remainingMs == null ? limit : remainingMs;
+  state.questionLimitMs = limit;
+  if (!keepStart) state.questionStartedAt = 0;
   state.lockedDifficulty = round.difficulty;
   await swapStage(`
-    <div class="meta-row">
-      ${signalDot(round.difficulty, 8)}
-      <span class="eyebrow" style="margin:0">${round.category.toUpperCase()}</span>
-      <div class="timer" id="timer">${Math.max(1, Math.ceil(remainingMs / 1000))}s</div>
+    <div class="focus-timer">
+      <div class="timer" id="timer">${Math.max(1, Math.ceil(budget / 1000))}s</div>
     </div>
-    <div class="timer-bar" id="timer-bar"><i style="width:${Math.max(0, Math.min(100, (remainingMs / QUESTION_MS) * 100))}%"></i></div>
+    <div class="timer-bar" id="timer-bar"><i style="width:${Math.max(0, Math.min(100, (budget / limit) * 100))}%"></i></div>
     <p class="prompt">${escapeHtml(round.question.prompt)}</p>
     <form id="answer-form">
-      <input class="answer-input" id="answer-input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" placeholder="Transmit answer" />
+      <div class="answer-field">
+        <input class="answer-input" id="answer-input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" placeholder="Transmit answer" />
+        <button class="mic-btn" id="mic-btn" type="button" aria-label="Speak your answer" aria-pressed="false">${MIC_MARKUP}</button>
+      </div>
+      <p class="listen-note hidden" id="listen-note">Listening...</p>
       <div class="action-row">
         <button class="skip-btn" id="skip-btn" type="button">Skip</button>
         <button class="primary-btn" type="submit">Submit</button>
@@ -425,6 +621,7 @@ async function startQuestion(remainingMs = QUESTION_MS) {
     submitAnswer(input.value, false);
   });
   document.getElementById("skip-btn").addEventListener("click", () => submitAnswer("", true));
+  bindMic();
   state.answerLocked = false;
   setPhase("question");
   try {
@@ -432,17 +629,19 @@ async function startQuestion(remainingMs = QUESTION_MS) {
   } catch {
     input.focus();
   }
-  startTimer(remainingMs);
+  startTimer(budget, limit);
   persistDailyProgress();
   updateViewport();
   renderTray(false);
 }
 
-function startTimer(remainingMs = QUESTION_MS) {
+function startTimer(remainingMs, limitMs) {
   stopTimer();
+  const limit = Math.max(250, Number(limitMs) || state.questionLimitMs || activeLimit(state.lockedDifficulty));
   const leftMs = Math.max(0, Number(remainingMs) || 0);
+  state.questionLimitMs = limit;
   state.deadline = performance.now() + leftMs;
-  if (!state.questionStartedAt) state.questionStartedAt = Date.now() - (QUESTION_MS - leftMs);
+  if (!state.questionStartedAt) state.questionStartedAt = Date.now() - (limit - leftMs);
   state.lastTimerSecond = null;
   state.lastTickBucket = null;
   const tick = () => {
@@ -464,7 +663,7 @@ function startTimer(remainingMs = QUESTION_MS) {
       timer.textContent = `${seconds}s`;
       state.lastTimerSecond = seconds;
     }
-    if (bar) bar.style.width = `${(left / QUESTION_MS) * 100}%`;
+    if (bar) bar.style.width = `${(left / limit) * 100}%`;
     if (left < 8000) {
       timer.classList.add("urgent");
       barWrap?.classList.add("urgent");
@@ -483,22 +682,11 @@ function stopTimer() {
   state.timerId = null;
 }
 
-function crossedPlanet(before, after) {
-  const names = ["Mars", "Jupiter", "Saturn", "Uranus", "Neptune", "Pluto"];
-  const scores = [50, 110, 180, 240, 300, 360];
-  for (let i = scores.length - 1; i >= 0; i -= 1) {
-    if (before < scores[i] && after >= scores[i]) {
-      return scores[i] === 360 ? "PLUTO REACHED!" : `PASSED ${names[i].toUpperCase()}!`;
-    }
-  }
-  if (before < 361 && after >= 361) return "DEEP SPACE!";
-  return null;
-}
-
 function submitAnswer(raw, skipped, timedOut = false) {
   if (state.phase !== "question" || state.answerLocked) return;
   state.answerLocked = true;
   stopTimer();
+  stopVoice();
   setKeyboardMode(false);
   const input = document.getElementById("answer-input");
   input?.blur();
@@ -526,7 +714,7 @@ function submitAnswer(raw, skipped, timedOut = false) {
     delta: graded.delta,
     funFact: round.question.funFact,
   });
-  const milestone = crossedPlanet(before, state.score);
+  const milestone = crossedMilestone(before, state.score);
   renderScoreHud();
   if (state.score >= 361) {
     state.solarLitScore = null;
@@ -538,7 +726,6 @@ function submitAnswer(raw, skipped, timedOut = false) {
     applyFlightProgress(els.solarSvg, state.displayScore, { thrusting: false });
   }
   persistDailyProgress();
-  if (milestone) showMilestone(milestone);
   renderFeedback(milestone);
 }
 
@@ -557,9 +744,7 @@ async function renderFeedback(milestone, { silent = false } = {}) {
     }
   }
   const last = state.roundIndex >= 7;
-  const headline = result.correct
-    ? `+${result.delta}${milestone ? ` · ${milestone}` : ""}`
-    : "Landed among the stars";
+  const headline = result.correct ? `+${result.delta}` : "Landed among the stars";
   await swapStage(`
     <div class="result-score ${result.correct ? "hit" : "miss"}">${headline}</div>
     ${result.fuzzy ? `<div class="badge">Close spelling accepted</div>` : ""}
@@ -568,6 +753,12 @@ async function renderFeedback(milestone, { silent = false } = {}) {
     <button class="primary-btn" id="next-btn" type="button">${last ? "FLIGHT LOG" : "NEXT SECTOR"}</button>
   `);
   setPhase("feedback");
+  if (!silent) restoreCockpit();
+  if (milestone && !silent) {
+    showMilestone(milestone);
+    playFanfare();
+    burstConfetti();
+  }
   persistDailyProgress();
   document.getElementById("next-btn").addEventListener("click", nextRound);
   if (state.lockedDifficulty) lockReel(state.lockedDifficulty);
@@ -582,6 +773,7 @@ async function nextRound() {
   }
   state.roundIndex += 1;
   state.selectedChip = null;
+  showMilestone(null);
   buildReelIdle();
   await swapStage("");
   renderCategory();
@@ -641,49 +833,31 @@ function snapshotResult(stats) {
   };
 }
 
-function topPercent(percentile) {
-  if (percentile == null) return state.mode === "practice" ? "Practice" : "—";
-  return `Top ${Math.max(1, Math.round(100 - percentile + 0.0001))}%`;
-}
-
-async function renderResults(stats) {
-  const percentile =
-    stats.percentile ?? (state.mode === "practice" || window.PLUTONIUM_STATIC ? null : 100);
-  const hist = stats.histogram || [];
-  const maxBar = Math.max(1, ...hist.map((b) => Math.max(b.count || 0, b.prior || 0)));
-  const bars = hist
-    .map((bucket) => {
-      const priorH = Math.round(((bucket.prior || 0) / maxBar) * 100);
-      const realH = Math.round(((bucket.count || 0) / maxBar) * 100);
-      const you = state.score >= bucket.min && state.score <= bucket.max;
-      return `<div class="bar ${you ? "you" : ""}" title="${bucket.label}" style="height:${Math.max(priorH, 4)}%"><div class="fill" style="height:${realH}%"></div></div>`;
-    })
-    .join("");
-
-  const recap = state.results
-    .map((row) => `
-      <div class="recap-row">
-        <b>${row.wager}</b>
-        <span>${signalDot(row.difficulty, 7)} ${row.category}</span>
-        <span>+${Math.max(0, row.delta)}</span>
-      </div>
-    `)
-    .join("");
-
-  const reached = planetReached(state.score);
-  const badge = reached === "Deep Space" ? "DEEP SPACE" : reached === "Pluto" ? "PLUTO REACHED" : `REACHED ${reached.toUpperCase()}`;
+async function renderResults(_stats) {
+  const rank = flightRank(state.score);
+  const reached = rank.planet;
+  const planetLine = reached === "Earth" ? "Earth Orbit" : reached === "Deep Space" ? "Deep Space" : reached;
+  const legs = Array.from({ length: 8 }, (_, i) => {
+    const row = state.results[i];
+    if (!row) return `<i class="leg empty" aria-hidden="true"></i>`;
+    const kind = row.correct ? `hit ${row.difficulty}` : "miss";
+    const label = `${row.category} ${row.correct ? `+${Math.max(0, row.delta)}` : "+0"}`;
+    return `<i class="leg ${kind}" title="${escapeHtml(label)}" aria-label="Round ${i + 1}: ${escapeHtml(label)}"></i>`;
+  }).join("");
 
   await swapStage(`
     <section class="flight-log">
       <p class="eyebrow">${state.mode === "practice" ? "PRACTICE LOG" : "FLIGHT LOG"}</p>
-      <h2>${badge}</h2>
+      ${flightPortrait(reached)}
+      <p class="rank-kicker">${escapeHtml(rank.kicker)}</p>
+      <h2 class="rank-title">${escapeHtml(rank.title)}</h2>
+      <p class="rank-cheer">${escapeHtml(rank.cheer)}</p>
       <div class="metric-row">
         <div class="metric"><span>SCORE</span><b>${state.score}</b></div>
+        <div class="metric"><span>PLANET</span><b>${escapeHtml(planetLine)}</b></div>
         <div class="metric"><span>LOCKS</span><b>${state.hits}/8</b></div>
-        <div class="metric"><span>RANK</span><b>${topPercent(percentile)}</b></div>
       </div>
-      ${bars ? `<p class="eyebrow">SCORE DISTRIBUTION</p><div class="hist">${bars}</div>` : ""}
-      <div class="recap">${recap}</div>
+      <div class="journey" aria-label="Eight round journey">${legs}</div>
       <button class="primary-btn" id="share-btn" type="button">Share Flight Log</button>
       <button class="text-btn" id="again-btn" type="button" style="display:block;margin:12px auto 0">Practice another flight</button>
     </section>
@@ -698,14 +872,14 @@ async function renderResults(stats) {
 }
 
 function shareText() {
-  const reached = planetReached(state.score);
+  const rank = flightRank(state.score);
   const number = state.mode === "practice" ? "Practice" : `#${puzzleNumber(state.date)}`;
   const stats = loadStore().dailyResult?.stats;
   const percentile = stats?.percentile;
   const top = percentile == null ? "" : ` · Top ${Math.max(1, Math.round(100 - percentile))}%`;
   const scoreLabel = state.score > 360 ? String(state.score) : `${state.score}/360`;
   return [
-    `🚀 Plutonium ${number} · Reached ${reached}! ${scoreLabel}${top}`,
+    `🚀 Plutonium ${number} · ${rank.title} · Reached ${rank.planet}! ${scoreLabel}${top}`,
     `${state.hits}/8 locks`,
     `${location.origin}${location.pathname}`.replace(/\/index\.html$/, "/"),
   ].join("\n");
@@ -830,6 +1004,7 @@ function finishLiftoff() {
   hideLaunchpad();
   setPhase("category");
   persistDailyProgress();
+  maybeStartFtue();
 }
 
 async function beginLiftoff() {
@@ -887,8 +1062,10 @@ function startDaily() {
     restoreDailyProgress(store.dailyProgress);
     return;
   }
-  if (todayHasSavedRun(store, state.date)) hideLaunchpad();
-  else showLaunchpad();
+  if (todayHasSavedRun(store, state.date)) {
+    hideLaunchpad();
+    maybeStartFtue();
+  } else showLaunchpad();
 }
 
 async function restoreDailyProgress(saved) {
@@ -903,6 +1080,7 @@ async function restoreDailyProgress(saved) {
   state.spunCount = Number(saved.spunCount) || 0;
   state.lockedDifficulty = saved.lockedDifficulty || currentRound()?.difficulty || null;
   state.questionStartedAt = Number(saved.questionStartedAt) || 0;
+  state.questionLimitMs = Number(saved.questionLimitMs) || 0;
   state.solarLitScore = null;
   ensureSolar(state.score);
   renderHeader();
@@ -913,12 +1091,15 @@ async function restoreDailyProgress(saved) {
     return;
   }
   if (phase === "question" || phase === "spinning") {
+    const difficulty = state.lockedDifficulty || currentRound()?.difficulty;
+    const limit = activeLimit(difficulty);
     const elapsed = state.questionStartedAt ? Date.now() - state.questionStartedAt : 0;
-    const remaining = Math.max(0, QUESTION_MS - elapsed);
-    await startQuestion(remaining || 1);
+    const remaining = Math.max(0, limit - elapsed);
+    await startQuestion(remaining || 1, { keepStart: true });
     return;
   }
   renderCategory();
+  maybeStartFtue();
 }
 
 function startPractice(weekday) {
@@ -935,6 +1116,7 @@ function startPractice(weekday) {
   hideLaunchpad();
   buildReelIdle();
   renderCategory();
+  maybeStartFtue();
 }
 
 function restoreFinished(saved) {
@@ -973,13 +1155,18 @@ function resetRun() {
   state.shipAnim = null;
   state.answerLocked = false;
   state.questionStartedAt = 0;
+  state.questionLimitMs = 0;
+  stopVoice();
+  showMilestone(null);
 }
 
 function goHome() {
   els.practiceSheet.classList.add("hidden");
+  closeHelp();
   els.milestone.classList.add("hidden");
   setKeyboardMode(false);
   hideLaunchpad();
+  stopVoice();
   if (state.mode === "practice") {
     startDaily();
     return;
@@ -1058,6 +1245,116 @@ function syncMuteButton() {
   els.muteBtn.setAttribute("aria-pressed", isMuted() ? "true" : "false");
 }
 
+function ftueSeen() {
+  try {
+    return localStorage.getItem(FTUE_KEY) === "1";
+  } catch {
+    return true;
+  }
+}
+
+function markFtueSeen() {
+  try {
+    localStorage.setItem(FTUE_KEY, "1");
+  } catch {
+    // Private mode can block storage; the tour still closes.
+  }
+}
+
+function closeHelp() {
+  els.helpSheet?.classList.add("hidden");
+}
+
+function openHelp() {
+  els.practiceSheet.classList.add("hidden");
+  els.helpSheet.classList.remove("hidden");
+}
+
+function maybeStartFtue() {
+  if (state.ftueActive || ftueSeen()) return;
+  if (state.phase !== "category") return;
+  if (!els.launchpad.classList.contains("hidden")) return;
+  startFtue();
+}
+
+function startFtue() {
+  closeHelp();
+  state.ftueActive = true;
+  state.ftueIndex = 0;
+  document.body.classList.add("ftue-active");
+  if (!els.tray.children.length) renderTray(false);
+  els.ftue.classList.remove("hidden");
+  renderFtueStep();
+}
+
+function endFtue() {
+  state.ftueActive = false;
+  document.body.classList.remove("ftue-active");
+  els.ftue.classList.add("hidden");
+  markFtueSeen();
+}
+
+function renderFtueStep() {
+  const step = FTUE_STEPS[state.ftueIndex];
+  if (!step) {
+    endFtue();
+    return;
+  }
+  els.ftueStep.textContent = `Step ${state.ftueIndex + 1} of 4`;
+  els.ftueTitle.textContent = step.title;
+  els.ftueCopy.textContent = step.body;
+  els.ftueNext.textContent = state.ftueIndex >= FTUE_STEPS.length - 1 ? "Done" : "Next";
+  requestAnimationFrame(() => {
+    placeFtue();
+    requestAnimationFrame(placeFtue);
+  });
+}
+
+function placeFtue() {
+  if (!state.ftueActive) return;
+  const step = FTUE_STEPS[state.ftueIndex];
+  const target = step ? document.querySelector(step.target) : null;
+  if (!target) return;
+  target.scrollIntoView({ block: "nearest", inline: "nearest" });
+  const rect = target.getBoundingClientRect();
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  const margin = 8;
+  const pad = 5;
+  let ringLeft = Math.max(margin, rect.left - pad);
+  let ringTop = Math.max(margin, rect.top - pad);
+  let ringRight = Math.min(vw - margin, rect.right + pad);
+  let ringBottom = Math.min(vh - margin, rect.bottom + pad);
+  if (ringRight - ringLeft < 24) ringRight = Math.min(vw - margin, ringLeft + 24);
+  if (ringBottom - ringTop < 24) ringBottom = Math.min(vh - margin, ringTop + 24);
+
+  els.ftueRing.style.left = `${ringLeft}px`;
+  els.ftueRing.style.top = `${ringTop}px`;
+  els.ftueRing.style.width = `${Math.max(24, ringRight - ringLeft)}px`;
+  els.ftueRing.style.height = `${Math.max(24, ringBottom - ringTop)}px`;
+
+  const boxW = Math.min(336, vw - margin * 2);
+  els.ftueBox.style.width = `${boxW}px`;
+  const boxH = els.ftueBox.offsetHeight || 150;
+  const gap = 14;
+  const spaceBelow = vh - ringBottom - gap;
+  const spaceAbove = ringTop - gap;
+  const placeBelow = spaceBelow >= boxH || spaceBelow >= spaceAbove;
+  let boxTop = placeBelow ? ringBottom + gap : ringTop - gap - boxH;
+  boxTop = Math.max(margin, Math.min(vh - boxH - margin, boxTop));
+  const center = rect.left + rect.width / 2;
+  let boxLeft = center - boxW / 2;
+  boxLeft = Math.max(margin, Math.min(vw - boxW - margin, boxLeft));
+  els.ftueBox.style.left = `${boxLeft}px`;
+  els.ftueBox.style.top = `${boxTop}px`;
+
+  const arrowX = Math.max(margin + 12, Math.min(vw - margin - 12, center));
+  els.ftueArrow.classList.toggle("up", placeBelow);
+  els.ftueArrow.classList.toggle("down", !placeBelow);
+  els.ftueArrow.style.left = `${arrowX - 8}px`;
+  els.ftueArrow.style.top = placeBelow ? `${ringBottom + 2}px` : `${Math.max(margin, ringTop - 12)}px`;
+}
+
 function bindChrome() {
   syncMuteButton();
   els.muteBtn.addEventListener("pointerdown", () => {
@@ -1083,12 +1380,31 @@ function bindChrome() {
     beginLiftoff();
   });
   els.practiceBtn.addEventListener("click", () => {
+    closeHelp();
     els.practiceSheet.classList.remove("hidden");
   });
   els.closePractice.addEventListener("click", () => {
     els.practiceSheet.classList.add("hidden");
     if (state.mode === "practice") startDaily();
   });
+  els.infoBtn.addEventListener("click", openHelp);
+  els.helpClose.addEventListener("click", closeHelp);
+  els.helpSheet.addEventListener("click", (event) => {
+    if (event.target === els.helpSheet) closeHelp();
+  });
+  els.replayTour.addEventListener("click", () => {
+    closeHelp();
+    if (state.phase === "launchpad" || state.phase === "liftoff" || state.phase === "question") return;
+    startFtue();
+  });
+  els.ftueNext.addEventListener("click", () => {
+    if (state.ftueIndex >= FTUE_STEPS.length - 1) endFtue();
+    else {
+      state.ftueIndex += 1;
+      renderFtueStep();
+    }
+  });
+  els.ftueSkip.addEventListener("click", endFtue);
   els.homeLogo.addEventListener("click", goHome);
   window.addEventListener("resize", updateViewport);
   window.addEventListener("orientationchange", updateViewport);

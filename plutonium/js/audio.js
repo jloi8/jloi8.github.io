@@ -148,6 +148,28 @@ function successWav() {
   );
 }
 
+function fanfareWav() {
+  return wavUrl("fanfare", () =>
+    encodeWav(
+      synthSamples({
+        duration: 0.52,
+        render: (t) => {
+          const notes = [392, 523.25, 659.25, 783.99, 1046.5];
+          let sample = 0;
+          notes.forEach((freq, i) => {
+            const start = i * 0.07;
+            if (t < start) return;
+            const local = t - start;
+            const env = Math.exp(-local * 7);
+            sample += squareAt(local, freq) * env * 0.15;
+          });
+          return sample;
+        },
+      }),
+    ),
+  );
+}
+
 function failureWav() {
   return wavUrl("failure", () =>
     encodeWav(
@@ -825,6 +847,26 @@ export function playSuccess() {
       });
     },
     () => playHtml(successWav(), 1),
+  );
+}
+
+export function playFanfare() {
+  if (muted) return;
+  withAudio(
+    (ac, dest) => {
+      const now = ac.currentTime;
+      [392, 523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
+        const start = now + i * 0.07;
+        const osc = ac.createOscillator();
+        osc.type = "square";
+        osc.frequency.setValueAtTime(freq, start);
+        const gain = envGain(ac, dest, start, 0.15, 0.004, 0.12);
+        osc.connect(gain);
+        osc.start(start);
+        osc.stop(start + 0.14);
+      });
+    },
+    () => playHtml(fanfareWav(), 1),
   );
 }
 

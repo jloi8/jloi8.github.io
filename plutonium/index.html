@@ -43,6 +43,7 @@
         <div class="top-actions">
           <button class="chip-btn" id="practice-btn" type="button">Practice</button>
           <button class="chip-btn" id="mute-btn" type="button" aria-pressed="false">Sound</button>
+          <button class="chip-btn info-btn" id="info-btn" type="button" aria-label="How to play" aria-haspopup="dialog">?</button>
         </div>
       </header>
 
@@ -58,6 +59,8 @@
         </div>
       </section>
 
+      <div class="milestone hidden" id="milestone"></div>
+
       <section class="radar" id="radar">
         <div class="reel-bezel">
           <div class="reel-window" id="reel-window">
@@ -67,7 +70,6 @@
       </section>
 
       <main class="stage" id="stage"></main>
-      <div class="milestone hidden" id="milestone"></div>
 
       <section class="fuel-tray" id="chip-tray" aria-label="Fuel cells"></section>
 
@@ -78,6 +80,52 @@
           <button class="text-btn" id="close-practice" type="button">Back to today</button>
         </div>
       </div>
+
+      <div class="sheet help-sheet hidden" id="help-sheet" role="dialog" aria-modal="true" aria-labelledby="help-title">
+        <div class="sheet-card help-card">
+          <h2 id="help-title">How to Play</h2>
+          <ol class="howto">
+            <li>
+              <span class="howto-num">1</span>
+              <span class="howto-icon icon-fuel" aria-hidden="true"></span>
+              <p><b>Pick a fuel wager (10–80)</b> for the shown category. Each number can only be used once across the 8 rounds—save big wagers for categories you know!</p>
+            </li>
+            <li>
+              <span class="howto-num">2</span>
+              <span class="howto-icon icon-radar" aria-hidden="true"></span>
+              <p><b>Radar spins your difficulty</b> — Easy (25s), Medium (30s), or Hard (35s).</p>
+            </li>
+            <li>
+              <span class="howto-num">3</span>
+              <span class="howto-icon icon-clock" aria-hidden="true"></span>
+              <p><b>Beat the clock</b> — type or tap the mic to answer. Right answers boost your rocket by your wager; misses keep you safely in orbit (+0, no penalty).</p>
+            </li>
+            <li>
+              <span class="howto-num">4</span>
+              <span class="howto-icon icon-pluto" aria-hidden="true"></span>
+              <p><b>Reach Pluto (360 pts)</b> — cross planet checkpoints along the way!</p>
+            </li>
+          </ol>
+          <button class="primary-btn" id="help-close" type="button">Got it</button>
+          <button class="text-btn replay-tour" id="replay-tour" type="button">Replay Tour</button>
+        </div>
+      </div>
+
+      <div class="ftue hidden" id="ftue">
+        <div class="ftue-shield" id="ftue-shield"></div>
+        <div class="ftue-ring" id="ftue-ring" aria-hidden="true"></div>
+        <div class="ftue-arrow" id="ftue-arrow" aria-hidden="true"></div>
+        <div class="ftue-box" id="ftue-box" role="dialog" aria-modal="true" aria-labelledby="ftue-step">
+          <p class="ftue-step" id="ftue-step">Step 1 of 4</p>
+          <p class="ftue-title" id="ftue-title">Planet Map</p>
+          <p class="ftue-copy" id="ftue-copy"></p>
+          <div class="ftue-actions">
+            <button class="text-btn" id="ftue-skip" type="button">Skip</button>
+            <button class="primary-btn" id="ftue-next" type="button">Next</button>
+          </div>
+        </div>
+      </div>
+      <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
 
       <section class="launchpad hidden" id="launchpad" aria-label="Launchpad">
         <div class="launch-copy">
