@@ -210,7 +210,7 @@ assert("HTML audio fallback exists for mobile playback", /playsInline/.test(audi
 assert("spin uses mechanical ticker without pitch slide", /export function reelTick\(\)/.test(audioSource) && !/reelTick\(intensity/.test(audioSource) && !/920 \+ intensity/.test(audioSource));
 assert("thruster duration scales from a deep 10-point burn", /export function thrusterDuration/.test(audioSource) && /0\.92 \+ t \* 0\.98/.test(audioSource));
 assert("orbit progress uses curved SVG path dash", /orbit-trail/.test(planetsSource) && /strokeDashoffset/.test(planetsSource) && /getPointAtLength/.test(planetsSource));
-assert("64-bit astronaut is in the flight deck", /id="astronaut"/.test(planetsSource) && /astronaut-bob/.test(cssSource));
+assert("64-bit astronaut is on the finale solar map", /id="astronaut"/.test(planetsSource) && /astronaut-bob/.test(cssSource));
 assert("visualViewport pins the mobile layout", /visualViewport/.test(appSource) && /--vvh/.test(cssSource) && /--vv-top/.test(cssSource));
 
 console.log("\n== Launchpad intro and liftoff ==");
@@ -369,7 +369,9 @@ assert("how-to modal lists the four numbered steps", /id="help-sheet"/.test(html
 assert("how-to modal closes from Got it and the backdrop", /id="help-close"/.test(htmlSource) && /event\.target === els\.helpSheet/.test(appSource));
 assert("replay tour button is present", /id="replay-tour"/.test(htmlSource) && /Replay Tour/.test(htmlSource));
 assert("first-time tour uses the versioned storage key", /plutonium_ftue_seen_v1/.test(appSource) && /function maybeStartFtue/.test(appSource));
-assert("tour covers map, category, wager, and radar", /Planet Map/.test(appSource) && /Category Card/.test(appSource) && /Fuel Wager/.test(appSource) && /Radar Bar/.test(appSource) && /getBoundingClientRect/.test(appSource));
+assert("tour covers category, wager, and radar", /Category Card/.test(appSource) && /Fuel Wager/.test(appSource) && /Radar Bar/.test(appSource) && /getBoundingClientRect/.test(appSource));
+assert("tour no longer targets a gameplay planet map", !/target: "#solar-svg"/.test(appSource) && !/title: "Planet Map"/.test(appSource) && /Step \$\{state\.ftueIndex \+ 1\} of 3/.test(appSource));
+assert("tour mentions the finale planet flight replay", /full planet flight replay plays on the final summary screen/.test(appSource));
 assert("tour can be skipped or finished", /ftue-skip/.test(htmlSource) && /ftue-next/.test(htmlSource) && /function endFtue/.test(appSource));
 assert("voice input uses the browser speech recognizer", /SpeechRecognition \|\| window\.webkitSpeechRecognition/.test(appSource) && /interimResults = true/.test(appSource) && /continuous = false/.test(appSource) && /lang = "en-US"/.test(appSource));
 assert("unsupported voice falls back cleanly", /Voice input unavailable on this browser/.test(appSource) && /btn\.disabled = true/.test(appSource));
@@ -378,9 +380,24 @@ assert("focus mode hides cockpit chrome during a question", /body\[data-phase="q
 assert("question card omits the difficulty badge", !/signalDot\(round\.difficulty/.test(appSource) && /focus-timer/.test(appSource));
 assert("flight log shows a portrait, rank, and journey strip", /flightPortrait/.test(appSource) && /rank-title/.test(appSource) && /class="journey"/.test(appSource) && /Orbital Stargazer/.test(boardSource));
 
+console.log("\n== Gameplay ascent and finale flight ==");
+assert("ascent overlay markup is present", /id="ascent"/.test(htmlSource) && /id="ascent-sky"/.test(htmlSource) && /id="ascent-rocket"/.test(htmlSource) && /id="ascent-delta"/.test(htmlSource));
+assert("ascent rocket is a conical nose-up sprite with pixel flame", /export function ascentRocketMarkup/.test(launchpadSource) && /ascent-plume/.test(launchpadSource) && /KRRRRRRK/.test(launchpadSource));
+assert("correct answers play the vertical space-ascent", /async function playAscent/.test(appSource) && /await playAscent\(/.test(appSource) && /graded\.correct/.test(appSource));
+assert("ascent duration scales with the wager", /function ascentDurationMs/.test(appSource) && /640 \+ t \* 560/.test(appSource));
+assert("ascent starfield and rocket travel upward with the wager", /ascentSky\.style\.transform/.test(appSource) && /ascentRocket\.style\.transform/.test(appSource) && /skyShift/.test(appSource) && /rocketLift/.test(appSource));
+assert("misses skip the ascent and keep the starfield still", /else \{\s*state\.displayScore = state\.score;\s*\}/.test(appSource) && /Landed among the stars/.test(appSource));
+assert("reduced motion skips the ascent travel", /async function playAscent[\s\S]*prefersReducedMotion\(\)/.test(appSource));
+assert("planet milestone can pop during the ascent", /showAscentMilestone/.test(appSource) && /ascent-milestone/.test(htmlSource) && /t >= 0\.72/.test(appSource));
+assert("finale flight uses ease-out rocket travel and a score ticker", /function playFinaleFlight/.test(appSource) && /function easeOutCubic/.test(appSource) && /function finaleDurationMs/.test(appSource) && /finale-score/.test(appSource) && /1100 \+ Math\.min\(1, value \/ 360\) \* 700/.test(appSource));
+assert("zero-score finale stays on Earth without a flight loop", /if \(target <= 0 \|\| prefersReducedMotion\(\)\)/.test(appSource));
+assert("reduced motion jumps the finale rocket to the final score", /prefersReducedMotion\(\)/.test(appSource) && /playFinaleFlight\(state\.score\)/.test(appSource));
+
 console.log("\n== Compact mobile layout guards ==");
 assert("stacked sections refuse to shrink", /\.flight-deck \{[\s\S]*flex-shrink:\s*0/.test(cssSource) && /\.radar \{[\s\S]*flex-shrink:\s*0/.test(cssSource) && /\.stage \{[\s\S]*flex-shrink:\s*0/.test(cssSource) && /\.fuel-tray \{[\s\S]*flex-shrink:\s*0/.test(cssSource) && /\.telemetry \{[\s\S]*flex-shrink:\s*0/.test(cssSource));
-assert("planet svg uses a compact full-width viewBox", /viewBox="0 0 360 128"/.test(htmlSource) && /aspect-ratio:\s*360 \/ 128/.test(cssSource) && /height="128"/.test(planetsSource));
+assert("gameplay markup omits the solar-system planet map", !/id="solar-svg"/.test(htmlSource) && !/class="hud-well"/.test(htmlSource));
+assert("finale flight log injects the solar-system planet map", /id="solar-svg"/.test(appSource) && /finale-map/.test(appSource) && /viewBox="0 0 360 128"/.test(appSource));
+assert("planet svg uses a compact full-width viewBox", /viewBox="0 0 360 128"/.test(appSource) && /aspect-ratio:\s*360 \/ 128/.test(cssSource) && /height="128"/.test(planetsSource));
 const stageRule = cssSource.match(/\.stage \{[^}]*\}/)?.[0] || "";
 assert("question card is not a clipped inner scroller", /overflow:\s*visible/.test(stageRule) && !/overflow:\s*auto/.test(stageRule), stageRule);
 assert("short viewports can use normal document scrolling", /overflow-y:\s*auto/.test(cssSource) && /min-height:\s*var\(--vvh\)/.test(cssSource));
@@ -524,6 +541,7 @@ async function enterQuestion(page) {
         const start = Date.now();
         while (document.body.dataset.phase !== "category" && Date.now() - start < 4000) await wait(50);
       }
+      document.getElementById("ftue-skip")?.click();
       document.querySelector('.fuel[data-value="40"]').click();
       const start = Date.now();
       while (document.body.dataset.phase !== "question" && Date.now() - start < 5000) await wait(50);
@@ -537,7 +555,7 @@ async function waitForFeedback(page) {
     (async () => {
       const wait = (ms) => new Promise((r) => setTimeout(r, ms));
       const start = Date.now();
-      while (document.body.dataset.phase !== "feedback" && Date.now() - start < 4000) await wait(40);
+      while (document.body.dataset.phase !== "feedback" && Date.now() - start < 7000) await wait(40);
       const score = document.getElementById("score-label")?.textContent || "";
       const headline = document.querySelector(".result-score")?.textContent || "";
       const answerLine = document.querySelector(".answer-line")?.textContent || "";
@@ -647,6 +665,7 @@ try {
         document.getElementById("liftoff-btn").click();
         const start = Date.now();
         while (document.body.dataset.phase !== "category" && Date.now() - start < 4000) await wait(50);
+        document.getElementById("ftue-skip")?.click();
         document.querySelector('.fuel[data-value="40"]').click();
         const qStart = Date.now();
         while (document.body.dataset.phase !== "question" && Date.now() - qStart < 5000) await wait(50);
@@ -818,17 +837,24 @@ try {
         return {
           phase: document.body.dataset.phase,
           scores,
+          solar: Boolean(document.getElementById("solar-svg")),
+          hud: Boolean(document.querySelector(".telemetry")),
+          radar: Boolean(document.getElementById("radar")),
+          fuels: document.querySelectorAll(".fuel").length,
           info: Boolean(info),
           topbarWrap: topbar ? topbar.scrollWidth > topbar.clientWidth + 1 : true,
           ftueOpen: ftue && !ftue.classList.contains("hidden"),
           step: document.getElementById("ftue-step")?.textContent || "",
+          title: document.getElementById("ftue-title")?.textContent || "",
+          copy: document.getElementById("ftue-copy")?.textContent || "",
           boxInside: box ? box.left >= 0 && box.right <= window.innerWidth + 1 && box.top >= 0 && box.bottom <= window.innerHeight + 1 : false,
         };
       })()
     `);
-    assert("first visit shows the planet map tour", wager.phase === "category" && wager.ftueOpen && wager.step === "Step 1 of 4", JSON.stringify(wager));
+    assert("first visit shows the category card tour", wager.phase === "category" && wager.ftueOpen && wager.step === "Step 1 of 3" && wager.title === "Category Card", JSON.stringify(wager));
     assert("tour speech box stays on a 390x664 screen", wager.boxInside, JSON.stringify(wager));
-    assert("wager screen shows planet point markers", wager.scores.join(",") === "0,50,110,180,240,300,360", JSON.stringify(wager.scores));
+    assert("tour mentions the finale planet flight replay", /final summary screen/.test(wager.copy), wager.copy);
+    assert("wager screen stays free of the planet map", wager.scores.length === 0 && !wager.solar && wager.hud && wager.radar && wager.fuels === 8, JSON.stringify(wager));
     assert("top bar keeps the info button without wrapping", wager.info && !wager.topbarWrap, JSON.stringify(wager));
 
     await page.evaluate(`document.getElementById("ftue-skip").click()`);
@@ -905,19 +931,19 @@ try {
       (async () => {
         const wait = (ms) => new Promise((r) => setTimeout(r, ms));
         const start = Date.now();
-        while (document.body.dataset.phase !== "feedback" && Date.now() - start < 4000) await wait(40);
+        while (document.body.dataset.phase !== "feedback" && Date.now() - start < 7000) await wait(40);
         const next = document.getElementById("next-btn");
         const banner = document.querySelector(".milestone-banner strong")?.textContent || "";
         return {
           phase: document.body.dataset.phase,
           banner,
           nextEnabled: Boolean(next) && !next.disabled,
-          mapVisible: getComputedStyle(document.querySelector(".flight-deck")).display !== "none",
+          mapVisible: Boolean(document.getElementById("solar-svg")),
           score: document.getElementById("score-label")?.textContent || "",
         };
       })()
     `);
-    assert("an 80-point hit reaches Mars and shows the milestone banner", result.phase === "feedback" && result.banner === "YOU REACHED MARS!" && result.nextEnabled && result.mapVisible, JSON.stringify(result));
+    assert("an 80-point hit reaches Mars and shows the milestone banner", result.phase === "feedback" && result.banner === "YOU REACHED MARS!" && result.nextEnabled && !result.mapVisible, JSON.stringify(result));
 
     const finale = await page.evaluate(`
       (async () => {
@@ -937,8 +963,11 @@ try {
         document.getElementById("next-btn")?.click();
         const endStart = Date.now();
         while (!document.querySelector(".rank-title") && Date.now() - endStart < 4000) await wait(40);
+        await wait(1600);
         const log = document.querySelector(".flight-log");
         const box = log?.getBoundingClientRect();
+        const scores = [...document.querySelectorAll(".planet-score")].map((node) => node.textContent);
+        const ship = document.getElementById("ship")?.getAttribute("transform") || "";
         return {
           phase: document.body.dataset.phase,
           title: document.querySelector(".rank-title")?.textContent || "",
@@ -947,18 +976,130 @@ try {
           legs: document.querySelectorAll(".journey .leg").length,
           share: Boolean(document.getElementById("share-btn")),
           practice: Boolean(document.getElementById("again-btn")),
+          solar: Boolean(document.getElementById("solar-svg")),
+          scores,
+          ticker: document.getElementById("finale-score")?.textContent || "",
+          ship,
           fits: box ? box.bottom <= window.innerHeight + 24 && box.left >= 0 : false,
           height: box?.height || 0,
         };
       })()
     `);
     assert("end of game shows a warm rank, portrait, journey, and actions", finale.phase === "results" && finale.title === "Mars Trailblazer" && finale.portrait && finale.legs === 8 && finale.share && finale.practice, JSON.stringify(finale));
+    assert("finale screen shows the solar-system map, markers, and settled rocket", finale.solar && finale.scores.join(",") === "0,50,110,180,240,300,360" && /80/.test(finale.ticker) && /translate\(/.test(finale.ship), JSON.stringify(finale));
     await page.close();
   });
 } catch (error) {
   assert("polish browser flow completes", false, error.message);
 } finally {
   polishServer.close();
+}
+
+console.log("\n== Ascent and miss browser flow ==");
+const ascentServer = await startStaticServer();
+const { port: ascentHttpPort } = ascentServer.address();
+const ascentUrl = `http://127.0.0.1:${ascentHttpPort}/plutonium/`;
+try {
+  await withChrome(async (debugPort) => {
+    const page = await openPage(debugPort, ascentUrl, 20000);
+    await page.send("Emulation.setDeviceMetricsOverride", {
+      width: 390,
+      height: 844,
+      deviceScaleFactor: 2,
+      mobile: true,
+    });
+    await page.evaluate(`localStorage.clear()`);
+    await page.send("Page.reload", { ignoreCache: true });
+    await new Promise((resolve) => setTimeout(resolve, 350));
+    await page.evaluate(`
+      (async () => {
+        const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+        document.getElementById("liftoff-btn").click();
+        const start = Date.now();
+        while (document.body.dataset.phase !== "category" && Date.now() - start < 4000) await wait(40);
+        document.getElementById("ftue-skip")?.click();
+      })()
+    `);
+
+    const miss = await page.evaluate(`
+      (async () => {
+        const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+        document.querySelector('.fuel[data-value="10"]').click();
+        const qStart = Date.now();
+        while (document.body.dataset.phase !== "question" && Date.now() - qStart < 5000) await wait(40);
+        const skyBefore = getComputedStyle(document.querySelector(".starfield")).transform;
+        document.getElementById("skip-btn").click();
+        await wait(180);
+        const ascentHidden = document.getElementById("ascent")?.classList.contains("hidden") ?? true;
+        const phaseDuring = document.body.dataset.phase;
+        const skyDuring = getComputedStyle(document.querySelector(".starfield")).transform;
+        const start = Date.now();
+        while (document.body.dataset.phase !== "feedback" && Date.now() - start < 4000) await wait(40);
+        return {
+          ascentHidden,
+          phaseDuring,
+          skyStill: skyBefore === skyDuring,
+          phase: document.body.dataset.phase,
+          headline: document.querySelector(".result-score")?.textContent || "",
+          solar: Boolean(document.getElementById("solar-svg")),
+        };
+      })()
+    `);
+    assert("a miss keeps the ascent overlay hidden and the starfield still", miss.ascentHidden && miss.phaseDuring !== "ascent" && miss.skyStill && miss.phase === "feedback" && miss.headline === "Landed among the stars" && !miss.solar, JSON.stringify(miss));
+
+    await page.evaluate(`document.getElementById("next-btn")?.click()`);
+    const hit = await page.evaluate(`
+      (async () => {
+        const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+        const catStart = Date.now();
+        while (document.body.dataset.phase !== "category" && Date.now() - catStart < 4000) await wait(40);
+        document.querySelector('.fuel[data-value="80"]').click();
+        const qStart = Date.now();
+        while (document.body.dataset.phase !== "question" && Date.now() - qStart < 5000) await wait(40);
+        return document.querySelector(".prompt")?.textContent || "";
+      })()
+    `);
+    const hitQuestion = QUESTIONS.find((row) => row.prompt === hit);
+    assert("ascent flow can resolve the live answer", Boolean(hitQuestion?.answer), hit);
+    const ascent = await page.evaluate(`
+      (async () => {
+        const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+        document.getElementById("answer-input").value = ${JSON.stringify(hitQuestion?.answer || "")};
+        document.getElementById("answer-form").requestSubmit();
+        const start = Date.now();
+        while (document.body.dataset.phase !== "ascent" && Date.now() - start < 2500) await wait(20);
+        await wait(280);
+        const overlay = document.getElementById("ascent");
+        const sky = document.getElementById("ascent-sky");
+        const rocket = document.getElementById("ascent-rocket");
+        const phaseSeen = Boolean(overlay && !overlay.classList.contains("hidden"));
+        const skyTransform = sky?.style.transform || "";
+        const rocketTransform = rocket?.style.transform || "";
+        const rocketBox = rocket?.getBoundingClientRect();
+        const laterStart = Date.now();
+        await wait(220);
+        const laterRocket = rocket?.getBoundingClientRect();
+        while (document.body.dataset.phase !== "feedback" && Date.now() - laterStart < 5000) await wait(40);
+        return {
+          phaseSeen,
+          skyTransform,
+          rocketTransform,
+          climbed: laterRocket && rocketBox ? laterRocket.top < rocketBox.top - 4 : false,
+          delta: document.getElementById("ascent-delta")?.textContent || "",
+          phase: document.body.dataset.phase,
+          headline: document.querySelector(".result-score")?.textContent || "",
+          overlayGone: document.getElementById("ascent")?.classList.contains("hidden") ?? false,
+        };
+      })()
+    `);
+    assert("a correct answer launches the vertical space-ascent", ascent.phaseSeen && /translate3d\(0(?:px)?,/.test(ascent.skyTransform) && /translate3d\(-50%/.test(ascent.rocketTransform), JSON.stringify(ascent));
+    assert("the ascent rocket climbs and the round result follows", ascent.climbed && ascent.phase === "feedback" && /^\+80/.test(ascent.headline) && ascent.overlayGone, JSON.stringify(ascent));
+    await page.close();
+  });
+} catch (error) {
+  assert("ascent and miss browser flow completes", false, error.message);
+} finally {
+  ascentServer.close();
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);
