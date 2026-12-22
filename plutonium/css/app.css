@@ -722,6 +722,14 @@ body[data-phase="spinning"] .eyebrow {
   line-height: 1.5;
 }
 
+.result-delta {
+  margin: -4px 0 10px;
+  color: var(--muted);
+  font-family: var(--hud);
+  font-size: 0.48rem;
+  letter-spacing: 0.06em;
+}
+
 .answer-line, .fact {
   margin: 0 0 8px;
   color: var(--muted);
@@ -1480,6 +1488,7 @@ body[data-phase="ascent"] .milestone {
   .rocket-spark, .pad-smoke, .pixel-flame, .pixel-smoke, .launchpad.rumbling, .launchpad.lifting,
   .launch-rocket-layer.fading, .milestone-banner, .ms-spark, .mic-btn.live, .ftue-ring,
   .ascent-sky, .ascent-rocket, .ascent-plume, .ascent, .ascent-planet, .ascent-planet-halo,
+  .ascent-continue, .ascent.holding .ascent-sky,
   .stage.focus-exit, .stage.result-enter,
   body.cockpit-return .topbar, body.cockpit-return .flight-deck, body.cockpit-return .radar, body.cockpit-return .fuel-tray,
   .reel-window.landed {
@@ -2003,6 +2012,15 @@ body.ftue-active[data-phase="results"] .fuel-tray { display: grid; }
   pointer-events: none;
 }
 
+.ascent.holding .ascent-sky {
+  animation: ascent-star-twinkle 1.6s steps(2, end) infinite;
+}
+
+@keyframes ascent-star-twinkle {
+  0%, 49% { opacity: 0.72; }
+  50%, 100% { opacity: 0.56; }
+}
+
 @keyframes ascent-enter {
   from { opacity: 0; }
   to { opacity: 1; }
@@ -2197,6 +2215,76 @@ body.ftue-active[data-phase="results"] .fuel-tray { display: grid; }
 .ascent-milestone .milestone-banner {
   margin: 0 auto;
   max-width: 280px;
+}
+
+.ascent.miss .ascent-delta {
+  color: var(--amber);
+}
+
+.ascent-miss strong {
+  font-size: 0.52rem;
+  line-height: 1.45;
+}
+
+.ascent-continue {
+  position: absolute;
+  left: 50%;
+  bottom: calc(16px + var(--safe-bottom));
+  z-index: 6;
+  width: min(240px, calc(100% - 48px));
+  min-height: 48px;
+  padding: 12px 10px;
+  border: 3px solid #fff8e7;
+  border-radius: 0;
+  background: var(--gold);
+  color: var(--ink);
+  font-family: var(--display);
+  font-size: 0.62rem;
+  letter-spacing: 0.08em;
+  box-shadow: 5px 5px 0 var(--shadow);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transform: translateX(-50%);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.ascent-continue.reveal {
+  animation: ascent-continue-in 280ms ease both;
+  pointer-events: auto;
+}
+
+.ascent-continue:active {
+  transform: translate(calc(-50% + 3px), 3px);
+  box-shadow: 2px 2px 0 var(--shadow);
+}
+
+.ascent-continue:disabled {
+  cursor: default;
+}
+
+@keyframes ascent-continue-in {
+  from { opacity: 0; transform: translate(-50%, 10px); }
+  to { opacity: 1; transform: translateX(-50%); }
+}
+
+@media (max-height: 700px) {
+  .ascent-continue {
+    bottom: calc(12px + var(--safe-bottom));
+    min-height: 44px;
+    padding: 10px 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ascent-planet.arrive {
+    opacity: 1;
+    transform: translate(-20%, 0);
+  }
+  .ascent-continue.reveal {
+    opacity: 1;
+    transform: translateX(-50%);
+  }
 }
 
 body.ascent-active .starfield {

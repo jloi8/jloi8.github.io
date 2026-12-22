@@ -197,7 +197,8 @@ assert("fuel selection auto-spins radar", /function placeBet[\s\S]*spinReel\(\)/
 assert("radar lock auto-starts the question", /function spinReel[\s\S]*startQuestion\(\)/.test(appSource));
 assert("verbose how-to copy is removed", !/auto-spins/.test(appSource) && !/20 seconds/.test(appSource) && !/A miss has no penalty/.test(appSource));
 assert("fuel cells omit checkmarks and X marks", !/result\.correct \? " ✓"/.test(appSource) && !/ " ×"/.test(appSource));
-assert("miss headline is Landed among the stars", appSource.includes("Landed among the stars"));
+assert("Landed among the stars lives on the intermediate miss screen", /function showAscentMiss/.test(appSource) && /Landed among the stars/.test(appSource) && /async function playMissDrift/.test(appSource));
+assert("miss result card uses a concise header instead of Landed among the stars", /function missResultHeadline/.test(appSource) && /TIME'S UP/.test(appSource) && /SKIPPED/.test(appSource) && /OUT OF RANGE/.test(appSource) && /result-delta/.test(appSource) && !/headline = result\.correct \? `\+\$\{result\.delta\}` : "Landed among the stars"/.test(appSource));
 assert("miss headline drops SIGNAL LOST and +0", !/SIGNAL LOST/.test(appSource) && !/SIGNAL LOST · \+0/.test(appSource) && !/Signal lost \+0/i.test(appSource));
 assert("start status is Ready for lift off", appSource.includes("Ready for lift off") && htmlSource.includes("Ready for lift off"));
 assert("score HUD uses integer state.score", /function renderScoreHud[\s\S]*state\.score/.test(appSource) && !/scoreLabel\.textContent = .*displayScore/.test(appSource));
@@ -427,14 +428,21 @@ assert("correct answers play the vertical space-ascent", /async function playAsc
 assert("ascent climb scales gently with the wager", /function ascentClimbMs/.test(appSource) && /900 \+ t \* 300/.test(appSource));
 assert("ascent holds on progress before the result card", /function ascentHoldMs/.test(appSource) && /milestone \? 900 : 650/.test(appSource) && /setAscentBeat\("hold"\)/.test(appSource));
 assert("ascent choreography lasts about 2.2 to 2.7 seconds", /function ascentDurationMs/.test(appSource) && /200 \+ ascentClimbMs\(wager\) \+ ascentHoldMs\(milestone\) \+ 350/.test(appSource));
+assert("checkpoint Continue button markup is present", /id="ascent-continue"/.test(htmlSource) && />CONTINUE</.test(htmlSource));
+assert("checkpoint ascent waits for Continue instead of auto-advancing", /waitForAscentContinue/.test(appSource) && /if \(milestone\) \{\s*const outcome = await waitForAscentContinue\(\)/.test(appSource) && /setAscentBeat\("checkpoint"\)/.test(appSource));
+assert("Continue accepts tap, Enter, and Space with a double-tap guard", /event\.key !== "Enter" && event\.key !== " "/.test(appSource) && /if \(locked \|\| state\.ascentAborted\) return/.test(appSource) && /hardwareClick\(\)/.test(appSource));
+assert("non-checkpoint ascent still auto-advances after the hold", /if \(milestone\) \{\s*const outcome = await waitForAscentContinue\(\)/.test(appSource) && /ascentHoldMs\(milestone\)/.test(appSource));
+assert("stopAscent cancels a pending Continue wait", /function stopAscent[\s\S]*cancelAscentContinue\("cancelled"\)/.test(appSource) && /function goHome[\s\S]*stopAscent\(\)/.test(appSource));
+assert("reduced motion still presents a checkpoint Continue", /if \(prefersReducedMotion\(\)\) \{\s*if \(!milestone\)/.test(appSource) && /waitForAscentContinue\(\)/.test(appSource));
 assert("question card fades out before the ascent stage", /async function fadeOutQuestionCard/.test(appSource) && /wait\(200\)/.test(appSource) && /focus-exit/.test(cssSource));
 assert("ascent starfield and rocket travel upward with the wager", /ascentSky\.style\.transform/.test(appSource) && /ascentRocket\.style\.transform/.test(appSource) && /skyShift/.test(appSource) && /rocketLift/.test(appSource));
 assert("ascent HUD shows counting score and next-planet progress", /→/.test(appSource) && /TO \$\{next\.name\.toUpperCase\(\)\}/.test(appSource) && /ascent-progress-label/.test(htmlSource));
 assert("ascent planets stay tastefully small", /export function ascentPlanetMarkup/.test(planetsSource) && /Saturn" \? 58 : 52/.test(planetsSource) && /max-width:\s*58px/.test(cssSource));
 assert("ascent crossfades into the result card", /ascent-crossfade/.test(appSource) && /classList\.add\("leaving"\)/.test(appSource) && /wait\(350\)/.test(appSource) && /\.ascent\.leaving/.test(cssSource));
 assert("confetti waits until the result transition settles", /await wait\(350\)[\s\S]*stopAscent\(\)[\s\S]*burstConfetti\(\)/.test(appSource));
-assert("misses skip the ascent and keep the starfield still", /else \{\s*state\.displayScore = state\.score;\s*\}/.test(appSource) && /Landed among the stars/.test(appSource));
-assert("reduced motion skips the ascent travel", /async function playAscent[\s\S]*prefersReducedMotion\(\)/.test(appSource));
+assert("misses play the intermediate drift with +0 and Landed among the stars", /async function playMissDrift/.test(appSource) && /showAscentMiss\(\)/.test(appSource) && /setAscentBeat\("miss"\)/.test(appSource) && /function missHoldMs/.test(appSource) && /1650/.test(appSource));
+assert("miss intermediate holds briefly before the result crossfade", /playMissDrift\(\{ from: before \}\)/.test(appSource) && /wait\(350\)/.test(appSource));
+assert("reduced motion skips the ascent travel on non-checkpoint hits", /async function playAscent[\s\S]*prefersReducedMotion\(\)/.test(appSource) && /if \(!milestone\) \{\s*state\.displayScore = to;/.test(appSource));
 assert("planet milestone can pop during the ascent hold", /showAscentMilestone/.test(appSource) && /showAscentPlanet/.test(appSource) && /ascent-milestone/.test(htmlSource) && /REACHED \$\{/.test(appSource));
 assert("finale flight uses ease-out rocket travel and a score ticker", /function playFinaleFlight/.test(appSource) && /function easeOutCubic/.test(appSource) && /function finaleDurationMs/.test(appSource) && /finale-score/.test(appSource) && /1100 \+ Math\.min\(1, value \/ 360\) \* 700/.test(appSource));
 assert("zero-score finale stays on Earth without a flight loop", /if \(target <= 0 \|\| prefersReducedMotion\(\)\)/.test(appSource));
@@ -1069,12 +1077,21 @@ async function enterQuestion(page) {
   `);
 }
 
-async function waitForFeedback(page) {
+async function waitForFeedback(page, typed = null) {
   return page.evaluate(`
     (async () => {
       const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      const typed = ${JSON.stringify(typed)};
+      if (typed !== null) {
+        const input = document.getElementById("answer-input");
+        if (input) input.value = typed;
+      }
       const start = Date.now();
-      while (document.body.dataset.phase !== "feedback" && Date.now() - start < 8000) await wait(40);
+      while (document.body.dataset.phase !== "feedback" && Date.now() - start < 8000) {
+        const cont = document.getElementById("ascent-continue");
+        if (cont && !cont.classList.contains("hidden") && !cont.disabled) cont.click();
+        await wait(40);
+      }
       const settleStart = Date.now();
       while (
         (!(document.getElementById("ascent")?.classList.contains("hidden") ?? true) || !document.getElementById("next-btn"))
@@ -1232,7 +1249,7 @@ try {
         const prompt = document.querySelector(".prompt")?.textContent || "";
         document.getElementById("skip-btn").click();
         const start = Date.now();
-        while (document.body.dataset.phase !== "feedback" && Date.now() - start < 4000) await wait(40);
+        while (document.body.dataset.phase !== "feedback" && Date.now() - start < 7000) await wait(40);
       })()
     `);
     await page.send("Page.reload", { ignoreCache: true });
@@ -1274,7 +1291,7 @@ const { port: httpPort } = server.address();
 const gameUrl = `http://127.0.0.1:${httpPort}/plutonium/`;
 try {
   await withChrome(async (debugPort) => {
-    const page = await openPage(debugPort, gameUrl, 900);
+    const page = await openPage(debugPort, gameUrl, 1600);
     await enterQuestion(page);
     const answer = await page.evaluate(`
       (() => {
@@ -1288,8 +1305,7 @@ try {
     const current = QUESTIONS.find((row) => row.prompt === prompt);
     assert("flow can resolve the live question answer", Boolean(current?.answer), prompt);
 
-    await page.evaluate(`document.getElementById("answer-input").value = ${JSON.stringify(current.answer)}`);
-    const correctFlow = await waitForFeedback(page);
+    const correctFlow = await waitForFeedback(page, current.answer);
     const scoreAfterCorrect = Number(String(correctFlow.score).split("/")[0].trim());
     assert("timer expiry with a correct typed answer auto-submits and scores points in the game", correctFlow.phase === "feedback" && scoreAfterCorrect === 40 && /^\+40/.test(correctFlow.headline), JSON.stringify(correctFlow));
 
@@ -1300,27 +1316,24 @@ try {
     const fuzzyQuestion = QUESTIONS.find((row) => row.prompt === fuzzyPrompt);
     const fuzzyGuess = fuzzyTypo(fuzzyQuestion);
     assert("flow can build a fuzzy guess", Boolean(fuzzyGuess), fuzzyPrompt);
-    await page.evaluate(`document.getElementById("answer-input").value = ${JSON.stringify(fuzzyGuess)}`);
-    const fuzzyFlow = await waitForFeedback(page);
+    const fuzzyFlow = await waitForFeedback(page, fuzzyGuess);
     const fuzzyScore = Number(String(fuzzyFlow.score).split("/")[0].trim());
     assert("timer expiry with a fuzzy typed answer auto-submits and scores points in the game", fuzzyFlow.phase === "feedback" && fuzzyScore === 40 && /^\+40/.test(fuzzyFlow.headline), JSON.stringify({ fuzzyGuess, fuzzyFlow }));
 
     await page.evaluate(`document.getElementById("next-btn")?.click()`);
     await new Promise((resolve) => setTimeout(resolve, 200));
     await enterQuestion(page);
-    await page.evaluate(`document.getElementById("answer-input").value = "definitely-wrong-answer"`);
-    const wrongFlow = await waitForFeedback(page);
+    const wrongFlow = await waitForFeedback(page, "definitely-wrong-answer");
     await page.evaluate(`document.querySelector(".primary-btn")?.click()`);
     const afterDouble = await page.evaluate(`document.body.dataset.phase`);
-    assert("timer expiry with a wrong typed answer auto-submits as wrong", wrongFlow.phase === "feedback" && wrongFlow.headline === "Landed among the stars", JSON.stringify(wrongFlow));
+    assert("timer expiry with a wrong typed answer auto-submits as wrong", wrongFlow.phase === "feedback" && wrongFlow.headline === "OUT OF RANGE" && !/Landed among the stars/.test(wrongFlow.headline), JSON.stringify(wrongFlow));
     assert("timer expiry does not double-submit after a wrong auto-submit", afterDouble === "feedback");
 
     await page.evaluate(`document.getElementById("next-btn")?.click()`);
     await new Promise((resolve) => setTimeout(resolve, 200));
     await enterQuestion(page);
-    await page.evaluate(`document.getElementById("answer-input").value = "   "`);
-    const blankFlow = await waitForFeedback(page);
-    assert("timer expiry with blank input treats it as a timeout/miss in the game", blankFlow.phase === "feedback" && blankFlow.headline === "Landed among the stars", JSON.stringify(blankFlow));
+    const blankFlow = await waitForFeedback(page, "   ");
+    assert("timer expiry with blank input treats it as a timeout/miss in the game", blankFlow.phase === "feedback" && blankFlow.headline === "TIME'S UP" && !/Landed among the stars/.test(blankFlow.headline), JSON.stringify(blankFlow));
     await page.close();
   });
 } catch (error) {
@@ -1458,7 +1471,11 @@ try {
       (async () => {
         const wait = (ms) => new Promise((r) => setTimeout(r, ms));
         const start = Date.now();
-        while (document.body.dataset.phase !== "feedback" && Date.now() - start < 9000) await wait(40);
+        while (document.body.dataset.phase !== "feedback" && Date.now() - start < 9000) {
+          const cont = document.getElementById("ascent-continue");
+          if (cont && !cont.classList.contains("hidden") && !cont.disabled) cont.click();
+          await wait(40);
+        }
         const next = document.getElementById("next-btn");
         const banner = document.querySelector(".milestone-banner strong")?.textContent || "";
         return {
@@ -1485,7 +1502,7 @@ try {
           while (document.body.dataset.phase !== "question" && Date.now() - qStart < 5000) await wait(40);
           document.getElementById("skip-btn")?.click();
           const fStart = Date.now();
-          while (document.body.dataset.phase !== "feedback" && Date.now() - fStart < 4000) await wait(40);
+          while (document.body.dataset.phase !== "feedback" && Date.now() - fStart < 7000) await wait(40);
         }
         document.getElementById("next-btn")?.click();
         const endStart = Date.now();
@@ -1561,25 +1578,39 @@ try {
         document.querySelector('.fuel[data-value="10"]').click();
         const qStart = Date.now();
         while (document.body.dataset.phase !== "question" && Date.now() - qStart < 5000) await wait(40);
-        const skyBefore = getComputedStyle(document.querySelector(".starfield")).transform;
         document.getElementById("skip-btn").click();
-        await wait(180);
-        const ascentHidden = document.getElementById("ascent")?.classList.contains("hidden") ?? true;
-        const phaseDuring = document.body.dataset.phase;
-        const skyDuring = getComputedStyle(document.querySelector(".starfield")).transform;
         const start = Date.now();
-        while (document.body.dataset.phase !== "feedback" && Date.now() - start < 4000) await wait(40);
+        while (document.body.dataset.phase !== "ascent" && Date.now() - start < 2500) await wait(20);
+        await wait(280);
+        const overlay = document.getElementById("ascent");
+        const missCopy = document.querySelector("#ascent-milestone .ascent-miss strong")?.textContent || "";
+        const delta = document.getElementById("ascent-delta")?.textContent || "";
+        const scoreLine = document.getElementById("ascent-score")?.textContent || "";
+        const rocketClimbing = document.getElementById("ascent-rocket")?.classList.contains("climbing") || false;
+        const continueHidden = document.getElementById("ascent-continue")?.classList.contains("hidden") ?? true;
+        const beat = overlay?.dataset.beat || "";
+        const holdStart = Date.now();
+        while (document.body.dataset.phase !== "feedback" && Date.now() - holdStart < 5000) await wait(40);
+        const fadeStart = Date.now();
+        while (!(document.getElementById("ascent")?.classList.contains("hidden")) && Date.now() - fadeStart < 1500) await wait(40);
         return {
-          ascentHidden,
-          phaseDuring,
-          skyStill: skyBefore === skyDuring,
+          overlayVisible: Boolean(overlay && !overlay.classList.contains("hidden") || beat === "miss"),
+          beat,
+          missCopy,
+          delta,
+          scoreLine,
+          rocketClimbing,
+          continueHidden,
           phase: document.body.dataset.phase,
           headline: document.querySelector(".result-score")?.textContent || "",
+          resultCopy: document.getElementById("stage")?.textContent || "",
+          plusZero: document.querySelector(".result-delta")?.textContent || "",
           solar: Boolean(document.getElementById("solar-svg")),
         };
       })()
     `);
-    assert("a miss keeps the ascent overlay hidden and the starfield still", miss.ascentHidden && miss.phaseDuring !== "ascent" && miss.skyStill && miss.phase === "feedback" && miss.headline === "Landed among the stars" && !miss.solar, JSON.stringify(miss));
+    assert("a skip enters the intermediate screen with +0 and Landed among the stars", miss.beat === "miss" && miss.missCopy === "Landed among the stars" && miss.delta === "+0" && /→/.test(miss.scoreLine) && !miss.rocketClimbing && miss.continueHidden, JSON.stringify(miss));
+    assert("the miss result card stays concise and omits Landed among the stars", miss.phase === "feedback" && miss.headline === "SKIPPED" && miss.plusZero === "+0 PTS" && !/Landed among the stars/.test(miss.resultCopy) && !miss.solar, JSON.stringify(miss));
 
     await page.evaluate(`document.getElementById("next-btn")?.click()`);
     const hit = await page.evaluate(`
@@ -1587,7 +1618,7 @@ try {
         const wait = (ms) => new Promise((r) => setTimeout(r, ms));
         const catStart = Date.now();
         while (document.body.dataset.phase !== "category" && Date.now() - catStart < 4000) await wait(40);
-        document.querySelector('.fuel[data-value="80"]').click();
+        document.querySelector('.fuel[data-value="40"]').click();
         const qStart = Date.now();
         while (document.body.dataset.phase !== "question" && Date.now() - qStart < 5000) await wait(40);
         return document.querySelector(".prompt")?.textContent || "";
@@ -1616,6 +1647,7 @@ try {
         const holdStart = Date.now();
         while (document.getElementById("ascent")?.dataset.beat !== "hold" && Date.now() - holdStart < 2500) await wait(20);
         const holdBeat = document.getElementById("ascent")?.dataset.beat || "";
+        const continueHidden = document.getElementById("ascent-continue")?.classList.contains("hidden") ?? true;
         const hud = document.querySelector(".ascent-hud")?.getBoundingClientRect();
         const planet = document.getElementById("ascent-planet");
         const planetBox = planet && !planet.classList.contains("hidden") ? planet.getBoundingClientRect() : null;
@@ -1632,6 +1664,7 @@ try {
           rocketTransform,
           climbed: laterRocket && rocketBox ? laterRocket.top < rocketBox.top - 4 : false,
           holdBeat,
+          continueHidden,
           progress,
           scoreLine,
           planetWidth: planetBox?.width || 0,
@@ -1646,15 +1679,388 @@ try {
       })()
     `);
     assert("a correct answer launches the vertical space-ascent", ascent.phaseSeen && /translate3d\(0(?:px)?,/.test(ascent.skyTransform) && /translate3d\(-50%/.test(ascent.rocketTransform), JSON.stringify(ascent));
-    assert("the ascent rocket climbs and the round result follows", ascent.climbed && ascent.phase === "feedback" && /^\+80/.test(ascent.headline) && ascent.overlayGone, JSON.stringify(ascent));
-    assert("ascent hold shows progress and a compact milestone planet", ascent.holdBeat === "hold" && /→/.test(ascent.scoreLine) && /TO /.test(ascent.progress) && ascent.planetWidth >= 44 && ascent.planetWidth <= 58, JSON.stringify(ascent));
-    assert("ascent HUD, planet, and rocket stay clear of each other", !ascent.hudPlanetOverlap && !ascent.hudRocketOverlap && !ascent.planetRocketOverlap, JSON.stringify(ascent));
+    assert("the ascent rocket climbs and the round result follows", ascent.climbed && ascent.phase === "feedback" && /^\+40/.test(ascent.headline) && ascent.overlayGone, JSON.stringify(ascent));
+    assert("a non-checkpoint hit auto-advances without a Continue button", ascent.continueHidden && ascent.phase === "feedback" && ascent.overlayGone, JSON.stringify(ascent));
+    assert("ascent hold shows progress toward the next planet", ascent.holdBeat === "hold" && /→/.test(ascent.scoreLine) && /TO /.test(ascent.progress), JSON.stringify(ascent));
+    assert("ascent HUD and rocket stay clear of each other", !ascent.hudRocketOverlap, JSON.stringify(ascent));
     await page.close();
   });
 } catch (error) {
   assert("ascent and miss browser flow completes", false, error.message);
 } finally {
   ascentServer.close();
+}
+
+console.log("\n== Checkpoint Continue browser flow ==");
+const checkpointServer = await startStaticServer();
+const { port: checkpointHttpPort } = checkpointServer.address();
+const checkpointUrl = `http://127.0.0.1:${checkpointHttpPort}/plutonium/`;
+
+async function reachCheckpoint(page, wager = "80") {
+  return page.evaluate(`
+    (async () => {
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      document.getElementById("liftoff-btn")?.click();
+      const start = Date.now();
+      while (document.body.dataset.phase !== "category" && Date.now() - start < 4000) await wait(40);
+      document.getElementById("ftue-skip")?.click();
+      document.querySelector('.fuel[data-value="${wager}"]')?.click();
+      const qStart = Date.now();
+      while (document.body.dataset.phase !== "question" && Date.now() - qStart < 5000) await wait(40);
+      return document.querySelector(".prompt")?.textContent || "";
+    })()
+  `);
+}
+
+try {
+  await withChrome(async (debugPort) => {
+    const viewports = [
+      { width: 390, height: 664, mobile: true },
+      { width: 390, height: 844, mobile: true },
+      { width: 375, height: 667, mobile: true },
+      { width: 1280, height: 800, mobile: false },
+    ];
+
+    for (const viewport of viewports) {
+      const page = await openPage(debugPort, checkpointUrl, 20000);
+      await page.send("Emulation.setDeviceMetricsOverride", {
+        width: viewport.width,
+        height: viewport.height,
+        deviceScaleFactor: viewport.mobile ? 2 : 1,
+        mobile: viewport.mobile,
+      });
+      await page.evaluate(`localStorage.clear()`);
+      await page.send("Page.reload", { ignoreCache: true });
+      await new Promise((resolve) => setTimeout(resolve, 350));
+      const prompt = await reachCheckpoint(page, "80");
+      const question = QUESTIONS.find((row) => row.prompt === prompt);
+      assert(`checkpoint flow can resolve the live answer at ${viewport.width}x${viewport.height}`, Boolean(question?.answer), prompt);
+      const layout = await page.evaluate(`
+        (async () => {
+          const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+          document.getElementById("answer-input").value = ${JSON.stringify(question?.answer || "")};
+          document.getElementById("answer-form").requestSubmit();
+          const start = Date.now();
+          while (document.getElementById("ascent")?.dataset.beat !== "checkpoint" && Date.now() - start < 5000) await wait(20);
+          await wait(360);
+          const overlay = document.getElementById("ascent");
+          const btn = document.getElementById("ascent-continue");
+          const hud = document.querySelector(".ascent-hud");
+          const planet = document.getElementById("ascent-planet");
+          const rocket = document.getElementById("ascent-rocket");
+          const banner = document.querySelector("#ascent-milestone .milestone-banner strong");
+          const box = (node) => node?.getBoundingClientRect();
+          const inside = (rect) => Boolean(rect && rect.top >= -0.5 && rect.left >= -0.5 && rect.bottom <= window.innerHeight + 0.5 && rect.right <= window.innerWidth + 0.5 && rect.width > 0 && rect.height > 0);
+          const overlap = (a, b) => Boolean(a && b && a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top);
+          const hudBox = box(hud);
+          const planetBox = planet && !planet.classList.contains("hidden") ? box(planet) : null;
+          const rocketBox = box(rocket);
+          const bannerBox = box(document.querySelector("#ascent-milestone .milestone-banner"));
+          const btnBox = box(btn);
+          const rocketTopBefore = rocketBox?.top || 0;
+          await wait(420);
+          const rocketTopAfter = rocket?.getBoundingClientRect().top || 0;
+          return {
+            phase: document.body.dataset.phase,
+            beat: overlay?.dataset.beat || "",
+            waiting: overlay?.classList.contains("waiting") || false,
+            overlayVisible: Boolean(overlay && !overlay.classList.contains("hidden")),
+            banner: banner?.textContent || "",
+            continueLabel: btn?.textContent || "",
+            continueVisible: Boolean(btn && !btn.classList.contains("hidden")),
+            stillAscent: document.body.dataset.phase === "ascent",
+            hudInside: inside(hudBox),
+            planetInside: inside(planetBox),
+            rocketInside: inside(rocketBox),
+            bannerInside: inside(bannerBox),
+            continueInside: inside(btnBox),
+            hudPlanet: overlap(hudBox, planetBox),
+            hudRocket: overlap(hudBox, rocketBox),
+            hudBanner: overlap(hudBox, bannerBox),
+            hudContinue: overlap(hudBox, btnBox),
+            planetRocket: overlap(planetBox, rocketBox),
+            planetBanner: overlap(planetBox, bannerBox),
+            planetContinue: overlap(planetBox, btnBox),
+            rocketBanner: overlap(rocketBox, bannerBox),
+            rocketContinue: overlap(rocketBox, btnBox),
+            bannerContinue: overlap(bannerBox, btnBox),
+            planetWidth: planetBox?.width || 0,
+            rocketHover: Math.abs(rocketTopAfter - rocketTopBefore) >= 0.5,
+            continueBottom: btnBox?.bottom || 0,
+            vh: window.innerHeight,
+            vw: window.innerWidth,
+          };
+        })()
+      `);
+      const noOverlap = !layout.hudPlanet && !layout.hudRocket && !layout.hudBanner && !layout.hudContinue
+        && !layout.planetRocket && !layout.planetBanner && !layout.planetContinue
+        && !layout.rocketBanner && !layout.rocketContinue && !layout.bannerContinue;
+      assert(
+        `checkpoint Continue layout stays clear at ${viewport.width}x${viewport.height}`,
+        layout.phase === "ascent" && layout.beat === "checkpoint" && layout.waiting && layout.overlayVisible
+          && layout.banner === "REACHED MARS!" && layout.continueLabel === "CONTINUE" && layout.continueVisible && layout.stillAscent
+          && layout.hudInside && layout.planetInside && layout.rocketInside && layout.bannerInside && layout.continueInside
+          && noOverlap && layout.planetWidth >= 44 && layout.planetWidth <= 58,
+        JSON.stringify(layout),
+      );
+      await page.close();
+    }
+
+    const page = await openPage(debugPort, checkpointUrl, 20000);
+    await page.send("Emulation.setDeviceMetricsOverride", {
+      width: 390,
+      height: 844,
+      deviceScaleFactor: 2,
+      mobile: true,
+    });
+    await page.evaluate(`localStorage.clear()`);
+    await page.send("Page.reload", { ignoreCache: true });
+    await new Promise((resolve) => setTimeout(resolve, 350));
+    const prompt = await reachCheckpoint(page, "80");
+    const question = QUESTIONS.find((row) => row.prompt === prompt);
+    assert("checkpoint continue flow can resolve the live answer", Boolean(question?.answer), prompt);
+    const paused = await page.evaluate(`
+      (async () => {
+        const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+        document.getElementById("answer-input").value = ${JSON.stringify(question?.answer || "")};
+        document.getElementById("answer-form").requestSubmit();
+        const start = Date.now();
+        while (document.getElementById("ascent")?.dataset.beat !== "checkpoint" && Date.now() - start < 5000) await wait(20);
+        await wait(1200);
+        return {
+          phase: document.body.dataset.phase,
+          beat: document.getElementById("ascent")?.dataset.beat || "",
+          continueVisible: !(document.getElementById("ascent-continue")?.classList.contains("hidden") ?? true),
+          banner: document.querySelector("#ascent-milestone .milestone-banner strong")?.textContent || "",
+          cruising: document.getElementById("ascent-rocket")?.classList.contains("cruising") || false,
+        };
+      })()
+    `);
+    assert("checkpoint ascent pauses on Continue instead of auto-advancing", paused.phase === "ascent" && paused.beat === "checkpoint" && paused.continueVisible && paused.banner === "REACHED MARS!" && paused.cruising, JSON.stringify(paused));
+
+    const continued = await page.evaluate(`
+      (async () => {
+        const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+        const btn = document.getElementById("ascent-continue");
+        btn.click();
+        btn.click();
+        const start = Date.now();
+        while (document.body.dataset.phase !== "feedback" && Date.now() - start < 4000) await wait(40);
+        const fadeStart = Date.now();
+        while (!(document.getElementById("ascent")?.classList.contains("hidden")) && Date.now() - fadeStart < 1500) await wait(40);
+        return {
+          phase: document.body.dataset.phase,
+          headline: document.querySelector(".result-score")?.textContent || "",
+          overlayGone: document.getElementById("ascent")?.classList.contains("hidden") ?? false,
+          continueHidden: document.getElementById("ascent-continue")?.classList.contains("hidden") ?? false,
+          nextEnabled: Boolean(document.getElementById("next-btn")) && !document.getElementById("next-btn").disabled,
+        };
+      })()
+    `);
+    assert("Continue advances the checkpoint into the result card", continued.phase === "feedback" && /^\+80/.test(continued.headline) && continued.overlayGone && continued.continueHidden && continued.nextEnabled, JSON.stringify(continued));
+    await page.close();
+
+    const keyPage = await openPage(debugPort, checkpointUrl, 20000);
+    await keyPage.send("Emulation.setDeviceMetricsOverride", {
+      width: 390,
+      height: 844,
+      deviceScaleFactor: 2,
+      mobile: true,
+    });
+    await keyPage.evaluate(`localStorage.clear()`);
+    await keyPage.send("Page.reload", { ignoreCache: true });
+    await new Promise((resolve) => setTimeout(resolve, 350));
+    const keyPrompt = await reachCheckpoint(keyPage, "80");
+    const keyQuestion = QUESTIONS.find((row) => row.prompt === keyPrompt);
+    assert("checkpoint keyboard flow can resolve the live answer", Boolean(keyQuestion?.answer), keyPrompt);
+    const keyed = await keyPage.evaluate(`
+      (async () => {
+        const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+        document.getElementById("answer-input").value = ${JSON.stringify(keyQuestion?.answer || "")};
+        document.getElementById("answer-form").requestSubmit();
+        const start = Date.now();
+        while (document.getElementById("ascent")?.dataset.beat !== "checkpoint" && Date.now() - start < 5000) await wait(20);
+        document.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+        const done = Date.now();
+        while (document.body.dataset.phase !== "feedback" && Date.now() - done < 4000) await wait(40);
+        return {
+          phase: document.body.dataset.phase,
+          headline: document.querySelector(".result-score")?.textContent || "",
+        };
+      })()
+    `);
+    assert("Enter continues from the checkpoint celebration", keyed.phase === "feedback" && /^\+80/.test(keyed.headline), JSON.stringify(keyed));
+    await keyPage.close();
+
+    const cleanupPage = await openPage(debugPort, checkpointUrl, 20000);
+    await cleanupPage.send("Emulation.setDeviceMetricsOverride", {
+      width: 390,
+      height: 844,
+      deviceScaleFactor: 2,
+      mobile: true,
+    });
+    await cleanupPage.evaluate(`localStorage.clear()`);
+    await cleanupPage.send("Page.reload", { ignoreCache: true });
+    await new Promise((resolve) => setTimeout(resolve, 350));
+    const cleanupPrompt = await reachCheckpoint(cleanupPage, "80");
+    const cleanupQuestion = QUESTIONS.find((row) => row.prompt === cleanupPrompt);
+    assert("checkpoint cleanup flow can resolve the live answer", Boolean(cleanupQuestion?.answer), cleanupPrompt);
+    const cleaned = await cleanupPage.evaluate(`
+      (async () => {
+        const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+        document.getElementById("answer-input").value = ${JSON.stringify(cleanupQuestion?.answer || "")};
+        document.getElementById("answer-form").requestSubmit();
+        const start = Date.now();
+        while (document.getElementById("ascent")?.dataset.beat !== "checkpoint" && Date.now() - start < 5000) await wait(20);
+        document.getElementById("home-logo")?.click();
+        const settle = Date.now();
+        while (document.body.dataset.phase === "ascent" && Date.now() - settle < 2500) await wait(40);
+        const overlayHidden = document.getElementById("ascent")?.classList.contains("hidden") ?? false;
+        const continueHidden = document.getElementById("ascent-continue")?.classList.contains("hidden") ?? false;
+        const phase = document.body.dataset.phase;
+        const next = document.getElementById("next-btn");
+        next?.click();
+        const catStart = Date.now();
+        while (document.body.dataset.phase !== "category" && Date.now() - catStart < 4000) await wait(40);
+        return {
+          overlayHidden,
+          continueHidden,
+          phaseAfterHome: phase,
+          recovered: document.body.dataset.phase === "category" || document.body.dataset.phase === "feedback",
+          phase: document.body.dataset.phase,
+        };
+      })()
+    `);
+    assert("leaving a checkpoint wait cleans up Continue and never sticks", cleaned.overlayHidden && cleaned.continueHidden && cleaned.phaseAfterHome !== "ascent" && cleaned.recovered, JSON.stringify(cleaned));
+    await cleanupPage.close();
+
+    const motionPage = await openPage(debugPort, checkpointUrl, 20000);
+    await motionPage.send("Emulation.setDeviceMetricsOverride", {
+      width: 390,
+      height: 844,
+      deviceScaleFactor: 2,
+      mobile: true,
+    });
+    await motionPage.send("Emulation.setEmulatedMedia", {
+      features: [{ name: "prefers-reduced-motion", value: "reduce" }],
+    });
+    await motionPage.evaluate(`localStorage.clear()`);
+    await motionPage.send("Page.reload", { ignoreCache: true });
+    await new Promise((resolve) => setTimeout(resolve, 350));
+    const motionPrompt = await reachCheckpoint(motionPage, "80");
+    const motionQuestion = QUESTIONS.find((row) => row.prompt === motionPrompt);
+    assert("reduced-motion checkpoint flow can resolve the live answer", Boolean(motionQuestion?.answer), motionPrompt);
+    const reduced = await motionPage.evaluate(`
+      (async () => {
+        const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+        document.getElementById("answer-input").value = ${JSON.stringify(motionQuestion?.answer || "")};
+        document.getElementById("answer-form").requestSubmit();
+        const start = Date.now();
+        while (document.getElementById("ascent")?.dataset.beat !== "checkpoint" && Date.now() - start < 4000) await wait(20);
+        const btn = document.getElementById("ascent-continue");
+        const planet = document.getElementById("ascent-planet");
+        const snapshot = {
+          phase: document.body.dataset.phase,
+          beat: document.getElementById("ascent")?.dataset.beat || "",
+          banner: document.querySelector("#ascent-milestone .milestone-banner strong")?.textContent || "",
+          continueVisible: Boolean(btn && !btn.classList.contains("hidden")),
+          planetVisible: Boolean(planet && !planet.classList.contains("hidden")),
+          reduced: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+        };
+        btn?.click();
+        const done = Date.now();
+        while (document.body.dataset.phase !== "feedback" && Date.now() - done < 4000) await wait(40);
+        return {
+          ...snapshot,
+          afterPhase: document.body.dataset.phase,
+          headline: document.querySelector(".result-score")?.textContent || "",
+        };
+      })()
+    `);
+    assert("reduced motion still shows the checkpoint and Continue", reduced.reduced && reduced.phase === "ascent" && reduced.continueVisible && reduced.planetVisible && reduced.banner === "REACHED MARS!", JSON.stringify(reduced));
+    assert("reduced-motion Continue still reaches the result card", reduced.afterPhase === "feedback" && /^\+80/.test(reduced.headline), JSON.stringify(reduced));
+    await motionPage.close();
+  });
+} catch (error) {
+  assert("checkpoint Continue browser flow completes", false, error.message);
+} finally {
+  checkpointServer.close();
+}
+
+console.log("\n== Miss intermediate layout ==");
+const missServer = await startStaticServer();
+const { port: missHttpPort } = missServer.address();
+const missUrl = `http://127.0.0.1:${missHttpPort}/plutonium/`;
+try {
+  await withChrome(async (debugPort) => {
+    const viewports = [
+      { width: 390, height: 664, mobile: true },
+      { width: 390, height: 844, mobile: true },
+      { width: 375, height: 667, mobile: true },
+      { width: 1280, height: 800, mobile: false },
+    ];
+    for (const viewport of viewports) {
+      const page = await openPage(debugPort, missUrl, 20000);
+      await page.send("Emulation.setDeviceMetricsOverride", {
+        width: viewport.width,
+        height: viewport.height,
+        deviceScaleFactor: viewport.mobile ? 2 : 1,
+        mobile: viewport.mobile,
+      });
+      await page.evaluate(`localStorage.clear()`);
+      await page.send("Page.reload", { ignoreCache: true });
+      await new Promise((resolve) => setTimeout(resolve, 350));
+      const layout = await page.evaluate(`
+        (async () => {
+          const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+          document.getElementById("liftoff-btn")?.click();
+          const start = Date.now();
+          while (document.body.dataset.phase !== "category" && Date.now() - start < 4000) await wait(40);
+          document.getElementById("ftue-skip")?.click();
+          document.querySelector('.fuel[data-value="10"]')?.click();
+          const qStart = Date.now();
+          while (document.body.dataset.phase !== "question" && Date.now() - qStart < 5000) await wait(40);
+          document.getElementById("skip-btn")?.click();
+          const missStart = Date.now();
+          while (document.getElementById("ascent")?.dataset.beat !== "miss" && Date.now() - missStart < 4000) await wait(20);
+          await wait(220);
+          const box = (node) => node?.getBoundingClientRect();
+          const inside = (rect) => Boolean(rect && rect.top >= -0.5 && rect.left >= -0.5 && rect.bottom <= window.innerHeight + 0.5 && rect.right <= window.innerWidth + 0.5 && rect.width > 0 && rect.height > 0);
+          const overlap = (a, b) => Boolean(a && b && a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top);
+          const hudBox = box(document.querySelector(".ascent-hud"));
+          const rocketBox = box(document.getElementById("ascent-rocket"));
+          const bannerBox = box(document.querySelector("#ascent-milestone .ascent-miss"));
+          const continueBtn = document.getElementById("ascent-continue");
+          return {
+            phase: document.body.dataset.phase,
+            beat: document.getElementById("ascent")?.dataset.beat || "",
+            delta: document.getElementById("ascent-delta")?.textContent || "",
+            copy: document.querySelector("#ascent-milestone .ascent-miss strong")?.textContent || "",
+            continueHidden: continueBtn?.classList.contains("hidden") ?? true,
+            hudInside: inside(hudBox),
+            rocketInside: inside(rocketBox),
+            bannerInside: inside(bannerBox),
+            hudRocket: overlap(hudBox, rocketBox),
+            hudBanner: overlap(hudBox, bannerBox),
+            rocketBanner: overlap(rocketBox, bannerBox),
+            scoreLine: document.getElementById("ascent-score")?.textContent || "",
+          };
+        })()
+      `);
+      assert(
+        `miss intermediate layout stays clear at ${viewport.width}x${viewport.height}`,
+        layout.phase === "ascent" && layout.beat === "miss" && layout.delta === "+0" && layout.copy === "Landed among the stars"
+          && layout.continueHidden && layout.hudInside && layout.rocketInside && layout.bannerInside
+          && !layout.hudRocket && !layout.hudBanner && !layout.rocketBanner && /0 → 0/.test(layout.scoreLine),
+        JSON.stringify(layout),
+      );
+      await page.close();
+    }
+  });
+} catch (error) {
+  assert("miss intermediate layout completes", false, error.message);
+} finally {
+  missServer.close();
 }
 
 console.log("\n== Focus keyboard visualViewport layout ==");

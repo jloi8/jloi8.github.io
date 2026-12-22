@@ -119,6 +119,7 @@ const els = {
   ascentProgressFill: document.getElementById("ascent-progress-fill"),
   ascentProgressLabel: document.getElementById("ascent-progress-label"),
   ascentMilestone: document.getElementById("ascent-milestone"),
+  ascentContinue: document.getElementById("ascent-continue"),
 };
 
 const state = {
@@ -155,6 +156,9 @@ const state = {
   listening: false,
   toastTimer: null,
   ascentAnim: null,
+  ascentAborted: false,
+  ascentFrameResolve: null,
+  ascentContinue: null,
   finaleAnim: null,
 };
 
@@ -322,18 +326,149 @@ function renderAscentHud(from, shown, wager) {
   if (els.ascentProgressLabel) els.ascentProgressLabel.textContent = progress.label;
 }
 
+function missHoldMs() {
+  return prefersReducedMotion() ? 1200 : 1650;
+}
+
+function missResultHeadline(result) {
+  const typed = String(result?.typed || "");
+  if (typed && typed !== "(timeout)" && typed !== "(skipped)") return "OUT OF RANGE";
+  if (result?.timedOut || typed === "(timeout)") return "TIME'S UP";
+  return "SKIPPED";
+}
+
+function showAscentMiss() {
+  if (!els.ascentMilestone) return;
+  els.ascentMilestone.innerHTML = `
+    <div class="milestone-banner ascent-miss">
+      <div class="milestone-copy">
+        <span>+0</span>
+        <strong>Landed among the stars</strong>
+      </div>
+      <i class="ms-spark s1" aria-hidden="true"></i>
+      <i class="ms-spark s2" aria-hidden="true"></i>
+      <i class="ms-spark s3" aria-hidden="true"></i>
+    </div>
+  `;
+  els.ascentMilestone.classList.remove("hidden");
+}
+
 function finaleDurationMs(score) {
   const value = Math.max(0, Number(score) || 0);
   if (value <= 0) return 0;
   return Math.round(1100 + Math.min(1, value / 360) * 700);
 }
 
+function hideAscentContinue() {
+  const btn = els.ascentContinue;
+  if (!btn) return;
+  btn.classList.add("hidden");
+  btn.classList.remove("reveal");
+  btn.disabled = false;
+  btn.setAttribute("aria-hidden", "true");
+}
+
+function cancelAscentContinue(result = "cancelled") {
+  const pending = state.ascentContinue;
+  state.ascentContinue = null;
+  pending?.cleanup();
+  hideAscentContinue();
+  pending?.resolve(result);
+}
+
+function revealAscentContinue() {
+  const btn = els.ascentContinue;
+  if (!btn) return;
+  btn.disabled = false;
+  btn.classList.remove("hidden");
+  btn.classList.add("reveal");
+  btn.setAttribute("aria-hidden", "false");
+  try {
+    btn.focus({ preventScroll: true });
+  } catch {
+    btn.focus();
+  }
+}
+
+function waitForAscentContinue() {
+  cancelAscentContinue("cancelled");
+  if (state.ascentAborted) return Promise.resolve("cancelled");
+  revealAscentContinue();
+  setAscentBeat("checkpoint");
+  els.ascent?.classList.add("waiting");
+  return new Promise((resolve) => {
+    let locked = false;
+    const finish = () => {
+      if (locked || state.ascentAborted) return;
+      locked = true;
+      if (els.ascentContinue) els.ascentContinue.disabled = true;
+      unlockAudio();
+      hardwareClick();
+      cancelAscentContinue("continue");
+    };
+    const onClick = (event) => {
+      event.preventDefault();
+      finish();
+    };
+    const onKey = (event) => {
+      if (event.key !== "Enter" && event.key !== " ") return;
+      if (event.repeat) return;
+      event.preventDefault();
+      finish();
+    };
+    els.ascentContinue?.addEventListener("click", onClick);
+    document.addEventListener("keydown", onKey);
+    state.ascentContinue = {
+      resolve,
+      cleanup() {
+        els.ascentContinue?.removeEventListener("click", onClick);
+        document.removeEventListener("keydown", onKey);
+      },
+    };
+  });
+}
+
+function runAscentTween(duration, onFrame) {
+  return new Promise((resolve) => {
+    if (state.ascentAborted) {
+      resolve(false);
+      return;
+    }
+    const start = performance.now();
+    const finish = (ok) => {
+      if (state.ascentFrameResolve === finish) state.ascentFrameResolve = null;
+      resolve(ok);
+    };
+    state.ascentFrameResolve = finish;
+    const step = (now) => {
+      if (state.ascentAborted) {
+        state.ascentAnim = null;
+        finish(false);
+        return;
+      }
+      const t = duration <= 0 ? 1 : Math.min(1, (now - start) / duration);
+      onFrame(t);
+      if (t < 1) state.ascentAnim = requestAnimationFrame(step);
+      else {
+        state.ascentAnim = null;
+        finish(true);
+      }
+    };
+    state.ascentAnim = requestAnimationFrame(step);
+  });
+}
+
 function stopAscent() {
+  state.ascentAborted = true;
   if (state.ascentAnim) cancelAnimationFrame(state.ascentAnim);
   state.ascentAnim = null;
+  const frameResolve = state.ascentFrameResolve;
+  state.ascentFrameResolve = null;
+  frameResolve?.(false);
+  cancelAscentContinue("cancelled");
   document.body.classList.remove("ascent-active", "ascent-crossfade");
   els.ascent?.classList.add("hidden");
-  els.ascent?.classList.remove("leaving", "entering", "holding");
+  els.ascent?.classList.remove("leaving", "entering", "holding", "waiting", "miss");
   els.ascent?.setAttribute("aria-hidden", "true");
   setAscentBeat("idle");
   if (els.ascentSky) els.ascentSky.style.transform = "";
@@ -436,81 +571,121 @@ async function fadeOutQuestionCard() {
   await wait(200);
 }
 
-async function playAscent({ from, to, wager, milestone }) {
-  stopAscent();
-  if (prefersReducedMotion()) {
-    state.displayScore = to;
-    return;
-  }
-  if (!els.ascent || !els.ascentRocket) {
-    state.displayScore = to;
-    return;
-  }
-
-  const climbMs = ascentClimbMs(wager);
-  const holdMs = ascentHoldMs(milestone);
-  const climb = Math.max(0.16, Math.min(1, (Number(wager) - 10) / 70));
-  const skyTravel = 70 + climb * 90;
-  const rocketTravel = 16 + climb * 12;
+function presentAscentStage({ from, to, wager, climbing }) {
   els.ascentRocket.innerHTML = ascentRocketMarkup();
-  els.ascentRocket.classList.add("climbing");
-  renderAscentHud(from, from, wager);
-  els.ascent.classList.remove("hidden", "leaving", "holding");
+  els.ascentRocket.classList.toggle("climbing", climbing);
+  els.ascentRocket.classList.toggle("cruising", !climbing);
+  renderAscentHud(from, climbing ? from : to, wager);
+  els.ascent.classList.remove("hidden", "leaving", "holding", "waiting", "miss");
   els.ascent.classList.add("entering");
   els.ascent.setAttribute("aria-hidden", "false");
   document.body.classList.add("ascent-active");
   setPhase("ascent");
-  setAscentBeat("climb");
+}
 
-  await new Promise((resolve) => {
-    const start = performance.now();
-    const step = (now) => {
-      const t = Math.min(1, (now - start) / climbMs);
-      const eased = 1 - (1 - t) ** 2;
-      const skyShift = eased * skyTravel;
-      const rocketLift = eased * rocketTravel;
-      els.ascentSky.style.transform = `translate3d(0, ${skyShift}vh, 0)`;
-      els.ascentRocket.style.transform = `translate3d(-50%, ${-rocketLift}vh, 0)`;
-      renderAscentHud(from, from + (to - from) * eased, wager);
-      if (t < 1) state.ascentAnim = requestAnimationFrame(step);
-      else {
-        state.ascentAnim = null;
-        resolve();
-      }
-    };
-    state.ascentAnim = requestAnimationFrame(step);
-  });
-
+async function holdAscentCheckpoint(milestone) {
   setAscentBeat("hold");
   els.ascent.classList.add("holding");
   els.ascentRocket.classList.remove("climbing");
   els.ascentRocket.classList.add("cruising");
-  renderAscentHud(from, to, wager);
   if (milestone) {
     showAscentPlanet(milestone);
     showAscentMilestone(milestone);
     playFanfare();
   }
+}
 
-  await new Promise((resolve) => {
-    const start = performance.now();
-    const skyStart = skyTravel;
-    const step = (now) => {
-      const t = Math.min(1, (now - start) / holdMs);
-      const eased = easeOutCubic(t);
-      const skyShift = skyStart + eased * 8;
-      els.ascentSky.style.transform = `translate3d(0, ${skyShift}vh, 0)`;
-      if (t < 1) state.ascentAnim = requestAnimationFrame(step);
-      else {
-        state.ascentAnim = null;
-        resolve();
-      }
-    };
-    state.ascentAnim = requestAnimationFrame(step);
+async function playAscent({ from, to, wager, milestone }) {
+  stopAscent();
+  state.ascentAborted = false;
+  if (!els.ascent || !els.ascentRocket) {
+    state.displayScore = to;
+    return "done";
+  }
+
+  const climb = Math.max(0.16, Math.min(1, (Number(wager) - 10) / 70));
+  const skyTravel = 70 + climb * 90;
+  const rocketTravel = 16 + climb * 12;
+
+  if (prefersReducedMotion()) {
+    if (!milestone) {
+      state.displayScore = to;
+      return "done";
+    }
+    presentAscentStage({ from, to, wager, climbing: false });
+    els.ascentSky.style.transform = `translate3d(0, ${skyTravel + 8}vh, 0)`;
+    els.ascentRocket.style.transform = `translate3d(-50%, ${-rocketTravel}vh, 0)`;
+    await holdAscentCheckpoint(milestone);
+    renderAscentHud(from, to, wager);
+    const outcome = await waitForAscentContinue();
+    if (outcome !== "continue" || state.ascentAborted) return "cancelled";
+    setAscentBeat("crossfade");
+    state.displayScore = to;
+    return "done";
+  }
+
+  const climbMs = ascentClimbMs(wager);
+  const holdMs = ascentHoldMs(milestone);
+  presentAscentStage({ from, to, wager, climbing: true });
+  setAscentBeat("climb");
+
+  const climbed = await runAscentTween(climbMs, (t) => {
+    const eased = 1 - (1 - t) ** 2;
+    const skyShift = eased * skyTravel;
+    const rocketLift = eased * rocketTravel;
+    els.ascentSky.style.transform = `translate3d(0, ${skyShift}vh, 0)`;
+    els.ascentRocket.style.transform = `translate3d(-50%, ${-rocketLift}vh, 0)`;
+    renderAscentHud(from, from + (to - from) * eased, wager);
   });
+  if (!climbed || state.ascentAborted) return "cancelled";
+
+  await holdAscentCheckpoint(milestone);
+  renderAscentHud(from, to, wager);
+
+  const held = await runAscentTween(holdMs, (t) => {
+    const eased = easeOutCubic(t);
+    const skyShift = skyTravel + eased * 8;
+    els.ascentSky.style.transform = `translate3d(0, ${skyShift}vh, 0)`;
+  });
+  if (!held || state.ascentAborted) return "cancelled";
+
+  if (milestone) {
+    const outcome = await waitForAscentContinue();
+    if (outcome !== "continue" || state.ascentAborted) return "cancelled";
+  }
 
   setAscentBeat("crossfade");
   state.displayScore = to;
+  return "done";
+}
+
+async function playMissDrift({ from }) {
+  stopAscent();
+  state.ascentAborted = false;
+  state.displayScore = from;
+  if (!els.ascent || !els.ascentRocket) return "done";
+
+  presentAscentStage({ from, to: from, wager: 0, climbing: false });
+  els.ascent.classList.add("holding", "miss");
+  els.ascentRocket.style.transform = "translate3d(-50%, 0, 0)";
+  renderAscentHud(from, from, 0);
+  showAscentMiss();
+  setAscentBeat("miss");
+
+  if (!prefersReducedMotion()) {
+    const drifted = await runAscentTween(missHoldMs(), (t) => {
+      const eased = easeOutCubic(t);
+      els.ascentSky.style.transform = `translate3d(0, ${eased * 6}vh, 0)`;
+    });
+    if (!drifted || state.ascentAborted) return "cancelled";
+  } else {
+    const held = await runAscentTween(missHoldMs(), () => {});
+    if (!held || state.ascentAborted) return "cancelled";
+  }
+
+  setAscentBeat("crossfade");
+  state.displayScore = from;
+  return "done";
 }
 
 function showMilestone(milestone) {
@@ -948,6 +1123,8 @@ async function submitAnswer(raw, skipped, timedOut = false) {
     correct: graded.correct,
     fuzzy: graded.fuzzy,
     delta: graded.delta,
+    skipped: Boolean(skipped),
+    timedOut: Boolean(timedOut),
     funFact: round.question.funFact,
   });
   const milestone = crossedMilestone(before, state.score);
@@ -959,22 +1136,42 @@ async function submitAnswer(raw, skipped, timedOut = false) {
     rocketThruster(Math.max(10, graded.delta));
     hapticWin();
     await fadeOutQuestionCard();
-    await playAscent({
+    const ascentOutcome = await playAscent({
       from: before,
       to: Math.max(0, state.score),
       wager: Math.max(10, graded.delta),
       milestone,
     });
-    if (!prefersReducedMotion() && els.ascent && !els.ascent.classList.contains("hidden")) {
-      document.body.classList.add("ascent-crossfade");
-      els.ascent.classList.add("leaving");
-      els.stage.classList.add("result-enter");
+    if (ascentOutcome === "cancelled") {
+      if (state.phase === "ascent" && state.results.length) {
+        state.displayScore = state.score;
+        await renderFeedback(milestone, { silent: true });
+        els.stage.classList.remove("focus-exit", "result-enter");
+      }
+      return;
     }
   } else {
+    playFailure();
+    hapticMiss();
     state.displayScore = state.score;
+    await fadeOutQuestionCard();
+    const missOutcome = await playMissDrift({ from: before });
+    if (missOutcome === "cancelled") {
+      if (state.phase === "ascent" && state.results.length) {
+        state.displayScore = state.score;
+        await renderFeedback(milestone, { silent: true });
+        els.stage.classList.remove("focus-exit", "result-enter");
+      }
+      return;
+    }
   }
-  await renderFeedback(milestone, { silent: graded.correct });
-  if (graded.correct && !prefersReducedMotion()) {
+  if (els.ascent && !els.ascent.classList.contains("hidden")) {
+    document.body.classList.add("ascent-crossfade");
+    els.ascent.classList.add("leaving");
+    els.stage.classList.add("result-enter");
+  }
+  await renderFeedback(milestone, { silent: true });
+  if (els.ascent && !els.ascent.classList.contains("hidden")) {
     await wait(350);
     stopAscent();
     els.stage.classList.remove("focus-exit", "result-enter");
@@ -1001,16 +1198,17 @@ async function renderFeedback(milestone, { silent = false } = {}) {
     }
   }
   const last = state.roundIndex >= 7;
-  const headline = result.correct ? `+${result.delta}` : "Landed among the stars";
+  const headline = result.correct ? `+${result.delta}` : missResultHeadline(result);
   await swapStage(`
     <div class="result-score ${result.correct ? "hit" : "miss"}">${headline}</div>
+    ${result.correct ? "" : `<div class="result-delta">+0 PTS</div>`}
     ${result.fuzzy ? `<div class="badge">Close spelling accepted</div>` : ""}
     <p class="answer-line"><b>${escapeHtml(result.answer)}</b></p>
     <p class="fact"><b>Did You Know?</b> ${escapeHtml(result.funFact)}</p>
     <button class="primary-btn" id="next-btn" type="button">${last ? "JOURNEY LOG" : "NEXT SECTOR"}</button>
   `);
   setPhase("feedback");
-  if (!silent || result.correct) restoreCockpit();
+  restoreCockpit();
   if (milestone && !silent) {
     showMilestone(milestone);
     playFanfare();
@@ -1636,7 +1834,7 @@ function bindChrome() {
   document.addEventListener("click", (event) => {
     const btn = event.target.closest("button");
     if (!btn || btn === els.muteBtn) return;
-    if (btn.classList.contains("fuel") || btn.id === "liftoff-btn") return;
+    if (btn.classList.contains("fuel") || btn.id === "liftoff-btn" || btn.id === "ascent-continue") return;
     hardwareClick();
   });
   els.liftoffBtn.addEventListener("pointerdown", () => {
