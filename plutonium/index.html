@@ -68,24 +68,25 @@
         </div>
       </header>
 
-      <section class="flight-deck" id="flight-deck">
-        <div class="telemetry">
-          <span id="round-label">RUN 1/8</span>
-          <span id="score-label">0 / 360</span>
-          <span id="planet-label">Ready for lift off</span>
-          <span class="hazards" id="counts" aria-live="polite"></span>
-        </div>
-      </section>
-
       <section class="radar" id="radar">
         <div class="reel-bezel">
           <div class="reel-window" id="reel-window">
             <div class="reel-strip" id="reel-strip"></div>
           </div>
+          <span class="hazards" id="counts" aria-live="polite"></span>
         </div>
       </section>
 
-      <main class="stage" id="stage"></main>
+      <main class="stage" id="stage">
+        <p class="stage-status" id="stage-status">
+          <span id="round-label">RUN 1/8</span>
+          <span class="stage-status-dot" aria-hidden="true">·</span>
+          <span id="score-label">0 / 360</span>
+          <span class="stage-status-dot" aria-hidden="true">·</span>
+          <span id="planet-label">Ready for lift off</span>
+        </p>
+        <div class="stage-body" id="stage-body"></div>
+      </main>
 
       <section class="fuel-tray" id="chip-tray" aria-label="Fuel cells"></section>
 

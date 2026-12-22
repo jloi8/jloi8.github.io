@@ -327,7 +327,7 @@ assert("landed difficulty holds for about 750ms before the question", /LAND_HOLD
 assert("wager buttons stay disabled through the spin and landed hold", /state\.spinning = true/.test(appSource) && /btn\.disabled = !enabled \|\| used \|\| state\.spinning/.test(appSource) && /function spinReel[\s\S]*await wait\(LAND_HOLD_MS\)[\s\S]*state\.spinning = false/.test(appSource));
 assert("idle radar shows unknown difficulty as ???", /radar-face idle[\s\S]*\?\?\?/.test(iconsSource) && !/RADAR/.test(iconsSource) && !/<strong>READY<\/strong>/.test(iconsSource) && !/RADAR READY/i.test(appSource + htmlSource + cssSource + iconsSource));
 assert("locked radar still shows EASY MEDIUM HARD", /short: "EASY"/.test(iconsSource) && /short: "MEDIUM"/.test(iconsSource) && /short: "HARD"/.test(iconsSource));
-assert("wager category header is centered and enlarged", /body\[data-phase="category"\] \.stage[\s\S]*text-align:\s*center/.test(cssSource) && /body\[data-phase="category"\] \.eyebrow[\s\S]*text-align:\s*center/.test(cssSource) && /\.sector-title \{[\s\S]*text-align:\s*center/.test(cssSource) && /\.sector-title \{[\s\S]*font-size:\s*clamp\(1\.08rem/.test(cssSource));
+assert("wager category header is centered and enlarged", /body\[data-phase="category"\] \.stage-body[\s\S]*text-align:\s*center/.test(cssSource) && /body\[data-phase="category"\] \.eyebrow[\s\S]*text-align:\s*center/.test(cssSource) && /\.sector-title \{[\s\S]*text-align:\s*center/.test(cssSource) && /\.sector-title \{[\s\S]*font-size:\s*clamp\(1\.08rem/.test(cssSource));
 assert("difficulty spinner is taller with larger badges", /--reel-h:\s*46px/.test(cssSource) && /\.radar-badge \{[\s\S]*font-size:\s*0\.58rem/.test(cssSource) && /\.radar-face\.idle strong \{[\s\S]*font-size:\s*0\.88rem/.test(cssSource));
 assert("landed difficulty gets a locked-in highlight", /reel-window\.landed/.test(cssSource) && /classList\.add\("landed"\)/.test(appSource) && /@keyframes reel-land/.test(cssSource));
 assert("sound defaults on unless stored mute", /return localStorage.getItem\(MUTE_KEY\) === "1"/.test(audioSource));
@@ -560,11 +560,11 @@ assert("tour can be skipped or finished", /ftue-skip/.test(htmlSource) && /ftue-
 assert("voice input uses the browser speech recognizer", /SpeechRecognition \|\| window\.webkitSpeechRecognition/.test(appSource) && /interimResults = true/.test(appSource) && /continuous = false/.test(appSource) && /lang = "en-US"/.test(appSource));
 assert("unsupported voice falls back cleanly", /Voice input unavailable on this browser/.test(appSource) && /btn\.disabled = true/.test(appSource));
 assert("question screen includes a microphone button", /id="mic-btn"/.test(appSource) && /Listening\.\.\./.test(appSource));
-assert("focus mode hides cockpit chrome during a question", /body\[data-phase="question"\] \.topbar/.test(cssSource) && /body\[data-phase="question"\] \.flight-deck/.test(cssSource) && /body\[data-phase="question"\] \.radar/.test(cssSource) && /body\[data-phase="question"\] \.fuel-tray/.test(cssSource));
+assert("focus mode hides cockpit chrome during a question", /body\[data-phase="question"\] \.topbar/.test(cssSource) && /body\[data-phase="question"\] \.stage-status/.test(cssSource) && /body\[data-phase="question"\] \.radar/.test(cssSource) && /body\[data-phase="question"\] \.fuel-tray/.test(cssSource));
 assert("question card omits the old signal-dot difficulty badge", !/signalDot\(round\.difficulty/.test(appSource) && /focus-timer/.test(appSource));
 assert("focus question card renders a compact difficulty and wager badge", /id="focus-wager"/.test(appSource) && /class="focus-wager \$\{escapeHtml\(difficultyKey\)\}"/.test(appSource) && /PTS<\/span>/.test(appSource) && /focus-head/.test(appSource) && /\.focus-wager\.easy/.test(cssSource) && /\.focus-wager\.medium/.test(cssSource) && /\.focus-wager\.hard/.test(cssSource));
 assert("focus wager badge uses Plutonium easy medium and hard colors", /\.focus-wager\.easy \{ background: var\(--mint\); \}/.test(cssSource) && /\.focus-wager\.medium \{ background: var\(--gold\); \}/.test(cssSource) && /\.focus-wager\.hard \{ background: var\(--crimson\); \}/.test(cssSource));
-assert("finale hides the run score and approaching HUD", /body\[data-phase="results"\] \.flight-deck/.test(cssSource) && /body\[data-phase="results"\] \.radar/.test(cssSource) && /body\[data-phase="results"\] \.fuel-tray/.test(cssSource));
+assert("finale hides the run score and approaching HUD", /body\[data-phase="results"\] \.stage-status/.test(cssSource) && /body\[data-phase="results"\] \.radar/.test(cssSource) && /body\[data-phase="results"\] \.fuel-tray/.test(cssSource));
 assert("Journey Log card spaces sections across the viewport", /\.flight-log \{[\s\S]*display:\s*flex/.test(cssSource) && /\.flight-log \{[\s\S]*flex-direction:\s*column/.test(cssSource) && /\.flight-log \{[\s\S]*justify-content:\s*space-between/.test(cssSource) && /body\[data-phase="results"\] #app \{[\s\S]*height:\s*var\(--vv-height/.test(cssSource) && /clamp\(/.test(cssSource));
 assert("flight log shows a portrait, rank, and journey strip", /flightPortrait/.test(appSource) && /rank-title/.test(appSource) && /class="journey"/.test(appSource) && /Orbital Stargazer/.test(boardSource));
 assert("Journey Log squares show wager numbers with green hits and coral misses", /row\.correct \? "hit" : "miss"/.test(appSource) && /\$\{wager\}<\/i>/.test(appSource) && /\.leg\.hit \{ background: #52e396/.test(cssSource) && /\.leg\.miss \{ background: #ff6b5a/.test(cssSource) && !/\.leg\.hit\.easy/.test(cssSource) && !/\.leg\.hit\.medium/.test(cssSource) && !/\.leg\.hit\.hard/.test(cssSource) && !/\.leg\.hit::after/.test(cssSource));
@@ -616,8 +616,14 @@ assert("zero-score finale stays on Earth without a flight loop", /if \(target <=
 assert("reduced motion jumps the finale rocket to the final score", /prefersReducedMotion\(\)/.test(appSource) && /playFinaleFlight\(state\.score\)/.test(appSource));
 
 console.log("\n== Compact mobile layout guards ==");
-assert("stacked sections refuse to shrink", /\.flight-deck \{[\s\S]*flex-shrink:\s*0/.test(cssSource) && /\.radar \{[\s\S]*flex-shrink:\s*0/.test(cssSource) && /\.stage \{[\s\S]*flex-shrink:\s*0/.test(cssSource) && /\.fuel-tray \{[\s\S]*flex-shrink:\s*0/.test(cssSource) && /\.telemetry \{[\s\S]*flex-shrink:\s*0/.test(cssSource));
+assert("stacked sections refuse to shrink", /\.radar \{[\s\S]*flex-shrink:\s*0/.test(cssSource) && /\.stage \{[\s\S]*flex-shrink:\s*0/.test(cssSource) && /\.fuel-tray \{[\s\S]*flex-shrink:\s*0/.test(cssSource));
 assert("gameplay markup omits the solar-system planet map", !/id="solar-svg"/.test(htmlSource) && !/class="hud-well"/.test(htmlSource));
+assert("gameplay markup drops the separate bordered telemetry HUD", !/class="telemetry"/.test(htmlSource) && !/class="flight-deck"/.test(htmlSource) && !/id="flight-deck"/.test(htmlSource));
+assert("remaining difficulty counters sit in the spinner bar", /id="radar"[\s\S]*id="counts"/.test(htmlSource) && /class="hazards" id="counts"/.test(htmlSource) && /id="reel-window"[\s\S]*id="counts"/.test(htmlSource));
+assert("stage card keeps a borderless live status line", /id="stage"[\s\S]*id="stage-status"[\s\S]*id="round-label"[\s\S]*id="score-label"[\s\S]*id="planet-label"/.test(htmlSource) && /\.stage-status \{[\s\S]*border:\s*0/.test(cssSource) && /\.stage-status \{[\s\S]*background:\s*transparent/.test(cssSource) && /0 \/ 360/.test(htmlSource));
+assert("spinner bar keeps counters on one unwrapped row", /\.reel-bezel \{[\s\S]*flex-wrap:\s*nowrap/.test(cssSource) && /\.hazards \{[\s\S]*flex-wrap:\s*nowrap/.test(cssSource) && /\.hazards \{[\s\S]*white-space:\s*nowrap/.test(cssSource));
+assert("live HUD ids still update round score and next planet", /roundLabel\.textContent = `RUN \$\{Math\.min\(state\.roundIndex \+ 1, 8\)\}\/8`/.test(appSource) && /scoreLabel\.textContent = shown > 360 \? String\(shown\) : `\$\{shown\} \/ 360`/.test(appSource) && /planetLabel\.textContent = flightStatus\(\)/.test(appSource) && /function setStageHtml/.test(appSource) && /stageBody/.test(appSource));
+assert("mobile layout still pins to dynamic viewport height", /--vvh:\s*100dvh/.test(cssSource) && /height:\s*var\(--vv-height, var\(--vvh\)\)/.test(cssSource));
 assert("finale flight log injects the solar-system planet map", /id="solar-svg"/.test(appSource) && /finale-map/.test(appSource) && /viewBox="0 0 360 128"/.test(appSource));
 assert("planet svg uses a compact full-width viewBox", /viewBox="0 0 360 128"/.test(appSource) && /aspect-ratio:\s*360 \/ 128/.test(cssSource) && /height="128"/.test(planetsSource));
 const stageRule = cssSource.match(/\.stage \{[^}]*\}/)?.[0] || "";
@@ -2004,15 +2010,19 @@ try {
         const scores = [...document.querySelectorAll(".planet-score")].map((node) => node.textContent);
         const ftue = document.getElementById("ftue");
         const box = document.getElementById("ftue-box")?.getBoundingClientRect();
-        const deck = document.querySelector(".flight-deck");
-        const deckStyle = deck ? getComputedStyle(deck) : null;
+        const status = document.querySelector(".stage-status");
+        const statusStyle = status ? getComputedStyle(status) : null;
+        const counts = document.getElementById("counts");
         return {
           phase: document.body.dataset.phase,
           scores,
           solar: Boolean(document.getElementById("solar-svg")),
-          hud: Boolean(document.querySelector(".telemetry")),
-          hudVisible: Boolean(deck && deckStyle && deckStyle.display !== "none" && deckStyle.visibility !== "hidden" && deck.getBoundingClientRect().height > 0),
+          hud: Boolean(status) && Boolean(document.getElementById("stage")?.contains(status)),
+          hudVisible: Boolean(status && statusStyle && statusStyle.display !== "none" && statusStyle.visibility !== "hidden" && status.getBoundingClientRect().height > 0),
+          telemetryGone: !document.querySelector(".telemetry") && !document.querySelector(".flight-deck"),
+          countsInRadar: Boolean(counts && document.getElementById("radar")?.contains(counts)),
           roundLabel: document.getElementById("round-label")?.textContent || "",
+          scoreLabel: document.getElementById("score-label")?.textContent || "",
           radar: Boolean(document.getElementById("radar")),
           fuels: document.querySelectorAll(".fuel").length,
           info: Boolean(info),
@@ -2029,7 +2039,7 @@ try {
     assert("tour speech box stays on a 390x664 screen", wager.boxInside, JSON.stringify(wager));
     assert("tour mentions the finale planet journey replay", /final summary screen/.test(wager.copy) && /journey/.test(wager.copy) && !/flight/i.test(wager.copy), wager.copy);
     assert("wager screen stays free of the planet map", wager.scores.length === 0 && !wager.solar && wager.hud && wager.radar && wager.fuels === 8, JSON.stringify(wager));
-    assert("gameplay keeps the run score HUD visible", wager.hudVisible && /^RUN [1-8]\/8$/.test(wager.roundLabel), JSON.stringify(wager));
+    assert("gameplay keeps the run score HUD visible", wager.hudVisible && wager.telemetryGone && wager.countsInRadar && /^RUN [1-8]\/8$/.test(wager.roundLabel) && /\/ 360$/.test(wager.scoreLabel), JSON.stringify(wager));
     assert("top bar keeps the info button without wrapping", wager.info && !wager.topbarWrap, JSON.stringify(wager));
 
     await page.evaluate(`document.getElementById("ftue-skip").click()`);
@@ -2069,7 +2079,7 @@ try {
         return {
           phase: document.body.dataset.phase,
           headerHidden: hidden(".topbar"),
-          mapHidden: hidden(".flight-deck"),
+          mapHidden: hidden(".stage-status"),
           radarHidden: hidden(".radar"),
           fuelHidden: hidden(".fuel-tray"),
           timer: document.getElementById("timer")?.textContent || "",
@@ -2276,9 +2286,9 @@ try {
           const portrait = card?.querySelector(".flight-portrait");
           const portraitAstros = [...(card?.querySelectorAll(".portrait-astro") || [])];
           const mapAstros = [...(card?.querySelectorAll("#astronaut, .astronaut, #solar-svg .astronaut-bob") || [])];
-          const deck = document.querySelector(".flight-deck");
-          const deckStyle = deck ? getComputedStyle(deck) : null;
-          const deckBox = deck?.getBoundingClientRect();
+          const status = document.querySelector(".stage-status");
+          const statusStyle = status ? getComputedStyle(status) : null;
+          const statusBox = status?.getBoundingClientRect();
           const hudText = [
             document.getElementById("round-label")?.textContent || "",
             document.getElementById("score-label")?.textContent || "",
@@ -2299,7 +2309,7 @@ try {
             portraitAstros: portraitAstros.length,
             mapAstros: mapAstros.length,
             portraitHasAstro: Boolean(portrait && portraitAstros[0] && portrait.contains(portraitAstros[0])),
-            hudHidden: !deck || deckStyle.display === "none" || deckStyle.visibility === "hidden" || !deckBox || deckBox.height === 0,
+            hudHidden: !status || statusStyle.display === "none" || statusStyle.visibility === "hidden" || !statusBox || statusBox.height === 0,
             hudText,
             topbarVisible: (() => {
               const topbar = document.querySelector(".topbar");
@@ -3054,6 +3064,7 @@ const wagerUiServer = await startStaticServer();
 const { port: wagerUiHttpPort } = wagerUiServer.address();
 const wagerUiUrl = `http://127.0.0.1:${wagerUiHttpPort}/plutonium/`;
 const wagerViewports = [
+  { width: 320, height: 568, mobile: true },
   { width: 390, height: 664, mobile: true },
   { width: 390, height: 844, mobile: true },
   { width: 375, height: 667, mobile: true },
@@ -3086,6 +3097,9 @@ try {
           const radar = document.getElementById("radar");
           const tray = document.getElementById("chip-tray");
           const reel = document.getElementById("reel-window");
+          const bezel = document.querySelector(".reel-bezel");
+          const counts = document.getElementById("counts");
+          const status = document.getElementById("stage-status");
           const idle = document.querySelector(".radar-face.idle strong");
           const vh = window.visualViewport?.height || window.innerHeight;
           const vw = window.innerWidth;
@@ -3115,6 +3129,13 @@ try {
           const radarBox = box(radar);
           const trayBox = box(tray);
           const reelBox = box(reel);
+          const bezelBox = bezel ? box(bezel) : null;
+          const countsBox = counts ? box(counts) : null;
+          const statusBox = status ? box(status) : null;
+          const statusStyle = status ? getComputedStyle(status) : null;
+          const countsStyle = counts ? getComputedStyle(counts) : null;
+          const bezelStyle = bezel ? getComputedStyle(bezel) : null;
+          const stackedBoxes = [...document.querySelectorAll("#app > .radar, #app > .stage")];
           return {
             phase: document.body.dataset.phase,
             category: originalTitle,
@@ -3135,6 +3156,15 @@ try {
             titleInside: inside(title),
             noHorizontalOverflow: document.documentElement.scrollWidth <= vw + 1 && document.body.scrollWidth <= vw + 1,
             radarAboveTray: radarBox.bottom <= trayBox.top + 1,
+            telemetryGone: !document.querySelector(".telemetry") && !document.querySelector(".flight-deck"),
+            twoStackedBoxes: stackedBoxes.length === 2 && radarBox.bottom <= stageBox.top + 1,
+            countsInRadar: Boolean(counts && radar?.contains(counts)),
+            countsSingleRow: Boolean(countsBox && bezelBox && Math.abs(countsBox.top + countsBox.height / 2 - (reelBox.top + reelBox.height / 2)) <= 6 && countsBox.bottom <= bezelBox.bottom + 1 && countsBox.top >= bezelBox.top - 1),
+            spinnerNoWrap: bezelStyle?.flexWrap === "nowrap" && countsStyle?.flexWrap === "nowrap",
+            spinnerUnclipped: Boolean(bezel && counts && bezel.scrollWidth <= bezel.clientWidth + 1 && counts.scrollWidth <= counts.clientWidth + 1 && countsBox.right <= bezelBox.right + 1 && countsBox.left >= reelBox.right - 1),
+            statusInStage: Boolean(status && stage?.contains(status)),
+            statusBorderless: Boolean(statusStyle && statusStyle.borderTopWidth === "0px" && statusStyle.backgroundColor === "rgba(0, 0, 0, 0)" && statusBox && statusBox.top >= stageBox.top - 1 && statusBox.bottom <= titleBox.top + 1),
+            statusText: status?.textContent.replace(/\\s+/g, " ").trim() || "",
             longFits,
             vh,
             vw,
@@ -3146,6 +3176,9 @@ try {
       assert(`idle radar shows ??? instead of RADAR READY at ${label}`, layout.idleText === "???" && layout.idleCentered && layout.radarReadyGone && layout.idleSize >= 12, JSON.stringify(layout));
       assert(`larger difficulty spinner fits above the wager grid at ${label}`, layout.reelHeight >= 40 && layout.radarAboveTray && layout.radarInside && layout.trayInside, JSON.stringify(layout));
       assert(`wager layout stays unclipped without overflow at ${label}`, layout.stageInside && layout.titleInside && layout.noHorizontalOverflow && layout.longFits.every((row) => row.fits), JSON.stringify(layout));
+      assert(`gameplay uses two stacked boxes without the old HUD at ${label}`, layout.telemetryGone && layout.twoStackedBoxes && layout.statusInStage, JSON.stringify(layout));
+      assert(`spinner bar keeps remaining counters on one crisp row at ${label}`, layout.countsInRadar && layout.countsSingleRow && layout.spinnerNoWrap && layout.spinnerUnclipped, JSON.stringify(layout));
+      assert(`stage status line stays lightweight and live at ${label}`, layout.statusBorderless && /RUN [1-8]\/8/.test(layout.statusText) && /\/ 360/.test(layout.statusText), JSON.stringify(layout));
       await page.close();
     }
 
