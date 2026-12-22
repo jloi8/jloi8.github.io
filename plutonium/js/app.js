@@ -58,7 +58,7 @@ const FTUE_STEPS = [
   {
     target: ".stage",
     title: "Category Card",
-    body: "Every round shows a fresh category. A category never repeats on the same day. The full planet flight replay plays on the final summary screen.",
+    body: "Every round shows a fresh category. A category never repeats on the same day. The full planet journey replay plays on the final summary screen.",
   },
   {
     target: "#chip-tray",
@@ -1007,7 +1007,7 @@ async function renderFeedback(milestone, { silent = false } = {}) {
     ${result.fuzzy ? `<div class="badge">Close spelling accepted</div>` : ""}
     <p class="answer-line"><b>${escapeHtml(result.answer)}</b></p>
     <p class="fact"><b>Did You Know?</b> ${escapeHtml(result.funFact)}</p>
-    <button class="primary-btn" id="next-btn" type="button">${last ? "FLIGHT LOG" : "NEXT SECTOR"}</button>
+    <button class="primary-btn" id="next-btn" type="button">${last ? "JOURNEY LOG" : "NEXT SECTOR"}</button>
   `);
   setPhase("feedback");
   if (!silent || result.correct) restoreCockpit();
@@ -1106,7 +1106,7 @@ async function renderResults(_stats) {
 
   await swapStage(`
     <section class="flight-log">
-      <p class="eyebrow">${state.mode === "practice" ? "PRACTICE LOG" : "FLIGHT LOG"}</p>
+      <p class="eyebrow">${state.mode === "practice" ? "PRACTICE LOG" : "JOURNEY LOG"}</p>
       <div class="finale-map hud-well" id="finale-map">
         <svg id="solar-svg" viewBox="0 0 360 128" role="img" aria-label="Solar system trajectory" shape-rendering="crispEdges" preserveAspectRatio="xMidYMid meet"></svg>
         <p class="finale-score" id="finale-score">0 / 360</p>
@@ -1121,8 +1121,8 @@ async function renderResults(_stats) {
         <div class="metric"><span>LOCKS</span><b>${state.hits}/8</b></div>
       </div>
       <div class="journey" aria-label="Eight round journey">${legs}</div>
-      <button class="primary-btn" id="share-btn" type="button">Share Flight Log</button>
-      <button class="text-btn" id="again-btn" type="button" style="display:block;margin:12px auto 0">Practice another flight</button>
+      <button class="primary-btn" id="share-btn" type="button">Share Journey Log</button>
+      <button class="text-btn" id="again-btn" type="button" style="display:block;margin:12px auto 0">Practice another journey</button>
     </section>
   `);
   setPhase("results");

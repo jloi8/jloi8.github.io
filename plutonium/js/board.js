@@ -240,7 +240,7 @@ const FLIGHT_RANKS = {
   "Deep Space": {
     title: "Pluto Legend",
     kicker: "Beyond Pluto",
-    cheer: "Past Pluto and still glowing. Legendary flight.",
+    cheer: "Past Pluto and still glowing. Legendary journey.",
   },
 };
 

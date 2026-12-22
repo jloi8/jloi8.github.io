@@ -383,7 +383,35 @@ assert("replay tour button is present", /id="replay-tour"/.test(htmlSource) && /
 assert("first-time tour uses the versioned storage key", /plutonium_ftue_seen_v1/.test(appSource) && /function maybeStartFtue/.test(appSource));
 assert("tour covers category, wager, and radar", /Category Card/.test(appSource) && /Fuel Wager/.test(appSource) && /Radar Bar/.test(appSource) && /getBoundingClientRect/.test(appSource));
 assert("tour no longer targets a gameplay planet map", !/target: "#solar-svg"/.test(appSource) && !/title: "Planet Map"/.test(appSource) && /Step \$\{state\.ftueIndex \+ 1\} of 3/.test(appSource));
-assert("tour mentions the finale planet flight replay", /full planet flight replay plays on the final summary screen/.test(appSource));
+assert("tour mentions the finale planet journey replay", /full planet journey replay plays on the final summary screen/.test(appSource));
+function withoutInternalFlightTokens(source) {
+  return String(source)
+    .replace(/flight-deck/gi, "")
+    .replace(/flight-log/gi, "")
+    .replace(/flight-portrait/gi, "")
+    .replace(/\bflightRank\b/g, "")
+    .replace(/\bflightStatus\b/g, "")
+    .replace(/\bflightPortrait\b/g, "")
+    .replace(/\bapplyFlightProgress\b/g, "")
+    .replace(/\bplayFinaleFlight\b/g, "")
+    .replace(/\bstopFinaleFlight\b/g, "")
+    .replace(/\bFLIGHT_RANKS\b/g, "")
+    .replace(/A flight needs 8 distinct categories/g, "")
+    .replace(/Earhart completed the solo Atlantic flight in 1932\./g, "");
+}
+const questionCopy = QUESTIONS.map((question) =>
+  [question.prompt, question.answer, question.funFact, ...(question.acceptedAliases || [])].join(" "),
+).join("\n");
+assert(
+  "user-facing UI strings do not say flight",
+  !/\bflights?\b/i.test(withoutInternalFlightTokens(htmlSource)) &&
+    !/\bflights?\b/i.test(withoutInternalFlightTokens(appSource)) &&
+    !/\bflights?\b/i.test(withoutInternalFlightTokens(boardSource)) &&
+    !/\bflights?\b/i.test(withoutInternalFlightTokens(planetsSource)) &&
+    !/\bflights?\b/i.test(withoutInternalFlightTokens(launchpadSource)) &&
+    !/\bflights?\b/i.test(withoutInternalFlightTokens(questionCopy)),
+);
+assert("final card uses journey wording", /Practice another journey/.test(appSource) && /Share Journey Log/.test(appSource) && /JOURNEY LOG/.test(appSource) && /Today's journey/.test(htmlSource) && /Practice journeys/.test(htmlSource));
 assert("tour can be skipped or finished", /ftue-skip/.test(htmlSource) && /ftue-next/.test(htmlSource) && /function endFtue/.test(appSource));
 assert("voice input uses the browser speech recognizer", /SpeechRecognition \|\| window\.webkitSpeechRecognition/.test(appSource) && /interimResults = true/.test(appSource) && /continuous = false/.test(appSource) && /lang = "en-US"/.test(appSource));
 assert("unsupported voice falls back cleanly", /Voice input unavailable on this browser/.test(appSource) && /btn\.disabled = true/.test(appSource));
@@ -1352,7 +1380,7 @@ try {
     `);
     assert("first visit shows the category card tour", wager.phase === "category" && wager.ftueOpen && wager.step === "Step 1 of 3" && wager.title === "Category Card", JSON.stringify(wager));
     assert("tour speech box stays on a 390x664 screen", wager.boxInside, JSON.stringify(wager));
-    assert("tour mentions the finale planet flight replay", /final summary screen/.test(wager.copy), wager.copy);
+    assert("tour mentions the finale planet journey replay", /final summary screen/.test(wager.copy) && /journey/.test(wager.copy) && !/flight/i.test(wager.copy), wager.copy);
     assert("wager screen stays free of the planet map", wager.scores.length === 0 && !wager.solar && wager.hud && wager.radar && wager.fuels === 8, JSON.stringify(wager));
     assert("top bar keeps the info button without wrapping", wager.info && !wager.topbarWrap, JSON.stringify(wager));
 
@@ -1474,7 +1502,13 @@ try {
           portrait: Boolean(document.querySelector(".flight-portrait")),
           legs: document.querySelectorAll(".journey .leg").length,
           share: Boolean(document.getElementById("share-btn")),
+          shareLabel: document.getElementById("share-btn")?.textContent || "",
           practice: Boolean(document.getElementById("again-btn")),
+          practiceLabel: document.getElementById("again-btn")?.textContent || "",
+          logEyebrow: document.querySelector(".flight-log .eyebrow")?.textContent || "",
+          dayLabel: document.getElementById("day-label")?.textContent || "",
+          homeAria: document.getElementById("home-logo")?.getAttribute("aria-label") || "",
+          practiceTitle: document.getElementById("practice-title")?.textContent || "",
           solar: Boolean(document.getElementById("solar-svg")),
           scores,
           ticker: document.getElementById("finale-score")?.textContent || "",
@@ -1485,6 +1519,7 @@ try {
       })()
     `);
     assert("end of game shows a warm rank, portrait, journey, and actions", finale.phase === "results" && finale.title === "Mars Trailblazer" && finale.portrait && finale.legs === 8 && finale.share && finale.practice, JSON.stringify(finale));
+    assert("finale actions and labels use journey wording", finale.shareLabel === "Share Journey Log" && finale.practiceLabel === "Practice another journey" && finale.logEyebrow === "JOURNEY LOG" && finale.homeAria === "Return to today's journey" && finale.practiceTitle === "Practice journeys" && !/flight/i.test(`${finale.shareLabel} ${finale.practiceLabel} ${finale.logEyebrow} ${finale.dayLabel} ${finale.homeAria} ${finale.practiceTitle}`), JSON.stringify(finale));
     assert("finale screen shows the solar-system map, markers, and settled rocket", finale.solar && finale.scores.join(",") === "0,50,110,180,240,300,360" && /80/.test(finale.ticker) && /translate\(/.test(finale.ship), JSON.stringify(finale));
     await page.close();
   });
