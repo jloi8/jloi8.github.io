@@ -22,6 +22,9 @@ import { QUESTIONS } from "../js/questions.js";
 import {
   SHARE_HIT,
   SHARE_MISS,
+  SHARE_PLANET_SCORES,
+  sharePlanetIndex,
+  sharePlanetTrack,
   shareRoundRow,
   shareSquareCount,
   shareWagerGrid,
@@ -220,9 +223,31 @@ assert(
 assert("share text builder inserts the 8-row wager grid", /shareWagerGrid\(state\.results\)/.test(appSource) && /from "\.\/share\.js"/.test(appSource));
 assert("share helper encodes wager tens as green or red squares", /Math\.max\(1, Math\.round\(\(Number\(wager\) \|\| 0\) \/ 10\)\)/.test(shareSource) && shareSource.includes("🟩") && shareSource.includes("🟥"));
 const shareTextFn = appSource.match(/function shareText\(\) \{[\s\S]*?\n\}/)?.[0] || "";
+const shareHeaderLine = shareTextFn.match(/`🔭 Plutonium[^`]*`/)?.[0] || "";
 assert("share text builder uses the telescope emoji", /🔭/.test(shareTextFn) && /🔭 Plutonium/.test(shareTextFn), shareTextFn);
-assert("share text builder omits the rocket emoji", Boolean(shareTextFn) && !/🚀/.test(shareTextFn) && !/🚀/.test(appSource), shareTextFn);
-assert("plutonium user-facing copy has no rocket emoji", !/🚀/.test(appSource) && !/🚀/.test(htmlSource) && !/🚀/.test(shareSource) && !/🚀/.test(cssSource));
+assert("share header starts with the telescope and has no rocket", Boolean(shareHeaderLine) && shareHeaderLine.startsWith("`🔭") && !/🚀/.test(shareHeaderLine), shareHeaderLine);
+assert("share text builder places the planet trajectory under the rank title", /rank\.title,\s*sharePlanetTrack\(sharePlanetIndex\(state\.score\)\),\s*\.\.\.shareWagerGrid\(state\.results\)/.test(shareTextFn), shareTextFn);
+assert("plutonium page chrome has no rocket emoji", !/🚀/.test(appSource) && !/🚀/.test(htmlSource) && !/🚀/.test(cssSource));
+assert("share planet scores match the coded checkpoints", SHARE_PLANET_SCORES.join(",") === PLANETS.map((planet) => planet.score).join(","));
+const planetTracks = [
+  "🚀🌑🌑🌑🌑🌑🌑",
+  "🌍🚀🌑🌑🌑🌑🌑",
+  "🌍✨🚀🌑🌑🌑🌑",
+  "🌍✨✨🚀🌑🌑🌑",
+  "🌍✨✨✨🚀🌑🌑",
+  "🌍✨✨✨✨🚀🌑",
+  "🌍✨✨✨✨✨🚀",
+];
+assert(
+  "planet trajectory matches all 7 stops from Earth to Pluto",
+  planetTracks.every((track, index) => sharePlanetTrack(index) === track) &&
+    [0, 50, 110, 180, 240, 300, 360].every((score, index) => sharePlanetIndex(score) === index && sharePlanetTrack(sharePlanetIndex(score)) === planetTracks[index]) &&
+    sharePlanetIndex(49) === 0 &&
+    sharePlanetIndex(80) === 1 &&
+    sharePlanetIndex(240) === 4 &&
+    sharePlanetIndex(361) === 6,
+  planetTracks.map((track, index) => `${index}:${sharePlanetTrack(index)}`).join(" | "),
+);
 assert("share text builder shows the score out of 360 and the rank title", /\$\{state\.score\}\/360/.test(shareTextFn) && /rank\.title/.test(shareTextFn), shareTextFn);
 assert("share text builder omits Reached planet copy", Boolean(shareTextFn) && !/Reached/.test(shareTextFn), shareTextFn);
 assert("share text builder omits locks counts", Boolean(shareTextFn) && !/\/8 lock/.test(shareTextFn) && !/hits\}\/8/.test(shareTextFn) && !/locks/.test(shareTextFn), shareTextFn);
@@ -281,7 +306,8 @@ assert("HTML audio fallback exists for mobile playback", /playsInline/.test(audi
 assert("spin uses mechanical ticker without pitch slide", /export function reelTick\(\)/.test(audioSource) && !/reelTick\(intensity/.test(audioSource) && !/920 \+ intensity/.test(audioSource));
 assert("thruster duration scales from a deep 10-point burn", /export function thrusterDuration/.test(audioSource) && /0\.92 \+ t \* 0\.98/.test(audioSource));
 assert("orbit progress uses curved SVG path dash", /orbit-trail/.test(planetsSource) && /strokeDashoffset/.test(planetsSource) && /getPointAtLength/.test(planetsSource));
-assert("64-bit astronaut is on the finale solar map", /id="astronaut"/.test(planetsSource) && /astronaut-bob/.test(cssSource));
+assert("finale solar map omits the top-left astronaut", !/id="astronaut"/.test(planetsSource) && !/astronautMarkup/.test(planetsSource) && !/class="astronaut"/.test(planetsSource));
+assert("launchpad still bobs the pad astronaut", /astronaut-bob/.test(cssSource) && /launch-astro/.test(launchpadSource) && /astronaut-bob/.test(launchpadSource));
 assert("visualViewport pins the mobile layout", /visualViewport/.test(appSource) && /--vvh/.test(cssSource) && /--vv-top/.test(cssSource));
 assert("focus mode tracks visualViewport height and offset", /--vv-height/.test(appSource) && /--vv-offset-top/.test(appSource) && /--vv-height/.test(cssSource) && /--vv-offset-top/.test(cssSource));
 assert("keyboard-open compact state triggers at a constrained visual viewport", /vv-compact/.test(appSource) && /roundedHeight <= 500/.test(appSource) && /body\.vv-compact\[data-phase="question"\]/.test(cssSource));
@@ -483,6 +509,7 @@ assert("focus mode hides cockpit chrome during a question", /body\[data-phase="q
 assert("question card omits the old signal-dot difficulty badge", !/signalDot\(round\.difficulty/.test(appSource) && /focus-timer/.test(appSource));
 assert("focus question card renders a compact difficulty and wager badge", /id="focus-wager"/.test(appSource) && /class="focus-wager \$\{escapeHtml\(difficultyKey\)\}"/.test(appSource) && /PTS<\/span>/.test(appSource) && /focus-head/.test(appSource) && /\.focus-wager\.easy/.test(cssSource) && /\.focus-wager\.medium/.test(cssSource) && /\.focus-wager\.hard/.test(cssSource));
 assert("focus wager badge uses Plutonium easy medium and hard colors", /\.focus-wager\.easy \{ background: var\(--mint\); \}/.test(cssSource) && /\.focus-wager\.medium \{ background: var\(--gold\); \}/.test(cssSource) && /\.focus-wager\.hard \{ background: var\(--crimson\); \}/.test(cssSource));
+assert("finale hides the run score and approaching HUD", /body\[data-phase="results"\] \.flight-deck/.test(cssSource) && /body\[data-phase="results"\] \.radar/.test(cssSource) && /body\[data-phase="results"\] \.fuel-tray/.test(cssSource));
 assert("flight log shows a portrait, rank, and journey strip", /flightPortrait/.test(appSource) && /rank-title/.test(appSource) && /class="journey"/.test(appSource) && /Orbital Stargazer/.test(boardSource));
 assert("finale rank title sits without the blue kicker eyebrow", !/rank-kicker/.test(appSource) && !/rank-kicker/.test(cssSource) && !/Red dust trail/.test(appSource));
 assert("finale portrait pulls the astronaut and planet closer", /viewBox="0 0 148 80"/.test(planetsSource) && /transform="translate\(28 22\)"/.test(planetsSource) && /class="portrait-astro"/.test(planetsSource) && /planetArt\(planet, 96, 42, true\)/.test(planetsSource));
@@ -1442,11 +1469,15 @@ try {
         const scores = [...document.querySelectorAll(".planet-score")].map((node) => node.textContent);
         const ftue = document.getElementById("ftue");
         const box = document.getElementById("ftue-box")?.getBoundingClientRect();
+        const deck = document.querySelector(".flight-deck");
+        const deckStyle = deck ? getComputedStyle(deck) : null;
         return {
           phase: document.body.dataset.phase,
           scores,
           solar: Boolean(document.getElementById("solar-svg")),
           hud: Boolean(document.querySelector(".telemetry")),
+          hudVisible: Boolean(deck && deckStyle && deckStyle.display !== "none" && deckStyle.visibility !== "hidden" && deck.getBoundingClientRect().height > 0),
+          roundLabel: document.getElementById("round-label")?.textContent || "",
           radar: Boolean(document.getElementById("radar")),
           fuels: document.querySelectorAll(".fuel").length,
           info: Boolean(info),
@@ -1463,6 +1494,7 @@ try {
     assert("tour speech box stays on a 390x664 screen", wager.boxInside, JSON.stringify(wager));
     assert("tour mentions the finale planet journey replay", /final summary screen/.test(wager.copy) && /journey/.test(wager.copy) && !/flight/i.test(wager.copy), wager.copy);
     assert("wager screen stays free of the planet map", wager.scores.length === 0 && !wager.solar && wager.hud && wager.radar && wager.fuels === 8, JSON.stringify(wager));
+    assert("gameplay keeps the run score HUD visible", wager.hudVisible && /^RUN [1-8]\/8$/.test(wager.roundLabel), JSON.stringify(wager));
     assert("top bar keeps the info button without wrapping", wager.info && !wager.topbarWrap, JSON.stringify(wager));
 
     await page.evaluate(`document.getElementById("ftue-skip").click()`);
@@ -1602,7 +1634,7 @@ try {
           if (navigator.clipboard && originalWrite) navigator.clipboard.writeText = originalWrite;
         }
         const shareLines = shared.split("\\n");
-        const shareRows = shareLines.slice(2, 10);
+        const shareRows = shareLines.slice(3, 11);
         return {
           phase: document.body.dataset.phase,
           title: document.querySelector(".rank-title")?.textContent || "",
@@ -1628,6 +1660,7 @@ try {
           shared,
           shareHeader: shareLines[0] || "",
           shareRank: shareLines[1] || "",
+          shareTrack: shareLines[2] || "",
           shareRows,
           shareLineCount: shareLines.length,
         };
@@ -1642,23 +1675,86 @@ try {
         finale.shareRows[0] === "🟩🟩🟩🟩🟩🟩🟩🟩" &&
         finale.shareRows.slice(1).join("\n") === ["🟥", "🟥🟥", "🟥🟥🟥", "🟥🟥🟥🟥", "🟥🟥🟥🟥🟥", "🟥🟥🟥🟥🟥🟥", "🟥🟥🟥🟥🟥🟥🟥"].join("\n") &&
         /^🔭 Plutonium/.test(finale.shareHeader) &&
+        !/🚀/.test(finale.shareHeader) &&
         /80\/360/.test(finale.shareHeader) &&
-        finale.shareRank === "Mars Trailblazer",
-      JSON.stringify({ header: finale.shareHeader, rank: finale.shareRank, rows: finale.shareRows, shared: finale.shared }),
+        finale.shareRank === "Mars Trailblazer" &&
+        finale.shareTrack === "🌍🚀🌑🌑🌑🌑🌑",
+      JSON.stringify({ header: finale.shareHeader, rank: finale.shareRank, track: finale.shareTrack, rows: finale.shareRows, shared: finale.shared }),
     );
     assert(
-      "share text keeps the telescope and drops rocket, planet, locks, and links",
-      finale.shareLineCount === 10 &&
-        /🔭/.test(finale.shared || "") &&
-        !/🚀/.test(finale.shared || "") &&
+      "share text keeps the telescope header, planet trajectory, and drops planet copy, locks, and links",
+      finale.shareLineCount === 11 &&
+        /^🔭/.test(finale.shareHeader || "") &&
+        !/🚀/.test(finale.shareHeader || "") &&
+        finale.shareTrack === "🌍🚀🌑🌑🌑🌑🌑" &&
+        /🚀/.test(finale.shareTrack || "") &&
         !/Reached/.test(finale.shared || "") &&
         !/\/8 locks?/.test(finale.shared || "") &&
         !/https?:\/\//i.test(finale.shared || "") &&
         !/jloi8\.github\.io/i.test(finale.shared || "") &&
         !/\/plutonium\/?/i.test(finale.shared || "") &&
         !/\bwww\./i.test(finale.shared || ""),
-      JSON.stringify({ lines: finale.shareLineCount, shared: finale.shared }),
+      JSON.stringify({ lines: finale.shareLineCount, header: finale.shareHeader, track: finale.shareTrack, shared: finale.shared }),
     );
+    for (const viewport of [
+      { width: 390, height: 664, mobile: true },
+      { width: 390, height: 844, mobile: true },
+      { width: 1280, height: 800, mobile: false },
+    ]) {
+      await page.send("Emulation.setDeviceMetricsOverride", {
+        width: viewport.width,
+        height: viewport.height,
+        deviceScaleFactor: viewport.mobile ? 2 : 1,
+        mobile: viewport.mobile,
+      });
+      const finaleChrome = await page.evaluate(`
+        (() => {
+          const card = document.querySelector(".flight-log");
+          const portrait = card?.querySelector(".flight-portrait");
+          const portraitAstros = [...(card?.querySelectorAll(".portrait-astro") || [])];
+          const mapAstros = [...(card?.querySelectorAll("#astronaut, .astronaut, #solar-svg .astronaut-bob") || [])];
+          const deck = document.querySelector(".flight-deck");
+          const deckStyle = deck ? getComputedStyle(deck) : null;
+          const deckBox = deck?.getBoundingClientRect();
+          const hudText = [
+            document.getElementById("round-label")?.textContent || "",
+            document.getElementById("score-label")?.textContent || "",
+            document.getElementById("planet-label")?.textContent || "",
+          ].join(" ");
+          return {
+            phase: document.body.dataset.phase,
+            card: Boolean(card),
+            portraitAstros: portraitAstros.length,
+            mapAstros: mapAstros.length,
+            portraitHasAstro: Boolean(portrait && portraitAstros[0] && portrait.contains(portraitAstros[0])),
+            hudHidden: !deck || deckStyle.display === "none" || deckStyle.visibility === "hidden" || !deckBox || deckBox.height === 0,
+            hudText,
+            topbarVisible: (() => {
+              const topbar = document.querySelector(".topbar");
+              if (!topbar) return false;
+              const style = getComputedStyle(topbar);
+              return style.display !== "none" && style.visibility !== "hidden";
+            })(),
+            width: window.innerWidth,
+            height: window.innerHeight,
+          };
+        })()
+      `);
+      assert(
+        `final card shows one astronaut in the center portrait at ${viewport.width}x${viewport.height}`,
+        finaleChrome.phase === "results" &&
+          finaleChrome.card &&
+          finaleChrome.portraitAstros === 1 &&
+          finaleChrome.mapAstros === 0 &&
+          finaleChrome.portraitHasAstro,
+        JSON.stringify(finaleChrome),
+      );
+      assert(
+        `final card hides the run score approaching HUD at ${viewport.width}x${viewport.height}`,
+        finaleChrome.phase === "results" && finaleChrome.hudHidden && finaleChrome.topbarVisible,
+        JSON.stringify(finaleChrome),
+      );
+    }
     await page.close();
   });
 } catch (error) {
