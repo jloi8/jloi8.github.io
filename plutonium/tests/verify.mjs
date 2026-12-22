@@ -30,6 +30,7 @@ const boardSource = readFileSync(join(root, "js/board.js"), "utf8");
 const launchpadSource = readFileSync(join(root, "js/launchpad.js"), "utf8");
 const hapticsSource = readFileSync(join(root, "js/haptics.js"), "utf8");
 const gradeSource = readFileSync(join(root, "js/grade.js"), "utf8");
+const iconsSource = readFileSync(join(root, "js/icons.js"), "utf8");
 
 let failed = 0;
 let passed = 0;
@@ -202,6 +203,13 @@ assert("start status is Ready for lift off", appSource.includes("Ready for lift 
 assert("score HUD uses integer state.score", /function renderScoreHud[\s\S]*state\.score/.test(appSource) && !/scoreLabel\.textContent = .*displayScore/.test(appSource));
 assert("logo returns to today's round", /id="home-logo"/.test(htmlSource) && /function goHome/.test(appSource) && /homeLogo\.addEventListener\("click", goHome\)/.test(appSource));
 assert("difficulty spin lasts about 2 seconds", /SPIN_MS\s*=\s*2000/.test(appSource));
+assert("landed difficulty holds for about 750ms before the question", /LAND_HOLD_MS\s*=\s*750/.test(appSource) && /await wait\(LAND_HOLD_MS\)/.test(appSource) && /function spinReel[\s\S]*lockReel\(target\)[\s\S]*await wait\(LAND_HOLD_MS\)[\s\S]*startQuestion\(\)/.test(appSource));
+assert("wager buttons stay disabled through the spin and landed hold", /state\.spinning = true/.test(appSource) && /btn\.disabled = !enabled \|\| used \|\| state\.spinning/.test(appSource) && /function spinReel[\s\S]*await wait\(LAND_HOLD_MS\)[\s\S]*state\.spinning = false/.test(appSource));
+assert("idle radar shows unknown difficulty as ???", /radar-face idle[\s\S]*\?\?\?/.test(iconsSource) && !/RADAR/.test(iconsSource) && !/<strong>READY<\/strong>/.test(iconsSource) && !/RADAR READY/i.test(appSource + htmlSource + cssSource + iconsSource));
+assert("locked radar still shows EASY MEDIUM HARD", /short: "EASY"/.test(iconsSource) && /short: "MEDIUM"/.test(iconsSource) && /short: "HARD"/.test(iconsSource));
+assert("wager category header is centered and enlarged", /body\[data-phase="category"\] \.stage[\s\S]*text-align:\s*center/.test(cssSource) && /body\[data-phase="category"\] \.eyebrow[\s\S]*text-align:\s*center/.test(cssSource) && /\.sector-title \{[\s\S]*text-align:\s*center/.test(cssSource) && /\.sector-title \{[\s\S]*font-size:\s*clamp\(1\.08rem/.test(cssSource));
+assert("difficulty spinner is taller with larger badges", /--reel-h:\s*46px/.test(cssSource) && /\.radar-badge \{[\s\S]*font-size:\s*0\.58rem/.test(cssSource) && /\.radar-face\.idle strong \{[\s\S]*font-size:\s*0\.88rem/.test(cssSource));
+assert("landed difficulty gets a locked-in highlight", /reel-window\.landed/.test(cssSource) && /classList\.add\("landed"\)/.test(appSource) && /@keyframes reel-land/.test(cssSource));
 assert("sound defaults on unless stored mute", /return localStorage.getItem\(MUTE_KEY\) === "1"/.test(audioSource));
 assert("iOS playback audio session is requested", /audioSession\.type = "playback"/.test(audioSource));
 assert("audio unlock listens for touch and pointer gestures", /touchstart/.test(audioSource) && /pointerdown/.test(audioSource));
@@ -1680,6 +1688,154 @@ try {
   assert("focus keyboard visualViewport layout completes", false, error.message);
 } finally {
   keyboardServer.close();
+}
+
+console.log("\n== Wager screen category, radar, and landed hold ==");
+const wagerUiServer = await startStaticServer();
+const { port: wagerUiHttpPort } = wagerUiServer.address();
+const wagerUiUrl = `http://127.0.0.1:${wagerUiHttpPort}/plutonium/`;
+const wagerViewports = [
+  { width: 390, height: 664, mobile: true },
+  { width: 390, height: 844, mobile: true },
+  { width: 375, height: 667, mobile: true },
+  { width: 1280, height: 800, mobile: false },
+];
+try {
+  await withChrome(async (debugPort) => {
+    for (const viewport of wagerViewports) {
+      const page = await openPage(debugPort, wagerUiUrl, 20000);
+      await page.send("Emulation.setDeviceMetricsOverride", {
+        width: viewport.width,
+        height: viewport.height,
+        deviceScaleFactor: viewport.mobile ? 2 : 1,
+        mobile: viewport.mobile,
+      });
+      await page.evaluate(`localStorage.clear()`);
+      await page.send("Page.reload", { ignoreCache: true });
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      const layout = await page.evaluate(`
+        (async () => {
+          const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+          document.getElementById("liftoff-btn")?.click();
+          const start = Date.now();
+          while (document.body.dataset.phase !== "category" && Date.now() - start < 4000) await wait(40);
+          document.getElementById("ftue-skip")?.click();
+          await wait(80);
+          const stage = document.getElementById("stage");
+          const eyebrow = document.querySelector(".eyebrow");
+          const title = document.querySelector(".sector-title");
+          const radar = document.getElementById("radar");
+          const tray = document.getElementById("chip-tray");
+          const reel = document.getElementById("reel-window");
+          const idle = document.querySelector(".radar-face.idle strong");
+          const vh = window.visualViewport?.height || window.innerHeight;
+          const vw = window.innerWidth;
+          const box = (node) => node.getBoundingClientRect();
+          const inside = (node) => {
+            const rect = box(node);
+            return rect.left >= -0.5 && rect.right <= vw + 0.5 && rect.top >= -0.5 && rect.bottom <= vh + 0.5;
+          };
+          const overflows = (node) => node.scrollWidth > node.clientWidth + 1 || node.scrollHeight > node.clientHeight + 1;
+          const titleStyle = getComputedStyle(title);
+          const eyebrowStyle = getComputedStyle(eyebrow);
+          const originalTitle = title.textContent;
+          const longNames = ["SCIENCE & TECH", "WORLD HISTORY", "POP CULTURE", "GEOGRAPHY", "BEFORE & AFTER", "MOVIES & TV"];
+          const longFits = longNames.map((name) => {
+            title.textContent = name;
+            const rect = box(title);
+            return {
+              name,
+              fits: rect.left >= box(stage).left - 0.5 && rect.right <= box(stage).right + 0.5 && !overflows(title),
+              width: rect.width,
+              height: rect.height,
+            };
+          });
+          title.textContent = originalTitle;
+          const titleBox = box(title);
+          const stageBox = box(stage);
+          const radarBox = box(radar);
+          const trayBox = box(tray);
+          const reelBox = box(reel);
+          return {
+            phase: document.body.dataset.phase,
+            category: originalTitle,
+            eyebrow: eyebrow?.textContent || "",
+            titleAlign: titleStyle.textAlign,
+            eyebrowAlign: eyebrowStyle.textAlign,
+            titleSize: parseFloat(titleStyle.fontSize),
+            titleCentered: Math.abs((titleBox.left + titleBox.right) / 2 - (stageBox.left + stageBox.right) / 2) <= 2,
+            idleText: idle?.textContent || "",
+            idleCentered: idle ? Math.abs((box(idle).left + box(idle).right) / 2 - (reelBox.left + reelBox.right) / 2) <= 3 : false,
+            radarReadyGone: !/RADAR READY/i.test(document.body.innerText),
+            reelHeight: reelBox.height,
+            badgeSize: parseFloat(getComputedStyle(document.querySelector(".radar-badge") || idle).fontSize) || 0,
+            idleSize: idle ? parseFloat(getComputedStyle(idle).fontSize) : 0,
+            stageInside: inside(stage),
+            radarInside: inside(radar),
+            trayInside: inside(tray),
+            titleInside: inside(title),
+            noHorizontalOverflow: document.documentElement.scrollWidth <= vw + 1 && document.body.scrollWidth <= vw + 1,
+            radarAboveTray: radarBox.bottom <= trayBox.top + 1,
+            longFits,
+            vh,
+            vw,
+          };
+        })()
+      `);
+      const label = `${viewport.width}x${viewport.height}`;
+      assert(`wager category is centered and prominent at ${label}`, layout.phase === "category" && layout.titleAlign === "center" && layout.eyebrowAlign === "center" && layout.titleCentered && layout.titleSize >= 16, JSON.stringify(layout));
+      assert(`idle radar shows ??? instead of RADAR READY at ${label}`, layout.idleText === "???" && layout.idleCentered && layout.radarReadyGone && layout.idleSize >= 12, JSON.stringify(layout));
+      assert(`larger difficulty spinner fits above the wager grid at ${label}`, layout.reelHeight >= 40 && layout.radarAboveTray && layout.radarInside && layout.trayInside, JSON.stringify(layout));
+      assert(`wager layout stays unclipped without overflow at ${label}`, layout.stageInside && layout.titleInside && layout.noHorizontalOverflow && layout.longFits.every((row) => row.fits), JSON.stringify(layout));
+      await page.close();
+    }
+
+    const holdPage = await openPage(debugPort, wagerUiUrl, 20000);
+    await holdPage.send("Emulation.setDeviceMetricsOverride", {
+      width: 390,
+      height: 664,
+      deviceScaleFactor: 2,
+      mobile: true,
+    });
+    await holdPage.evaluate(`localStorage.clear()`);
+    await holdPage.send("Page.reload", { ignoreCache: true });
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    const hold = await holdPage.evaluate(`
+      (async () => {
+        const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+        document.getElementById("liftoff-btn")?.click();
+        const start = Date.now();
+        while (document.body.dataset.phase !== "category" && Date.now() - start < 4000) await wait(40);
+        document.getElementById("ftue-skip")?.click();
+        document.querySelector('.fuel[data-value="40"]').click();
+        const spinStart = Date.now();
+        while (!document.querySelector(".reel-window.landed") && Date.now() - spinStart < 4000) await wait(20);
+        const landedAt = Date.now();
+        const landedBadge = document.querySelector(".radar-badge")?.textContent || "";
+        const landedPhase = document.body.dataset.phase;
+        const fuelsDisabled = [...document.querySelectorAll(".fuel")].every((btn) => btn.disabled);
+        const highlighted = document.getElementById("reel-window")?.classList.contains("landed") || false;
+        while (document.body.dataset.phase !== "question" && Date.now() - landedAt < 2500) await wait(20);
+        const questionAt = Date.now();
+        return {
+          landedBadge,
+          landedPhase,
+          fuelsDisabled,
+          highlighted,
+          holdMs: questionAt - landedAt,
+          questionPhase: document.body.dataset.phase,
+        };
+      })()
+    `);
+    assert("spin lands on EASY MEDIUM or HARD with a locked-in highlight", /^(EASY|MEDIUM|HARD)$/.test(hold.landedBadge) && hold.landedPhase === "spinning" && hold.highlighted, JSON.stringify(hold));
+    assert("landed difficulty holds about 750ms before the question", hold.questionPhase === "question" && hold.holdMs >= 650 && hold.holdMs <= 1100, JSON.stringify(hold));
+    assert("wager buttons stay disabled during the landed hold", hold.fuelsDisabled, JSON.stringify(hold));
+    await holdPage.close();
+  });
+} catch (error) {
+  assert("wager screen category and radar browser flow completes", false, error.message);
+} finally {
+  wagerUiServer.close();
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);
