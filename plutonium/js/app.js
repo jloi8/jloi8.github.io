@@ -153,6 +153,7 @@ const state = {
   answerLocked: false,
   questionStartedAt: 0,
   questionLimitMs: 0,
+  hydrating: false,
   ftueActive: false,
   ftueIndex: 0,
   recognition: null,
@@ -174,9 +175,14 @@ function playerId() {
   return id;
 }
 
+function isPlainObject(value) {
+  return Boolean(value) && typeof value === "object" && !Array.isArray(value);
+}
+
 function loadStore() {
   try {
-    return JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+    const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+    return isPlainObject(parsed) ? parsed : {};
   } catch {
     return {};
   }
@@ -186,32 +192,94 @@ function saveStore(patch) {
   localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...loadStore(), ...patch }));
 }
 
+function sameDayResult(result, date = nyToday()) {
+  return isPlainObject(result) && result.date === date && Array.isArray(result.results);
+}
+
+function sameDayProgress(progress, date = nyToday()) {
+  if (!isPlainObject(progress)) return null;
+  if (progress.date && progress.date !== date) return null;
+  return progress;
+}
+
+function normalizeDailyStore(store = loadStore(), date = nyToday()) {
+  const next = isPlainObject(store) ? { ...store } : {};
+  if (next.dailyDate && next.dailyDate !== date) {
+    next.dailyDate = date;
+    next.dailyStarted = false;
+    next.dailyProgress = null;
+    next.dailyResult = null;
+    return next;
+  }
+  if (next.dailyResult && !sameDayResult(next.dailyResult, date)) next.dailyResult = null;
+  if (next.dailyProgress && !sameDayProgress(next.dailyProgress, date)) next.dailyProgress = null;
+  return next;
+}
+
+function loadDailyStore(date = nyToday()) {
+  const raw = loadStore();
+  const normalized = normalizeDailyStore(raw, date);
+  try {
+    if (JSON.stringify(raw) !== JSON.stringify(normalized)) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(normalized));
+    }
+  } catch {
+    // Private mode can block storage; boot still uses the in-memory snapshot.
+  }
+  return normalized;
+}
+
+function persistablePhase() {
+  if (state.results.length >= 8 || state.phase === "results") return "results";
+  if (state.results.length > state.roundIndex) return "feedback";
+  if (state.phase === "ascent") return "feedback";
+  if (state.phase === "liftoff") return "category";
+  if (state.phase === "spinning") return "spinning";
+  return state.phase || "category";
+}
+
+function questionRemainingMs() {
+  if (state.phase !== "question" && state.phase !== "spinning") {
+    return Math.max(0, Number(state.questionLimitMs) || 0);
+  }
+  if (state.deadline) return Math.max(0, state.deadline - performance.now());
+  if (state.questionStartedAt && state.questionLimitMs) {
+    return Math.max(0, state.questionLimitMs - (Date.now() - state.questionStartedAt));
+  }
+  return Math.max(0, Number(state.questionLimitMs) || 0);
+}
+
 function persistDailyProgress() {
+  if (state.hydrating) return;
   if (state.mode !== "daily" || !state.board) return;
   if (state.phase === "launchpad") return;
-  const existing = loadStore();
+  const existing = loadDailyStore(state.date);
   if (!existing.dailyStarted && state.phase !== "liftoff") return;
   if (state.phase === "liftoff") {
-    saveStore({ dailyDate: state.date, dailyStarted: true });
+    saveStore({
+      dailyDate: state.date,
+      dailyStarted: true,
+      dailyResult: sameDayResult(existing.dailyResult, state.date) ? existing.dailyResult : null,
+    });
     return;
   }
   const round = state.board.rounds?.[state.roundIndex];
+  const remaining = questionRemainingMs();
+  const usedCategories = state.results.map((row) => row.category).filter(Boolean);
   saveStore({
     dailyDate: state.date,
     dailyStarted: true,
+    dailyResult: persistablePhase() === "results" && sameDayResult(existing.dailyResult, state.date)
+      ? existing.dailyResult
+      : null,
     dailyProgress: {
+      version: 2,
       date: state.date,
       roundIndex: state.roundIndex,
-      phase:
-        state.results.length >= 8
-          ? "results"
-          : state.phase === "spinning"
-            ? "question"
-            : state.phase === "ascent"
-              ? "feedback"
-              : state.phase,
+      phase: persistablePhase(),
       selectedChip: state.selectedChip,
       usedChips: state.usedChips,
+      usedCategories,
       score: state.score,
       displayScore: state.displayScore,
       hits: state.hits,
@@ -221,6 +289,8 @@ function persistDailyProgress() {
       questionId: round?.question?.id || round?.questionId || null,
       questionStartedAt: state.questionStartedAt || 0,
       questionLimitMs: state.questionLimitMs || 0,
+      questionRemainingMs: remaining,
+      questionDeadlineAt: remaining > 0 ? Date.now() + remaining : 0,
     },
   });
 }
@@ -623,6 +693,7 @@ function presentAscentStage({ from, to, wager, climbing }) {
   els.ascent.setAttribute("aria-hidden", "false");
   document.body.classList.add("ascent-active");
   setPhase("ascent");
+  persistDailyProgress();
 }
 
 async function holdAscentCheckpoint(milestone) {
@@ -928,6 +999,7 @@ function renderCategory() {
   `;
   renderTray(true);
   renderHeader();
+  persistDailyProgress();
 }
 
 function placeBet(value) {
@@ -1424,18 +1496,26 @@ function prefersReducedMotion() {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
-function todayHasSavedRun(store = loadStore(), date = nyToday()) {
-  if (store.dailyDate !== date) return false;
-  if (store.dailyResult) return true;
-  if (store.dailyStarted) return true;
-  const progress = store.dailyProgress;
+function todayHasSavedRun(store = loadDailyStore(), date = nyToday()) {
+  const normalized = normalizeDailyStore(store, date);
+  if (normalized.dailyDate && normalized.dailyDate !== date) return false;
+  if (sameDayResult(normalized.dailyResult, date)) return true;
+  if (normalized.dailyStarted && (!normalized.dailyDate || normalized.dailyDate === date)) return true;
+  const progress = sameDayProgress(normalized.dailyProgress, date);
   if (progress?.date === date || progress?.started) return true;
   const results = progress?.results;
   return Array.isArray(results) && results.length > 0;
 }
 
 function markDailyStarted() {
-  saveStore({ dailyDate: nyToday(), dailyStarted: true });
+  const date = nyToday();
+  const existing = loadDailyStore(date);
+  saveStore({
+    dailyDate: date,
+    dailyStarted: true,
+    dailyResult: sameDayResult(existing.dailyResult, date) ? existing.dailyResult : null,
+    dailyProgress: sameDayProgress(existing.dailyProgress, date),
+  });
   persistDailyProgress();
 }
 
@@ -1561,61 +1641,94 @@ async function beginLiftoff() {
   finishLiftoff();
 }
 
+function restoredQuestionRemaining(saved) {
+  const difficulty = state.lockedDifficulty || currentRound()?.difficulty;
+  const limit = Number(saved?.questionLimitMs) || activeLimit(difficulty);
+  const deadlineAt = Number(saved?.questionDeadlineAt) || 0;
+  if (deadlineAt > 0) return Math.max(0, deadlineAt - Date.now());
+  if (Number.isFinite(Number(saved?.questionRemainingMs)) && saved.questionRemainingMs !== "") {
+    const snap = Math.max(0, Number(saved.questionRemainingMs) || 0);
+    if (saved.questionStartedAt) return snap;
+  }
+  const elapsed = state.questionStartedAt ? Date.now() - state.questionStartedAt : 0;
+  if (!state.questionStartedAt && (saved?.phase === "spinning" || !saved?.questionStartedAt)) return limit;
+  return Math.max(0, limit - elapsed);
+}
+
 function startDaily() {
-  const store = loadStore();
+  state.hydrating = true;
+  const store = loadDailyStore();
   state.mode = "daily";
   state.date = nyToday();
-  if (store.dailyDate === state.date && store.dailyResult) {
+  if (sameDayResult(store.dailyResult, state.date)) {
     hideLaunchpad();
     restoreFinished(store.dailyResult);
+    state.hydrating = false;
     return;
   }
   state.board = buildBoard({ date: state.date, bank: QUESTIONS });
   resetRun();
   buildReelIdle();
-  renderCategory();
-  if (store.dailyDate === state.date && store.dailyProgress) {
+  const progress = sameDayProgress(store.dailyProgress, state.date);
+  if (progress && (store.dailyStarted || (Array.isArray(progress.results) && progress.results.length) || progress.phase)) {
     hideLaunchpad();
-    restoreDailyProgress(store.dailyProgress);
+    restoreDailyProgress(progress).finally(() => {
+      state.hydrating = false;
+      persistDailyProgress();
+    });
     return;
   }
+  renderCategory();
+  state.hydrating = false;
   if (todayHasSavedRun(store, state.date)) {
     hideLaunchpad();
+    persistDailyProgress();
     maybeStartFtue();
   } else showLaunchpad();
 }
 
 async function restoreDailyProgress(saved) {
-  if (!saved || saved.date !== state.date) return;
-  state.roundIndex = Math.max(0, Math.min(7, Number(saved.roundIndex) || 0));
-  state.selectedChip = saved.selectedChip ?? null;
-  state.usedChips = Array.isArray(saved.usedChips) ? saved.usedChips : [];
-  state.score = Number(saved.score) || 0;
-  state.displayScore = Number(saved.displayScore ?? saved.score) || 0;
-  state.hits = Number(saved.hits) || 0;
-  state.results = Array.isArray(saved.results) ? saved.results : [];
-  state.spunCount = Number(saved.spunCount) || 0;
-  state.lockedDifficulty = saved.lockedDifficulty || currentRound()?.difficulty || null;
-  state.questionStartedAt = Number(saved.questionStartedAt) || 0;
-  state.questionLimitMs = Number(saved.questionLimitMs) || 0;
+  const progress = sameDayProgress(saved, state.date);
+  if (!progress) {
+    renderCategory();
+    maybeStartFtue();
+    return;
+  }
+  state.roundIndex = Math.max(0, Math.min(7, Number(progress.roundIndex) || 0));
+  state.selectedChip = progress.selectedChip ?? null;
+  state.usedChips = Array.isArray(progress.usedChips) ? progress.usedChips : [];
+  state.score = Number(progress.score) || 0;
+  state.displayScore = Number(progress.displayScore ?? progress.score) || 0;
+  state.hits = Number(progress.hits) || 0;
+  state.results = Array.isArray(progress.results) ? progress.results : [];
+  state.spunCount = Number(progress.spunCount) || 0;
+  state.lockedDifficulty = progress.lockedDifficulty || currentRound()?.difficulty || null;
+  state.questionStartedAt = Number(progress.questionStartedAt) || 0;
+  state.questionLimitMs = Number(progress.questionLimitMs) || 0;
   state.solarLitScore = null;
   renderHeader();
-  const phase = saved.phase || "category";
+  const phase = progress.phase || "category";
+  const answeredCurrent = state.results.length > state.roundIndex;
   if (state.results.length >= 8 || phase === "results") {
     await finishGame();
     return;
   }
-  if (phase === "feedback" && state.results.length) {
+  if (answeredCurrent || ((phase === "feedback" || phase === "ascent") && state.results.length)) {
+    state.displayScore = state.score;
     if (state.lockedDifficulty) lockReel(state.lockedDifficulty);
     await renderFeedback({ silent: true });
     return;
   }
   if (phase === "question" || phase === "spinning") {
-    const difficulty = state.lockedDifficulty || currentRound()?.difficulty;
-    const limit = activeLimit(difficulty);
-    const elapsed = state.questionStartedAt ? Date.now() - state.questionStartedAt : 0;
-    const remaining = Math.max(0, limit - elapsed);
-    await startQuestion(remaining || 1, { keepStart: true });
+    if (state.selectedChip == null && state.results.length === state.roundIndex) {
+      renderCategory();
+      maybeStartFtue();
+      return;
+    }
+    if (state.spunCount <= state.roundIndex) state.spunCount = state.roundIndex + 1;
+    if (state.lockedDifficulty) lockReel(state.lockedDifficulty);
+    const remaining = restoredQuestionRemaining(progress);
+    await startQuestion(remaining, { keepStart: true });
     return;
   }
   renderCategory();
@@ -1640,6 +1753,14 @@ function startPractice(weekday) {
 }
 
 function restoreFinished(saved) {
+  if (!sameDayResult(saved, state.date)) {
+    state.board = buildBoard({ date: state.date, bank: QUESTIONS });
+    resetRun();
+    buildReelIdle();
+    renderCategory();
+    showLaunchpad();
+    return;
+  }
   state.score = saved.score;
   state.displayScore = saved.score;
   state.hits = saved.hits;
@@ -1934,6 +2055,7 @@ function bindChrome() {
   window.addEventListener("resize", updateViewport);
   window.addEventListener("orientationchange", updateViewport);
   window.addEventListener("pagehide", persistDailyProgress);
+  window.addEventListener("beforeunload", persistDailyProgress);
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden") persistDailyProgress();
   });
