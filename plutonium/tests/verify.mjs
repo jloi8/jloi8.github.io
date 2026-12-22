@@ -373,7 +373,12 @@ assert("Journey Log rocket uses the same nose-up 8-bit sprite as ascent", /ROCKE
 assert("launchpad rocket keeps a conical nose fins and nozzle", /KRRRRRRK/.test(launchpadSource) && /KRRRKWWWWKRRRK/.test(launchpadSource) && /KNNK/.test(launchpadSource));
 assert("chibi astronaut helmet sits on the shoulders", !/"\.\.\.\.KWWWWWWK\.\.\.\.",\n  "\.\.\.KKWWWWWWKK\.\.\."/.test(planetsSource) && /KKWWWWWWWWKK/.test(planetsSource) && /KKWWWWWWWWKK/.test(launchpadSource));
 assert("daily progress persists mid-run state", /function persistDailyProgress/.test(appSource) && /dailyProgress/.test(appSource) && /questionStartedAt/.test(appSource) && /questionId/.test(appSource));
-assert("refresh restores the active daily question", /function restoreDailyProgress/.test(appSource) && /restoreDailyProgress\(store\.dailyProgress\)/.test(appSource));
+assert("refresh restores the active daily question", /function restoreDailyProgress/.test(appSource) && /restoreDailyProgress\(progress\)/.test(appSource));
+assert("daily saves flush on pagehide and visibilitychange", /addEventListener\("pagehide", persistDailyProgress\)/.test(appSource) && /visibilitychange/.test(appSource) && /persistDailyProgress\(\)/.test(appSource));
+assert("same-day finished logs cannot clobber an in-progress daily run", /function sameDayResult/.test(appSource) && /sameDayResult\(store\.dailyResult, state\.date\)/.test(appSource) && /function normalizeDailyStore/.test(appSource));
+assert("boot hydrating blocks a reset from wiping saved daily progress", /hydrating/.test(appSource) && /if \(state\.hydrating\) return;/.test(appSource));
+assert("question restore keeps a remaining timer deadline", /questionDeadlineAt/.test(appSource) && /questionRemainingMs/.test(appSource) && /restoredQuestionRemaining/.test(appSource));
+assert("answered rounds restore as feedback instead of reopening the question", /results\.length > state\.roundIndex/.test(appSource) && /answeredCurrent/.test(appSource));
 assert("iOS audio recovers from interrupted and suspended states", /interrupted/.test(audioSource) && /suspended/.test(audioSource) && /recoverAudio/.test(audioSource) && /pageshow/.test(audioSource) && /visibilitychange/.test(audioSource) && /state === "suspended"/.test(audioSource));
 assert("audio unlock hooks stay persistent and recreate a stuck context", /addEventListener\("touchstart"/.test(audioSource) && /addEventListener\("pointerdown"/.test(audioSource) && /addEventListener\("click"/.test(audioSource) && /destroyContext/.test(audioSource) && !/once:\s*true/.test(audioSource));
 assert("leave and return mark audio for gesture recovery", /needsRecovery/.test(audioSource) && /pagehide/.test(audioSource) && /addEventListener\("blur"/.test(audioSource) && /pageshow/.test(audioSource));
@@ -1437,6 +1442,466 @@ try {
   assert("mid-run refresh persistence flow completes", false, error.message);
 } finally {
   persistServer.close();
+}
+
+console.log("\n== Daily refresh restore across mid-run phases ==");
+const restoreServer = await startStaticServer();
+const { port: restoreHttpPort } = restoreServer.address();
+const restoreUrl = `http://127.0.0.1:${restoreHttpPort}/plutonium/`;
+const restoreDate = nyToday();
+const restoreBoard = buildBoard({ date: restoreDate, bank: QUESTIONS });
+const restoreSnapshot = `(() => ({
+  phase: document.body.dataset.phase,
+  launchHidden: document.getElementById("launchpad")?.classList.contains("hidden") || false,
+  prompt: document.querySelector(".prompt")?.textContent || "",
+  category: document.querySelector(".sector-title")?.textContent || "",
+  round: document.getElementById("round-label")?.textContent || "",
+  score: document.getElementById("score-label")?.textContent || "",
+  timer: document.getElementById("timer")?.textContent || "",
+  wager: document.getElementById("focus-wager")?.dataset?.wager || "",
+  difficulty: document.getElementById("focus-wager")?.dataset?.difficulty || "",
+  used: [...document.querySelectorAll(".fuel.used")].map((el) => el.dataset.value),
+  remainingFuel: [...document.querySelectorAll(".fuel:not(.used)")].map((el) => el.dataset.value),
+  headline: document.querySelector(".result-score")?.textContent || "",
+  log: document.querySelector(".flight-log .eyebrow")?.textContent || "",
+  store: JSON.parse(localStorage.getItem("make-it-to-pluto-v1") || "{}"),
+}))()`;
+
+async function waitForPhase(page, phase, timeout = 5000) {
+  await page.evaluate(`
+    (async () => {
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      const start = Date.now();
+      while (document.body.dataset.phase !== ${JSON.stringify(phase)} && Date.now() - start < ${Number(timeout)}) await wait(40);
+    })()
+  `);
+}
+
+try {
+  await withChrome(async (debugPort) => {
+    const openFresh = async (questionMs = 20000) => {
+      const page = await openPage(debugPort, restoreUrl, questionMs);
+      await page.send("Emulation.setDeviceMetricsOverride", {
+        width: 390,
+        height: 844,
+        deviceScaleFactor: 2,
+        mobile: true,
+      });
+      await page.evaluate(`localStorage.clear(); localStorage.setItem("plutonium_ftue_seen_v1", "1");`);
+      await page.send("Page.reload", { ignoreCache: true });
+      await new Promise((resolve) => setTimeout(resolve, 350));
+      return page;
+    };
+
+    const reloadPage = async (page) => {
+      await page.send("Page.reload", { ignoreCache: true });
+      await new Promise((resolve) => setTimeout(resolve, 400));
+    };
+
+    {
+      const page = await openFresh();
+      await page.evaluate(`
+        (async () => {
+          const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+          document.getElementById("liftoff-btn")?.click();
+          const start = Date.now();
+          while (document.body.dataset.phase !== "category" && Date.now() - start < 4000) await wait(40);
+        })()
+      `);
+      const before = await page.evaluate(restoreSnapshot);
+      await reloadPage(page);
+      const after = await page.evaluate(restoreSnapshot);
+      assert(
+        "refresh on round 1 wager selection restores the category instead of the launchpad",
+        before.phase === "category" && after.phase === "category" && after.launchHidden && after.round === "RUN 1/8" && after.category === before.category,
+        JSON.stringify({ before, after }),
+      );
+      await page.close();
+    }
+
+    {
+      const page = await openFresh();
+      await page.evaluate(`
+        (async () => {
+          const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+          document.getElementById("liftoff-btn")?.click();
+          const start = Date.now();
+          while (document.body.dataset.phase !== "category" && Date.now() - start < 4000) await wait(40);
+          document.querySelector('.fuel[data-value="40"]')?.click();
+        })()
+      `);
+      await new Promise((resolve) => setTimeout(resolve, 250));
+      await reloadPage(page);
+      await waitForPhase(page, "question");
+      const after = await page.evaluate(restoreSnapshot);
+      assert(
+        "refresh during the radar spin restores the same wagered question",
+        after.phase === "question" && after.launchHidden && after.wager === "40" && Boolean(after.prompt) && after.store?.dailyProgress?.selectedChip === 40,
+        JSON.stringify(after),
+      );
+      await page.close();
+    }
+
+    {
+      const page = await openFresh(8000);
+      await page.evaluate(`
+        (async () => {
+          const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+          document.getElementById("liftoff-btn")?.click();
+          const start = Date.now();
+          while (document.body.dataset.phase !== "category" && Date.now() - start < 4000) await wait(40);
+          document.querySelector('.fuel[data-value="50"]')?.click();
+          const qStart = Date.now();
+          while (document.body.dataset.phase !== "question" && Date.now() - qStart < 5000) await wait(40);
+          await wait(2200);
+        })()
+      `);
+      const before = await page.evaluate(restoreSnapshot);
+      await reloadPage(page);
+      await waitForPhase(page, "question");
+      const after = await page.evaluate(restoreSnapshot);
+      const beforeSeconds = Number(String(before.timer).replace("s", ""));
+      const afterSeconds = Number(String(after.timer).replace("s", ""));
+      assert(
+        "refresh mid-question keeps the active prompt, wager, difficulty, and remaining timer",
+        after.phase === "question"
+          && after.prompt === before.prompt
+          && after.wager === "50"
+          && after.difficulty === before.difficulty
+          && afterSeconds > 0
+          && afterSeconds <= beforeSeconds
+          && afterSeconds < 8,
+        JSON.stringify({ before, after, beforeSeconds, afterSeconds }),
+      );
+      await page.close();
+    }
+
+    {
+      const page = await openFresh();
+      const answer = restoreBoard.rounds[0].question.answer;
+      await page.evaluate(`
+        (async () => {
+          const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+          document.getElementById("liftoff-btn")?.click();
+          const start = Date.now();
+          while (document.body.dataset.phase !== "category" && Date.now() - start < 4000) await wait(40);
+          document.querySelector('.fuel[data-value="80"]')?.click();
+          const qStart = Date.now();
+          while (document.body.dataset.phase !== "question" && Date.now() - qStart < 5000) await wait(40);
+          const input = document.getElementById("answer-input");
+          input.value = ${JSON.stringify(answer)};
+          document.getElementById("answer-form").dispatchEvent(new Event("submit", { cancelable: true, bubbles: true }));
+          const aStart = Date.now();
+          while (document.body.dataset.phase !== "ascent" && document.body.dataset.phase !== "feedback" && Date.now() - aStart < 4000) await wait(20);
+        })()
+      `);
+      const during = await page.evaluate(restoreSnapshot);
+      await reloadPage(page);
+      await waitForPhase(page, "feedback");
+      const after = await page.evaluate(restoreSnapshot);
+      assert(
+        "refresh during ascent or checkpoint restores the scored round instead of reopening the question",
+        during.store?.dailyProgress?.results?.length === 1
+          && after.phase === "feedback"
+          && after.launchHidden
+          && after.score === "80 / 360"
+          && after.headline === "+80"
+          && after.used.includes("80"),
+        JSON.stringify({ during, after }),
+      );
+      await page.close();
+    }
+
+    {
+      const page = await openFresh();
+      await page.evaluate(`
+        (() => {
+          localStorage.setItem("make-it-to-pluto-v1", JSON.stringify({
+            dailyDate: ${JSON.stringify(restoreDate)},
+            dailyStarted: true,
+            dailyProgress: {
+              date: ${JSON.stringify(restoreDate)},
+              roundIndex: 0,
+              phase: "question",
+              selectedChip: 80,
+              usedChips: [80],
+              score: 80,
+              displayScore: 0,
+              hits: 1,
+              results: [{
+                round: 1,
+                category: ${JSON.stringify(restoreBoard.rounds[0].category)},
+                difficulty: ${JSON.stringify(restoreBoard.rounds[0].difficulty)},
+                wager: 80,
+                typed: ${JSON.stringify(restoreBoard.rounds[0].question.answer)},
+                answer: ${JSON.stringify(restoreBoard.rounds[0].question.answer)},
+                correct: true,
+                fuzzy: false,
+                delta: 80,
+                skipped: false,
+                timedOut: false,
+                funFact: ${JSON.stringify(restoreBoard.rounds[0].question.funFact)},
+              }],
+              spunCount: 1,
+              lockedDifficulty: ${JSON.stringify(restoreBoard.rounds[0].difficulty)},
+              questionId: ${JSON.stringify(restoreBoard.rounds[0].questionId)},
+              questionStartedAt: Date.now() - 1000,
+              questionLimitMs: 20000,
+            },
+          }));
+        })()
+      `);
+      await reloadPage(page);
+      await waitForPhase(page, "feedback");
+      const after = await page.evaluate(restoreSnapshot);
+      assert(
+        "a saved answer with a stale question phase restores feedback and does not rescore",
+        after.phase === "feedback" && after.score === "80 / 360" && after.headline === "+80" && after.store?.dailyProgress?.results?.length === 1,
+        JSON.stringify(after),
+      );
+      await page.close();
+    }
+
+    {
+      const page = await openFresh();
+      await page.evaluate(`
+        (async () => {
+          const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+          document.getElementById("liftoff-btn")?.click();
+          const start = Date.now();
+          while (document.body.dataset.phase !== "category" && Date.now() - start < 4000) await wait(40);
+          document.querySelector('.fuel[data-value="40"]')?.click();
+          const qStart = Date.now();
+          while (document.body.dataset.phase !== "question" && Date.now() - qStart < 5000) await wait(40);
+          document.getElementById("skip-btn")?.click();
+          const fStart = Date.now();
+          while (document.body.dataset.phase !== "feedback" && Date.now() - fStart < 7000) await wait(40);
+          document.getElementById("next-btn")?.click();
+          const cStart = Date.now();
+          while (document.body.dataset.phase !== "category" && Date.now() - cStart < 4000) await wait(40);
+        })()
+      `);
+      const before = await page.evaluate(restoreSnapshot);
+      await reloadPage(page);
+      const after = await page.evaluate(restoreSnapshot);
+      assert(
+        "refresh on the next category restores round number, used wagers, and history",
+        before.phase === "category"
+          && after.phase === "category"
+          && after.launchHidden
+          && after.round === "RUN 2/8"
+          && after.category === before.category
+          && after.used.includes("40")
+          && after.store?.dailyProgress?.results?.length === 1
+          && after.store?.dailyProgress?.usedChips?.includes(40),
+        JSON.stringify({ before, after }),
+      );
+      await page.close();
+    }
+
+    {
+      const page = await openFresh();
+      const prior = restoreBoard.rounds.map((round, index) => ({
+        round: index + 1,
+        category: round.category,
+        difficulty: round.difficulty,
+        wager: [10, 20, 30, 40, 50, 60, 70, 80][index],
+        typed: "(skipped)",
+        answer: round.question.answer,
+        correct: false,
+        fuzzy: false,
+        delta: 0,
+        skipped: true,
+        timedOut: false,
+        funFact: round.question.funFact,
+      }));
+      await page.evaluate(`
+        (() => {
+          localStorage.setItem("plutonium_ftue_seen_v1", "1");
+          localStorage.setItem("make-it-to-pluto-v1", JSON.stringify({
+            dailyDate: ${JSON.stringify(restoreDate)},
+            dailyStarted: true,
+            dailyProgress: {
+              date: ${JSON.stringify(restoreDate)},
+              roundIndex: 7,
+              phase: "results",
+              selectedChip: 80,
+              usedChips: [10, 20, 30, 40, 50, 60, 70, 80],
+              score: 0,
+              displayScore: 0,
+              hits: 0,
+              results: ${JSON.stringify(prior)},
+              spunCount: 8,
+            },
+          }));
+        })()
+      `);
+      await reloadPage(page);
+      await page.evaluate(`
+        (async () => {
+          const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+          const start = Date.now();
+          while (!document.querySelector(".flight-log .eyebrow") && Date.now() - start < 4000) await wait(40);
+        })()
+      `);
+      const before = await page.evaluate(restoreSnapshot);
+      await reloadPage(page);
+      await page.evaluate(`
+        (async () => {
+          const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+          const start = Date.now();
+          while (!document.querySelector(".flight-log .eyebrow") && Date.now() - start < 4000) await wait(40);
+        })()
+      `);
+      const after = await page.evaluate(restoreSnapshot);
+      assert(
+        "refresh on the completed Journey Log restores the finished daily run",
+        before.log === "JOURNEY LOG" && after.log === "JOURNEY LOG" && after.launchHidden && after.phase === "results",
+        JSON.stringify({ before, after }),
+      );
+      await page.close();
+    }
+
+    {
+      const page = await openFresh();
+      await page.evaluate(`
+        (() => {
+          localStorage.setItem("make-it-to-pluto-v1", JSON.stringify({
+            dailyDate: "2026-12-21",
+            dailyStarted: true,
+            dailyProgress: null,
+            dailyResult: {
+              score: 120,
+              hits: 3,
+              results: [{ round: 1, category: "Science", difficulty: "easy", wager: 40, typed: "x", answer: "y", correct: false, fuzzy: false, delta: 0, skipped: true, timedOut: false, funFact: "f" }],
+              stats: {},
+              mode: "daily",
+              date: "2026-12-21",
+              ramp: { label: "Calm Space" },
+              weekday: 1,
+            },
+          }));
+        })()
+      `);
+      await reloadPage(page);
+      const freshDay = await page.evaluate(restoreSnapshot);
+      await page.evaluate(`
+        (async () => {
+          const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+          document.getElementById("liftoff-btn")?.click();
+          const start = Date.now();
+          while (document.body.dataset.phase !== "category" && Date.now() - start < 4000) await wait(40);
+          document.querySelector('.fuel[data-value="40"]')?.click();
+          const qStart = Date.now();
+          while (document.body.dataset.phase !== "question" && Date.now() - qStart < 5000) await wait(40);
+        })()
+      `);
+      const midToday = await page.evaluate(restoreSnapshot);
+      await reloadPage(page);
+      await waitForPhase(page, "question");
+      const after = await page.evaluate(restoreSnapshot);
+      assert(
+        "a new daily date resets cleanly to the launchpad",
+        freshDay.phase === "launchpad" && !freshDay.log,
+        JSON.stringify(freshDay),
+      );
+      assert(
+        "yesterday's finished log cannot replace today's in-progress question after refresh",
+        midToday.phase === "question"
+          && after.phase === "question"
+          && after.prompt === midToday.prompt
+          && after.launchHidden
+          && after.log !== "JOURNEY LOG"
+          && after.store?.dailyProgress?.date === restoreDate
+          && !after.store?.dailyResult,
+        JSON.stringify({ midToday, after }),
+      );
+      await page.close();
+    }
+
+    {
+      const page = await openFresh();
+      await page.evaluate(`
+        (async () => {
+          const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+          document.getElementById("liftoff-btn")?.click();
+          const start = Date.now();
+          while (document.body.dataset.phase !== "category" && Date.now() - start < 4000) await wait(40);
+          document.querySelector('.fuel[data-value="40"]')?.click();
+          const qStart = Date.now();
+          while (document.body.dataset.phase !== "question" && Date.now() - qStart < 5000) await wait(40);
+        })()
+      `);
+      const dailyBefore = await page.evaluate(restoreSnapshot);
+      await page.evaluate(`
+        (async () => {
+          const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+          document.getElementById("practice-btn")?.click();
+          document.querySelector('#day-grid button[data-day="1"]')?.click();
+          const start = Date.now();
+          while (document.body.dataset.phase !== "category" && Date.now() - start < 4000) await wait(40);
+          document.querySelector('.fuel[data-value="10"]')?.click();
+          const qStart = Date.now();
+          while (document.body.dataset.phase !== "question" && Date.now() - qStart < 5000) await wait(40);
+        })()
+      `);
+      const duringPractice = await page.evaluate(restoreSnapshot);
+      await reloadPage(page);
+      await waitForPhase(page, "question");
+      const after = await page.evaluate(restoreSnapshot);
+      assert(
+        "practice mode does not overwrite today's saved daily progress",
+        duringPractice.store?.dailyProgress?.selectedChip === 40
+          && duringPractice.store?.dailyProgress?.questionId === dailyBefore.store?.dailyProgress?.questionId
+          && after.phase === "question"
+          && after.prompt === dailyBefore.prompt
+          && after.wager === "40",
+        JSON.stringify({ dailyBefore, duringPractice, after }),
+      );
+      await page.close();
+    }
+
+    {
+      const page = await openFresh();
+      await page.evaluate(`
+        (() => {
+          localStorage.setItem("make-it-to-pluto-v1", JSON.stringify({
+            dailyDate: ${JSON.stringify(restoreDate)},
+            dailyStarted: true,
+            dailyProgress: {
+              date: ${JSON.stringify(restoreDate)},
+              roundIndex: 0,
+              phase: "question",
+              selectedChip: 30,
+              usedChips: [],
+              score: 0,
+              hits: 0,
+              results: [],
+              spunCount: 1,
+              lockedDifficulty: ${JSON.stringify(restoreBoard.rounds[0].difficulty)},
+              questionId: ${JSON.stringify(restoreBoard.rounds[0].questionId)},
+              questionStartedAt: Date.now() - 1500,
+              questionLimitMs: 20000,
+              leftoverField: true,
+            },
+          }));
+        })()
+      `);
+      await reloadPage(page);
+      await waitForPhase(page, "question");
+      const after = await page.evaluate(restoreSnapshot);
+      assert(
+        "legacy or extra saved fields still restore the same-day question",
+        after.phase === "question" && after.launchHidden && after.wager === "30" && Boolean(after.prompt) && after.round === "RUN 1/8",
+        JSON.stringify(after),
+      );
+      await page.close();
+    }
+  });
+} catch (error) {
+  assert("daily refresh restore across mid-run phases completes", false, error.message);
+} finally {
+  restoreServer.close();
 }
 
 console.log("\n== iOS audio recovery ==");
