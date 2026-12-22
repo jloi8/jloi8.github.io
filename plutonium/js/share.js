@@ -1,6 +1,31 @@
 export const SHARE_HIT = "🟩";
 export const SHARE_MISS = "🟥";
 export const SHARE_ROUNDS = 8;
+export const SHARE_EARTH = "🌍";
+export const SHARE_PASSED = "✨";
+export const SHARE_ROCKET = "🚀";
+export const SHARE_AHEAD = "🌑";
+export const SHARE_STOPS = 7;
+export const SHARE_PLANET_SCORES = [0, 50, 110, 180, 240, 300, 360];
+
+export function sharePlanetIndex(score) {
+  const points = Number(score) || 0;
+  let index = 0;
+  for (let i = 0; i < SHARE_PLANET_SCORES.length; i += 1) {
+    if (points >= SHARE_PLANET_SCORES[i]) index = i;
+  }
+  return index;
+}
+
+export function sharePlanetTrack(planetIndex) {
+  const stop = Math.max(0, Math.min(SHARE_STOPS - 1, Number(planetIndex) || 0));
+  return Array.from({ length: SHARE_STOPS }, (_, i) => {
+    if (i === stop) return SHARE_ROCKET;
+    if (i === 0) return SHARE_EARTH;
+    if (i < stop) return SHARE_PASSED;
+    return SHARE_AHEAD;
+  }).join("");
+}
 
 export function shareSquareCount(wager) {
   return Math.max(1, Math.round((Number(wager) || 0) / 10));

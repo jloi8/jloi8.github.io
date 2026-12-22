@@ -1,6 +1,6 @@
 import { QUESTIONS } from "./questions.js";
 import { resolveAnswer, timeoutAnswer } from "./grade.js";
-import { shareWagerGrid } from "./share.js";
+import { sharePlanetIndex, sharePlanetTrack, shareWagerGrid } from "./share.js";
 import {
   CHIPS,
   RAMPS,
@@ -17,7 +17,7 @@ import {
   questionLimitMs,
   remainingAfter,
 } from "./board.js";
-import { radarMarkup, signalDot } from "./icons.js";
+import { radarMarkup, signalDot, SIGNALS } from "./icons.js";
 import { ascentRocketMarkup, launchpadSceneMarkup, launchRocketMarkup, liftoffFxMarkup } from "./launchpad.js";
 import { applyFlightProgress, ascentPlanetMarkup, flightPortrait, planetBadgeMarkup, solarSystemMarkup } from "./planets.js";
 import {
@@ -1069,9 +1069,15 @@ async function startQuestion(remainingMs, { keepStart = false } = {}) {
   state.questionLimitMs = limit;
   if (!keepStart) state.questionStartedAt = 0;
   state.lockedDifficulty = round.difficulty;
+  const difficultyKey = round.difficulty;
+  const difficultyShort = SIGNALS[difficultyKey]?.short || String(difficultyKey || "").toUpperCase();
+  const wagerPoints = Number(state.selectedChip) || 0;
   await swapStage(`
-    <div class="focus-timer">
-      <div class="timer" id="timer">${Math.max(1, Math.ceil(budget / 1000))}s</div>
+    <div class="focus-head">
+      <div class="focus-timer">
+        <div class="timer" id="timer">${Math.max(1, Math.ceil(budget / 1000))}s</div>
+      </div>
+      <span class="focus-wager ${escapeHtml(difficultyKey)}" id="focus-wager" data-difficulty="${escapeHtml(difficultyKey)}" data-wager="${wagerPoints}" aria-label="${escapeHtml(difficultyShort)} difficulty, ${wagerPoints} points">${escapeHtml(difficultyShort)} · ${wagerPoints} PTS</span>
     </div>
     <div class="timer-bar" id="timer-bar"><i style="width:${Math.max(0, Math.min(100, (budget / limit) * 100))}%"></i></div>
     <p class="prompt">${escapeHtml(round.question.prompt)}</p>
@@ -1399,6 +1405,7 @@ function shareText() {
   return [
     `🔭 Plutonium ${number} · ${state.score}/360`,
     rank.title,
+    sharePlanetTrack(sharePlanetIndex(state.score)),
     ...shareWagerGrid(state.results),
   ].join("\n");
 }
