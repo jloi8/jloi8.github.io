@@ -9,6 +9,7 @@ import {
   flightRank,
   formatDisplayDate,
   nyToday,
+  PLANETS,
   planetReached,
   practiceSeed,
   puzzleNumber,
@@ -17,7 +18,7 @@ import {
 } from "./board.js";
 import { radarMarkup, signalDot } from "./icons.js";
 import { ascentRocketMarkup, launchpadSceneMarkup, launchRocketMarkup, liftoffFxMarkup } from "./launchpad.js";
-import { applyFlightProgress, flightPortrait, planetBadgeMarkup, solarSystemMarkup } from "./planets.js";
+import { applyFlightProgress, ascentPlanetMarkup, flightPortrait, planetBadgeMarkup, solarSystemMarkup } from "./planets.js";
 import {
   chipSlam,
   hardwareClick,
@@ -111,8 +112,11 @@ const els = {
   ascent: document.getElementById("ascent"),
   ascentSky: document.getElementById("ascent-sky"),
   ascentRocket: document.getElementById("ascent-rocket"),
+  ascentPlanet: document.getElementById("ascent-planet"),
   ascentDelta: document.getElementById("ascent-delta"),
   ascentScore: document.getElementById("ascent-score"),
+  ascentProgressFill: document.getElementById("ascent-progress-fill"),
+  ascentProgressLabel: document.getElementById("ascent-progress-label"),
   ascentMilestone: document.getElementById("ascent-milestone"),
 };
 
@@ -278,9 +282,43 @@ function easeOutCubic(t) {
   return 1 - (1 - t) ** 3;
 }
 
-function ascentDurationMs(wager) {
+function ascentClimbMs(wager) {
   const t = Math.max(0, Math.min(1, (Number(wager) - 10) / 70));
-  return Math.round(640 + t * 560);
+  return Math.round(900 + t * 300);
+}
+
+function ascentHoldMs(milestone) {
+  return milestone ? 900 : 650;
+}
+
+function ascentDurationMs(wager, milestone = false) {
+  return 200 + ascentClimbMs(wager) + ascentHoldMs(milestone) + 350;
+}
+
+function planetProgress(score) {
+  const shown = Math.max(0, Math.round(score));
+  if (shown >= 361) return { pct: 100, label: "DEEP SPACE" };
+  if (shown >= 360) return { pct: 100, label: "360 / 360 PLUTO" };
+  const next = PLANETS.find((planet) => planet.score > shown) || PLANETS[PLANETS.length - 1];
+  const prev = [...PLANETS].reverse().find((planet) => planet.score <= shown) || PLANETS[0];
+  const span = Math.max(1, next.score - prev.score);
+  const pct = Math.max(0, Math.min(100, ((shown - prev.score) / span) * 100));
+  return { pct, label: `${shown} / ${next.score} TO ${next.name.toUpperCase()}` };
+}
+
+function setAscentBeat(beat) {
+  if (!els.ascent) return;
+  els.ascent.dataset.beat = beat;
+}
+
+function renderAscentHud(from, shown, wager) {
+  const total = Math.max(0, Math.round(shown));
+  const gained = Math.max(0, Math.round(total - from));
+  const progress = planetProgress(total);
+  if (els.ascentDelta) els.ascentDelta.textContent = `+${Math.min(wager, gained)}`;
+  if (els.ascentScore) els.ascentScore.textContent = `${Math.round(from)} → ${total}`;
+  if (els.ascentProgressFill) els.ascentProgressFill.style.width = `${progress.pct}%`;
+  if (els.ascentProgressLabel) els.ascentProgressLabel.textContent = progress.label;
 }
 
 function finaleDurationMs(score) {
@@ -292,11 +330,21 @@ function finaleDurationMs(score) {
 function stopAscent() {
   if (state.ascentAnim) cancelAnimationFrame(state.ascentAnim);
   state.ascentAnim = null;
-  document.body.classList.remove("ascent-active");
+  document.body.classList.remove("ascent-active", "ascent-crossfade");
   els.ascent?.classList.add("hidden");
+  els.ascent?.classList.remove("leaving", "entering", "holding");
   els.ascent?.setAttribute("aria-hidden", "true");
+  setAscentBeat("idle");
   if (els.ascentSky) els.ascentSky.style.transform = "";
-  if (els.ascentRocket) els.ascentRocket.style.transform = "";
+  if (els.ascentRocket) {
+    els.ascentRocket.style.transform = "";
+    els.ascentRocket.classList.remove("climbing", "cruising");
+  }
+  if (els.ascentPlanet) {
+    els.ascentPlanet.classList.add("hidden");
+    els.ascentPlanet.classList.remove("arrive", "sparkle");
+    els.ascentPlanet.innerHTML = "";
+  }
   if (els.ascentMilestone) {
     els.ascentMilestone.classList.add("hidden");
     els.ascentMilestone.innerHTML = "";
@@ -356,12 +404,12 @@ function playFinaleFlight(finalScore) {
 
 function showAscentMilestone(milestone) {
   if (!milestone || !els.ascentMilestone) return;
+  const reached = milestone.name === "Deep Space" ? "DEEP SPACE!" : `REACHED ${String(milestone.name).toUpperCase()}!`;
   els.ascentMilestone.innerHTML = `
-    <div class="milestone-banner">
-      ${planetBadgeMarkup(milestone.name)}
+    <div class="milestone-banner ascent-reach">
       <div class="milestone-copy">
         <span>CHECKPOINT</span>
-        <strong>${escapeHtml(milestone.text)}</strong>
+        <strong>${escapeHtml(reached)}</strong>
       </div>
       <i class="ms-spark s1" aria-hidden="true"></i>
       <i class="ms-spark s2" aria-hidden="true"></i>
@@ -369,6 +417,22 @@ function showAscentMilestone(milestone) {
     </div>
   `;
   els.ascentMilestone.classList.remove("hidden");
+}
+
+function showAscentPlanet(milestone) {
+  if (!milestone || !els.ascentPlanet) return;
+  els.ascentPlanet.innerHTML = `
+    <i class="ascent-planet-halo" aria-hidden="true"></i>
+    ${ascentPlanetMarkup(milestone.name)}
+  `;
+  els.ascentPlanet.classList.remove("hidden");
+  els.ascentPlanet.classList.add("arrive", "sparkle");
+}
+
+async function fadeOutQuestionCard() {
+  if (prefersReducedMotion()) return;
+  els.stage.classList.add("focus-exit");
+  await wait(200);
 }
 
 async function playAscent({ from, to, wager, milestone }) {
@@ -382,53 +446,69 @@ async function playAscent({ from, to, wager, milestone }) {
     return;
   }
 
-  const duration = ascentDurationMs(wager);
+  const climbMs = ascentClimbMs(wager);
+  const holdMs = ascentHoldMs(milestone);
   const climb = Math.max(0.16, Math.min(1, (Number(wager) - 10) / 70));
+  const skyTravel = 70 + climb * 90;
+  const rocketTravel = 16 + climb * 12;
   els.ascentRocket.innerHTML = ascentRocketMarkup();
-  els.ascentDelta.textContent = "+0";
-  els.ascentScore.textContent = String(Math.round(from));
-  els.ascent.classList.remove("hidden");
+  els.ascentRocket.classList.add("climbing");
+  renderAscentHud(from, from, wager);
+  els.ascent.classList.remove("hidden", "leaving", "holding");
+  els.ascent.classList.add("entering");
   els.ascent.setAttribute("aria-hidden", "false");
   document.body.classList.add("ascent-active");
   setPhase("ascent");
+  setAscentBeat("climb");
 
-  let milestoneShown = false;
   await new Promise((resolve) => {
     const start = performance.now();
     const step = (now) => {
-      const t = Math.min(1, (now - start) / duration);
-      const eased = easeOutCubic(t);
-      const skyShift = eased * (90 + climb * 210);
-      const rocketLift = eased * (18 + climb * 46);
+      const t = Math.min(1, (now - start) / climbMs);
+      const eased = 1 - (1 - t) ** 2;
+      const skyShift = eased * skyTravel;
+      const rocketLift = eased * rocketTravel;
       els.ascentSky.style.transform = `translate3d(0, ${skyShift}vh, 0)`;
       els.ascentRocket.style.transform = `translate3d(-50%, ${-rocketLift}vh, 0)`;
-      const gained = Math.round(wager * eased);
-      const total = Math.round(from + (to - from) * eased);
-      els.ascentDelta.textContent = `+${gained}`;
-      els.ascentScore.textContent = String(total);
-      if (milestone && !milestoneShown && t >= 0.72) {
-        milestoneShown = true;
-        showAscentMilestone(milestone);
-        playFanfare();
-      }
+      renderAscentHud(from, from + (to - from) * eased, wager);
       if (t < 1) state.ascentAnim = requestAnimationFrame(step);
       else {
         state.ascentAnim = null;
-        els.ascentDelta.textContent = `+${wager}`;
-        els.ascentScore.textContent = String(Math.round(to));
-        if (milestone && !milestoneShown) {
-          showAscentMilestone(milestone);
-          playFanfare();
-        }
         resolve();
       }
     };
     state.ascentAnim = requestAnimationFrame(step);
   });
 
-  if (milestone) await wait(420);
-  else await wait(120);
-  stopAscent();
+  setAscentBeat("hold");
+  els.ascent.classList.add("holding");
+  els.ascentRocket.classList.remove("climbing");
+  els.ascentRocket.classList.add("cruising");
+  renderAscentHud(from, to, wager);
+  if (milestone) {
+    showAscentPlanet(milestone);
+    showAscentMilestone(milestone);
+    playFanfare();
+  }
+
+  await new Promise((resolve) => {
+    const start = performance.now();
+    const skyStart = skyTravel;
+    const step = (now) => {
+      const t = Math.min(1, (now - start) / holdMs);
+      const eased = easeOutCubic(t);
+      const skyShift = skyStart + eased * 8;
+      els.ascentSky.style.transform = `translate3d(0, ${skyShift}vh, 0)`;
+      if (t < 1) state.ascentAnim = requestAnimationFrame(step);
+      else {
+        state.ascentAnim = null;
+        resolve();
+      }
+    };
+    state.ascentAnim = requestAnimationFrame(step);
+  });
+
+  setAscentBeat("crossfade");
   state.displayScore = to;
 }
 
@@ -620,10 +700,18 @@ function updateViewport() {
   const vv = window.visualViewport;
   const height = vv ? vv.height : window.innerHeight;
   const offset = vv ? vv.offsetTop : 0;
-  document.documentElement.style.setProperty("--vvh", `${Math.round(height)}px`);
-  document.documentElement.style.setProperty("--vv-top", `${Math.round(offset)}px`);
-  const keyboardOpen = Boolean(vv && window.innerHeight - vv.height > 120);
-  setKeyboardMode(keyboardOpen && state.phase === "question");
+  const roundedHeight = Math.round(height);
+  const roundedOffset = Math.round(offset);
+  document.documentElement.style.setProperty("--vvh", `${roundedHeight}px`);
+  document.documentElement.style.setProperty("--vv-top", `${roundedOffset}px`);
+  document.documentElement.style.setProperty("--vv-height", `${roundedHeight}px`);
+  document.documentElement.style.setProperty("--vv-offset-top", `${roundedOffset}px`);
+  const keyboardDelta = Boolean(vv && window.innerHeight - vv.height > 80);
+  const compactQuestion = state.phase === "question" && roundedHeight <= 500;
+  const tightQuestion = state.phase === "question" && roundedHeight <= 400;
+  document.body.classList.toggle("vv-compact", compactQuestion);
+  document.body.classList.toggle("vv-tight", tightQuestion);
+  setKeyboardMode((keyboardDelta || compactQuestion) && state.phase === "question");
   if (state.lockedDifficulty) lockReel(state.lockedDifficulty);
   placeLaunchRocket();
   if (state.ftueActive) placeFtue();
@@ -859,23 +947,38 @@ async function submitAnswer(raw, skipped, timedOut = false) {
   });
   const milestone = crossedMilestone(before, state.score);
   renderScoreHud();
-  if (graded.correct) setPhase("ascent");
   persistDailyProgress();
+  const bigHit = graded.correct && (round.difficulty === "hard" || state.selectedChip >= 60);
   if (graded.correct) {
     playSuccess();
     rocketThruster(Math.max(10, graded.delta));
     hapticWin();
+    await fadeOutQuestionCard();
     await playAscent({
       from: before,
       to: Math.max(0, state.score),
       wager: Math.max(10, graded.delta),
       milestone,
     });
-    if (round.difficulty === "hard" || state.selectedChip >= 60) burstConfetti();
+    if (!prefersReducedMotion() && els.ascent && !els.ascent.classList.contains("hidden")) {
+      document.body.classList.add("ascent-crossfade");
+      els.ascent.classList.add("leaving");
+      els.stage.classList.add("result-enter");
+    }
   } else {
     state.displayScore = state.score;
   }
   await renderFeedback(milestone, { silent: graded.correct });
+  if (graded.correct && !prefersReducedMotion()) {
+    await wait(350);
+    stopAscent();
+    els.stage.classList.remove("focus-exit", "result-enter");
+    await wait(80);
+  } else {
+    stopAscent();
+    els.stage.classList.remove("focus-exit", "result-enter");
+  }
+  if (bigHit || (milestone && graded.correct)) burstConfetti();
 }
 
 async function renderFeedback(milestone, { silent = false } = {}) {
@@ -902,7 +1005,7 @@ async function renderFeedback(milestone, { silent = false } = {}) {
     <button class="primary-btn" id="next-btn" type="button">${last ? "FLIGHT LOG" : "NEXT SECTOR"}</button>
   `);
   setPhase("feedback");
-  if (!silent) restoreCockpit();
+  if (!silent || result.correct) restoreCockpit();
   if (milestone && !silent) {
     showMilestone(milestone);
     playFanfare();
@@ -1578,6 +1681,13 @@ function bindChrome() {
     if (event.target?.id === "answer-input") {
       updateViewport();
       window.scrollTo(0, 0);
+      let frames = 0;
+      const followKeyboard = () => {
+        updateViewport();
+        frames += 1;
+        if (frames < 24) requestAnimationFrame(followKeyboard);
+      };
+      requestAnimationFrame(followKeyboard);
     }
   });
   document.addEventListener("focusout", () => {

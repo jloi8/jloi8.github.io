@@ -135,12 +135,17 @@
         <button class="liftoff-btn" id="liftoff-btn" type="button">READY FOR LIFT OFF</button>
       </section>
       <div class="liftoff-fx hidden" id="liftoff-fx" aria-hidden="true"></div>
-      <div class="ascent hidden" id="ascent" aria-hidden="true">
+      <div class="ascent hidden" id="ascent" aria-hidden="true" data-beat="idle">
         <div class="ascent-sky" id="ascent-sky"></div>
+        <div class="ascent-planet hidden" id="ascent-planet" aria-hidden="true"></div>
         <div class="ascent-rocket" id="ascent-rocket"></div>
         <div class="ascent-hud">
           <p class="ascent-delta" id="ascent-delta">+0</p>
-          <p class="ascent-score" id="ascent-score">0</p>
+          <p class="ascent-score" id="ascent-score">0 → 0</p>
+          <div class="ascent-progress" aria-hidden="true">
+            <div class="ascent-progress-bar"><i id="ascent-progress-fill"></i></div>
+            <p class="ascent-progress-label" id="ascent-progress-label">0 / 50 TO MARS</p>
+          </div>
         </div>
         <div class="ascent-milestone hidden" id="ascent-milestone"></div>
       </div>
