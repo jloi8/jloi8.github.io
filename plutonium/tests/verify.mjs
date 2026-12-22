@@ -7,7 +7,15 @@ import { matchAnswer } from "../js/matcher.js";
 import { resolveAnswer, timeoutAnswer } from "../js/grade.js";
 import {
   BASE_MAX,
+  CATEGORIES,
+  PLANETS,
+  QUESTION_SECONDS,
+  buildBoard,
+  crossedMilestone,
+  flightRank,
   maxPossible,
+  practiceSeed,
+  questionLimitMs,
   scoreRound,
 } from "../js/board.js";
 import { QUESTIONS } from "../js/questions.js";
@@ -173,10 +181,15 @@ assert("flight log omits fuel efficiency", !/FUEL EFF/.test(appSource) && !/% fu
 console.log("\n== Timer, flow, and audio defaults ==");
 assert("timeout miss awards 0", scoreRound({ wager: 40, correct: false }) === 0);
 assert("timeout leaves score unchanged", 30 + scoreRound({ wager: 80, correct: false }) === 30);
-assert("question timer is 20 seconds", /PLUTONIUM_QUESTION_MS\) \|\| 20000/.test(appSource) || /QUESTION_MS\s*=\s*20000/.test(appSource));
-assert("question HUD starts at 20s", /id="timer">\$\{Math\.max\(1, Math\.ceil\(remainingMs \/ 1000\)\)\}s</.test(appSource) && /QUESTION_MS/.test(appSource));
+assert("easy questions last 25 seconds", QUESTION_SECONDS.easy === 25 && questionLimitMs("easy") === 25000);
+assert("medium questions last 30 seconds", QUESTION_SECONDS.medium === 30 && questionLimitMs("medium") === 30000);
+assert("hard questions last 35 seconds", QUESTION_SECONDS.hard === 35 && questionLimitMs("hard") === 35000);
+assert("question timer override still short-circuits difficulty", questionLimitMs("hard", 900) === 900);
+assert("question HUD starts from the active remaining time", /id="timer">\$\{Math\.max\(1, Math\.ceil\(budget \/ 1000\)\)\}s</.test(appSource) && /questionLimitMs/.test(appSource));
 assert("timer uses whole seconds", /Math\.ceil\(left \/ 1000\)/.test(appSource) && !appSource.includes("20.0s") && !appSource.includes("toFixed(1)"));
-assert("legacy 30s timer removed", !appSource.includes("30000") && !appSource.includes("30.0s"));
+assert("timer bar uses the active question limit", /left \/ limit/.test(appSource) && /state\.questionLimitMs/.test(appSource));
+assert("fixed 20 second question timer is gone", !/PLUTONIUM_QUESTION_MS\) \|\| 20000/.test(appSource) && !/QUESTION_MS\s*=\s*20000/.test(appSource));
+assert("refresh restores the difficulty timer", /activeLimit\(difficulty\)/.test(appSource) && /keepStart: true/.test(appSource));
 assert("spin radar button removed", !/spin-btn|SPIN RADAR/i.test(appSource) && !/spin-btn|SPIN RADAR/i.test(htmlSource));
 assert("launch button removed", !/launch-btn|>LAUNCH</i.test(appSource) && !/launch-btn|>LAUNCH</i.test(htmlSource));
 assert("fuel selection auto-spins radar", /function placeBet[\s\S]*spinReel\(\)/.test(appSource));
@@ -204,7 +217,8 @@ console.log("\n== Launchpad intro and liftoff ==");
 assert("launchpad intro markup is present", /id="launchpad"/.test(htmlSource) && /id="liftoff-btn"/.test(htmlSource));
 assert("intro title and tagline are cute and short", htmlSource.includes("PLUTONIUM") && htmlSource.includes("Make it to Pluto"));
 assert("single intro CTA is READY FOR LIFT OFF", htmlSource.includes("READY FOR LIFT OFF") && /id="liftoff-btn"/.test(htmlSource));
-assert("intro has no extra how-to paragraphs", !/auto-spins/.test(htmlSource) && !/20 seconds/.test(htmlSource) && !/how to play/i.test(htmlSource));
+const launchpadHtml = htmlSource.slice(htmlSource.indexOf('id="launchpad"'), htmlSource.indexOf('id="liftoff-fx"'));
+assert("intro has no extra how-to paragraphs", !/auto-spins/.test(launchpadHtml) && !/20 seconds/.test(launchpadHtml) && !/how to play/i.test(launchpadHtml));
 assert("fresh daily shows the launchpad intro", /function showLaunchpad/.test(appSource) && /showLaunchpad\(\)/.test(appSource) && /todayHasSavedRun/.test(appSource));
 assert("returning daily runs skip the intro", /todayHasSavedRun/.test(appSource) && /dailyResult/.test(appSource) && /dailyStarted/.test(appSource));
 assert("tapping READY FOR LIFT OFF starts the liftoff", /beginLiftoff/.test(appSource) && /liftoffBtn\.addEventListener\("click"/.test(appSource));
@@ -283,10 +297,92 @@ assert("blank timer expiry still records a timeout miss", /else submitAnswer\(""
 assert("submit path locks against double submission", /state\.answerLocked/.test(appSource) && /if \(state\.phase !== "question" \|\| state\.answerLocked\) return/.test(appSource));
 assert("grading helper uses the same matcher and scoring path", /matchAnswer/.test(gradeSource) && /scoreRound/.test(gradeSource));
 
+console.log("\n== Unique daily categories ==");
+assert("bank has 8 categories", CATEGORIES.length === 8);
+for (const category of CATEGORIES) {
+  for (const difficulty of ["easy", "medium", "hard"]) {
+    const count = QUESTIONS.filter((question) => question.category === category && question.difficulty === difficulty).length;
+    assert(`${category} has ${difficulty} questions`, count >= 1, `count=${count}`);
+  }
+}
+
+function shiftIso(iso, days) {
+  const [year, month, day] = iso.split("-").map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day + days));
+  return date.toISOString().slice(0, 10);
+}
+
+for (let i = 0; i < 30; i += 1) {
+  const date = shiftIso("2026-01-01", i);
+  const board = buildBoard({ date, bank: QUESTIONS });
+  const categories = board.rounds.map((round) => round.category);
+  assert(
+    `daily ${date} uses 8 unique categories`,
+    categories.length === 8 && new Set(categories).size === 8,
+    categories.join(", "),
+  );
+}
+
+for (let weekday = 0; weekday < 7; weekday += 1) {
+  for (let nonce = 0; nonce < 4; nonce += 1) {
+    const board = buildBoard({
+      date: "2026-06-15",
+      bank: QUESTIONS,
+      weekday,
+      seedKey: practiceSeed(weekday, `verify-${nonce}`),
+    });
+    const categories = board.rounds.map((round) => round.category);
+    assert(
+      `practice weekday ${weekday} nonce ${nonce} uses 8 unique categories`,
+      categories.length === 8 && new Set(categories).size === 8,
+      categories.join(", "),
+    );
+  }
+}
+assert("round selector refuses a repeated category", /usedCategories/.test(boardSource) && /new Set\(CATEGORIES\)/.test(boardSource));
+
+console.log("\n== Planet markers, milestones, and ranks ==");
+assert(
+  "planet checkpoints stay at the coded thresholds",
+  PLANETS.map((planet) => planet.score).join(",") === "0,50,110,180,240,300,360",
+);
+assert("solar map draws a point marker for every planet", /planet-score/.test(planetsSource) && /data-score="\$\{planet\.score\}"/.test(planetsSource));
+assert("reached markers light up", /planet-score/.test(planetsSource) && /\.planet-score\.lit/.test(cssSource) && /querySelectorAll\("\.planet-score"\)/.test(planetsSource));
+assert("upcoming markers stay muted lavender", /\.planet-score \{[\s\S]*fill:\s*#9a93c9/.test(cssSource));
+assert("crossing Mars celebrates the furthest new planet", crossedMilestone(40, 80)?.text === "YOU REACHED MARS!");
+assert("a big wager celebrates the furthest planet crossed", crossedMilestone(40, 120)?.name === "Jupiter" && crossedMilestone(40, 120)?.text === "YOU REACHED JUPITER!");
+assert("Saturn milestone uses the welcome line", crossedMilestone(170, 180)?.text === "WELCOME TO SATURN!");
+assert("Pluto milestone fires at 360", crossedMilestone(300, 360)?.text === "YOU REACHED PLUTO!");
+assert("a miss that stays put triggers no milestone", crossedMilestone(40, 40) == null);
+assert("milestone banner includes a planet sprite and fanfare", /planetBadgeMarkup/.test(appSource) && /playFanfare\(\)/.test(appSource) && /export function playFanfare/.test(audioSource));
+assert("Earth rank is Orbital Stargazer", flightRank(0).title === "Orbital Stargazer" && flightRank(49).title === "Orbital Stargazer");
+assert("Mars rank is Mars Trailblazer", flightRank(50).title === "Mars Trailblazer");
+assert("Jupiter rank is Jupiter Voyager", flightRank(110).title === "Jupiter Voyager");
+assert("Saturn rank is Saturn Ring Hopper", flightRank(180).title === "Saturn Ring Hopper");
+assert("Uranus rank is Uranus Explorer", flightRank(240).title === "Uranus Explorer");
+assert("Neptune rank is Neptune Navigator", flightRank(300).title === "Neptune Navigator");
+assert("Pluto rank is Pluto Legend", flightRank(360).title === "Pluto Legend");
+
+console.log("\n== Info modal, FTUE, voice, focus mode, and flight log ==");
+assert("info button sits in the top bar", /id="info-btn"/.test(htmlSource) && /aria-label="How to play"/.test(htmlSource));
+assert("how-to modal lists the four numbered steps", /id="help-sheet"/.test(htmlSource) && /Pick a fuel wager \(10–80\)/.test(htmlSource) && /Easy \(25s\), Medium \(30s\), or Hard \(35s\)/.test(htmlSource) && /tap the mic to answer/.test(htmlSource) && /Reach Pluto \(360 pts\)/.test(htmlSource));
+assert("how-to modal closes from Got it and the backdrop", /id="help-close"/.test(htmlSource) && /event\.target === els\.helpSheet/.test(appSource));
+assert("replay tour button is present", /id="replay-tour"/.test(htmlSource) && /Replay Tour/.test(htmlSource));
+assert("first-time tour uses the versioned storage key", /plutonium_ftue_seen_v1/.test(appSource) && /function maybeStartFtue/.test(appSource));
+assert("tour covers map, category, wager, and radar", /Planet Map/.test(appSource) && /Category Card/.test(appSource) && /Fuel Wager/.test(appSource) && /Radar Bar/.test(appSource) && /getBoundingClientRect/.test(appSource));
+assert("tour can be skipped or finished", /ftue-skip/.test(htmlSource) && /ftue-next/.test(htmlSource) && /function endFtue/.test(appSource));
+assert("voice input uses the browser speech recognizer", /SpeechRecognition \|\| window\.webkitSpeechRecognition/.test(appSource) && /interimResults = true/.test(appSource) && /continuous = false/.test(appSource) && /lang = "en-US"/.test(appSource));
+assert("unsupported voice falls back cleanly", /Voice input unavailable on this browser/.test(appSource) && /btn\.disabled = true/.test(appSource));
+assert("question screen includes a microphone button", /id="mic-btn"/.test(appSource) && /Listening\.\.\./.test(appSource));
+assert("focus mode hides cockpit chrome during a question", /body\[data-phase="question"\] \.topbar/.test(cssSource) && /body\[data-phase="question"\] \.flight-deck/.test(cssSource) && /body\[data-phase="question"\] \.radar/.test(cssSource) && /body\[data-phase="question"\] \.fuel-tray/.test(cssSource));
+assert("question card omits the difficulty badge", !/signalDot\(round\.difficulty/.test(appSource) && /focus-timer/.test(appSource));
+assert("flight log shows a portrait, rank, and journey strip", /flightPortrait/.test(appSource) && /rank-title/.test(appSource) && /class="journey"/.test(appSource) && /Orbital Stargazer/.test(boardSource));
+
 console.log("\n== Compact mobile layout guards ==");
 assert("stacked sections refuse to shrink", /\.flight-deck \{[\s\S]*flex-shrink:\s*0/.test(cssSource) && /\.radar \{[\s\S]*flex-shrink:\s*0/.test(cssSource) && /\.stage \{[\s\S]*flex-shrink:\s*0/.test(cssSource) && /\.fuel-tray \{[\s\S]*flex-shrink:\s*0/.test(cssSource) && /\.telemetry \{[\s\S]*flex-shrink:\s*0/.test(cssSource));
 assert("planet svg uses a compact full-width viewBox", /viewBox="0 0 360 128"/.test(htmlSource) && /aspect-ratio:\s*360 \/ 128/.test(cssSource) && /height="128"/.test(planetsSource));
-assert("question card is not a clipped inner scroller", /\.stage \{[\s\S]*overflow:\s*visible/.test(cssSource) && !/\.stage \{[\s\S]*overflow:\s*auto/.test(cssSource));
+const stageRule = cssSource.match(/\.stage \{[^}]*\}/)?.[0] || "";
+assert("question card is not a clipped inner scroller", /overflow:\s*visible/.test(stageRule) && !/overflow:\s*auto/.test(stageRule), stageRule);
 assert("short viewports can use normal document scrolling", /overflow-y:\s*auto/.test(cssSource) && /min-height:\s*var\(--vvh\)/.test(cssSource));
 
 const MIME = {
@@ -685,6 +781,184 @@ try {
   assert("timer expiry browser flow completes", false, error.message);
 } finally {
   server.close();
+}
+
+console.log("\n== Polish browser flow ==");
+const polishServer = await startStaticServer();
+const { port: polishHttpPort } = polishServer.address();
+const polishUrl = `http://127.0.0.1:${polishHttpPort}/plutonium/`;
+try {
+  await withChrome(async (debugPort) => {
+    const page = await openPage(debugPort, polishUrl, 20000);
+    await page.send("Emulation.setDeviceMetricsOverride", {
+      width: 390,
+      height: 664,
+      deviceScaleFactor: 2,
+      mobile: true,
+    });
+    await page.evaluate(`localStorage.clear()`);
+    await page.send("Page.reload", { ignoreCache: true });
+    await new Promise((resolve) => setTimeout(resolve, 350));
+    await page.evaluate(`localStorage.clear()`);
+    await page.send("Page.reload", { ignoreCache: true });
+    await new Promise((resolve) => setTimeout(resolve, 350));
+
+    const wager = await page.evaluate(`
+      (async () => {
+        const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+        document.getElementById("liftoff-btn").click();
+        const start = Date.now();
+        while (document.body.dataset.phase !== "category" && Date.now() - start < 4000) await wait(40);
+        await wait(80);
+        const topbar = document.querySelector(".topbar");
+        const info = document.getElementById("info-btn");
+        const scores = [...document.querySelectorAll(".planet-score")].map((node) => node.textContent);
+        const ftue = document.getElementById("ftue");
+        const box = document.getElementById("ftue-box")?.getBoundingClientRect();
+        return {
+          phase: document.body.dataset.phase,
+          scores,
+          info: Boolean(info),
+          topbarWrap: topbar ? topbar.scrollWidth > topbar.clientWidth + 1 : true,
+          ftueOpen: ftue && !ftue.classList.contains("hidden"),
+          step: document.getElementById("ftue-step")?.textContent || "",
+          boxInside: box ? box.left >= 0 && box.right <= window.innerWidth + 1 && box.top >= 0 && box.bottom <= window.innerHeight + 1 : false,
+        };
+      })()
+    `);
+    assert("first visit shows the planet map tour", wager.phase === "category" && wager.ftueOpen && wager.step === "Step 1 of 4", JSON.stringify(wager));
+    assert("tour speech box stays on a 390x664 screen", wager.boxInside, JSON.stringify(wager));
+    assert("wager screen shows planet point markers", wager.scores.join(",") === "0,50,110,180,240,300,360", JSON.stringify(wager.scores));
+    assert("top bar keeps the info button without wrapping", wager.info && !wager.topbarWrap, JSON.stringify(wager));
+
+    await page.evaluate(`document.getElementById("ftue-skip").click()`);
+    const seen = await page.evaluate(`localStorage.getItem("plutonium_ftue_seen_v1")`);
+    assert("skipping the tour marks it seen", seen === "1", String(seen));
+
+    const help = await page.evaluate(`
+      (() => {
+        document.getElementById("info-btn").click();
+        const sheet = document.getElementById("help-sheet");
+        const steps = [...document.querySelectorAll(".howto li")].map((node) => node.textContent.replace(/\\s+/g, " ").trim());
+        return {
+          open: sheet && !sheet.classList.contains("hidden"),
+          steps: steps.length,
+          gotIt: Boolean(document.getElementById("help-close")),
+          replay: document.getElementById("replay-tour")?.textContent || "",
+          copy: steps.join(" | "),
+        };
+      })()
+    `);
+    assert("info button opens the four-step how-to modal", help.open && help.steps === 4 && help.gotIt && /Replay Tour/.test(help.replay), JSON.stringify(help));
+    assert("how-to modal explains wager, radar, clock, and Pluto", /10–80/.test(help.copy) && /25s/.test(help.copy) && /mic/.test(help.copy) && /360/.test(help.copy), help.copy);
+
+    await page.evaluate(`document.getElementById("help-close").click()`);
+    const question = await page.evaluate(`
+      (async () => {
+        const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+        document.querySelector('.fuel[data-value="80"]').click();
+        const start = Date.now();
+        while (document.body.dataset.phase !== "question" && Date.now() - start < 5000) await wait(40);
+        const hidden = (selector) => {
+          const node = document.querySelector(selector);
+          return !node || getComputedStyle(node).display === "none";
+        };
+        const mic = document.getElementById("mic-btn");
+        const speech = window.SpeechRecognition || window.webkitSpeechRecognition;
+        return {
+          phase: document.body.dataset.phase,
+          headerHidden: hidden(".topbar"),
+          mapHidden: hidden(".flight-deck"),
+          radarHidden: hidden(".radar"),
+          fuelHidden: hidden(".fuel-tray"),
+          timer: document.getElementById("timer")?.textContent || "",
+          prompt: Boolean(document.querySelector(".prompt")?.textContent),
+          input: Boolean(document.getElementById("answer-input")),
+          mic: Boolean(mic),
+          micDisabled: Boolean(mic?.disabled),
+          micTitle: mic?.title || "",
+          speech: Boolean(speech),
+          skip: Boolean(document.getElementById("skip-btn")),
+          submit: Boolean(document.querySelector("#answer-form .primary-btn")),
+          badge: Boolean(document.querySelector("#stage .signal-dot")),
+        };
+      })()
+    `);
+    assert("active question enters focus mode", question.phase === "question" && question.headerHidden && question.mapHidden && question.radarHidden && question.fuelHidden, JSON.stringify(question));
+    assert("focus card keeps timer, question, input, mic, skip, and submit", question.prompt && question.input && question.mic && question.skip && question.submit && !question.badge && /s$/.test(question.timer), JSON.stringify(question));
+    assert(
+      "voice button falls back when speech recognition is missing",
+      question.speech || (question.micDisabled && question.micTitle === "Voice input unavailable on this browser"),
+      JSON.stringify(question),
+    );
+
+    const prompt = await page.evaluate(`document.querySelector(".prompt")?.textContent || ""`);
+    const current = QUESTIONS.find((row) => row.prompt === prompt);
+    assert("polish flow can resolve the live answer", Boolean(current?.answer), prompt);
+    await page.evaluate(`
+      (() => {
+        document.getElementById("answer-input").value = ${JSON.stringify(current?.answer || "")};
+        document.getElementById("answer-form").requestSubmit();
+      })()
+    `);
+    const result = await page.evaluate(`
+      (async () => {
+        const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+        const start = Date.now();
+        while (document.body.dataset.phase !== "feedback" && Date.now() - start < 4000) await wait(40);
+        const next = document.getElementById("next-btn");
+        const banner = document.querySelector(".milestone-banner strong")?.textContent || "";
+        return {
+          phase: document.body.dataset.phase,
+          banner,
+          nextEnabled: Boolean(next) && !next.disabled,
+          mapVisible: getComputedStyle(document.querySelector(".flight-deck")).display !== "none",
+          score: document.getElementById("score-label")?.textContent || "",
+        };
+      })()
+    `);
+    assert("an 80-point hit reaches Mars and shows the milestone banner", result.phase === "feedback" && result.banner === "YOU REACHED MARS!" && result.nextEnabled && result.mapVisible, JSON.stringify(result));
+
+    const finale = await page.evaluate(`
+      (async () => {
+        const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+        for (let i = 0; i < 7; i += 1) {
+          document.getElementById("next-btn")?.click();
+          const catStart = Date.now();
+          while (document.body.dataset.phase !== "category" && Date.now() - catStart < 4000) await wait(40);
+          const fuel = [...document.querySelectorAll(".fuel")].find((btn) => !btn.disabled);
+          fuel?.click();
+          const qStart = Date.now();
+          while (document.body.dataset.phase !== "question" && Date.now() - qStart < 5000) await wait(40);
+          document.getElementById("skip-btn")?.click();
+          const fStart = Date.now();
+          while (document.body.dataset.phase !== "feedback" && Date.now() - fStart < 4000) await wait(40);
+        }
+        document.getElementById("next-btn")?.click();
+        const endStart = Date.now();
+        while (!document.querySelector(".rank-title") && Date.now() - endStart < 4000) await wait(40);
+        const log = document.querySelector(".flight-log");
+        const box = log?.getBoundingClientRect();
+        return {
+          phase: document.body.dataset.phase,
+          title: document.querySelector(".rank-title")?.textContent || "",
+          planet: document.querySelector(".metric b")?.parentElement?.textContent || "",
+          portrait: Boolean(document.querySelector(".flight-portrait")),
+          legs: document.querySelectorAll(".journey .leg").length,
+          share: Boolean(document.getElementById("share-btn")),
+          practice: Boolean(document.getElementById("again-btn")),
+          fits: box ? box.bottom <= window.innerHeight + 24 && box.left >= 0 : false,
+          height: box?.height || 0,
+        };
+      })()
+    `);
+    assert("end of game shows a warm rank, portrait, journey, and actions", finale.phase === "results" && finale.title === "Mars Trailblazer" && finale.portrait && finale.legs === 8 && finale.share && finale.practice, JSON.stringify(finale));
+    await page.close();
+  });
+} catch (error) {
+  assert("polish browser flow completes", false, error.message);
+} finally {
+  polishServer.close();
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

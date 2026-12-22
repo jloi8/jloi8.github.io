@@ -13,6 +13,14 @@ export const CATEGORIES = [
 
 export const CHIPS = [10, 20, 30, 40, 50, 60, 70, 80];
 export const BASE_MAX = 360;
+export const QUESTION_SECONDS = { easy: 25, medium: 30, hard: 35 };
+
+export function questionLimitMs(difficulty, override = globalThis.PLUTONIUM_QUESTION_MS) {
+  const custom = Number(override);
+  if (Number.isFinite(custom) && custom > 0) return Math.max(250, custom);
+  const seconds = QUESTION_SECONDS[difficulty] || QUESTION_SECONDS.medium;
+  return seconds * 1000;
+}
 
 export const RAMPS = {
   0: {
@@ -77,15 +85,23 @@ function difficultyDeck(ramp) {
   ];
 }
 
-function categoryDeck(ramp, rng) {
-  if (ramp.beforeAfter >= 2) {
-    const others = shuffle(
-      CATEGORIES.filter((category) => category !== "Before & After"),
-      rng,
-    ).slice(0, 6);
-    return shuffle(["Before & After", "Before & After", ...others], rng);
+function categoryDeck(_ramp, rng) {
+  const unique = [...new Set(CATEGORIES)];
+  if (unique.length < 8) {
+    throw new Error("A flight needs 8 distinct categories");
   }
-  return shuffle(CATEGORIES, rng);
+  return shuffle(unique, rng).slice(0, 8);
+}
+
+function pickRoundQuestion(bank, preferred, difficulty, usedIds, usedCategories, rng) {
+  const order = [preferred, ...shuffle(CATEGORIES.filter((category) => category !== preferred), rng)];
+  for (const category of order) {
+    if (!category || usedCategories.has(category)) continue;
+    const pool = questionsFor(bank, category, difficulty, usedIds);
+    if (!pool.length) continue;
+    return { category, question: pick(pool, rng) };
+  }
+  return null;
 }
 
 function questionsFor(bank, category, difficulty, used) {
@@ -104,23 +120,26 @@ export function buildBoard({ date, bank, seedKey, weekday }) {
   const categories = categoryDeck(ramp, rng);
   const difficulties = shuffle(difficultyDeck(ramp), rng);
   const used = new Set();
+  const usedCategories = new Set();
   const rounds = [];
+  const chosenCategories = [];
 
   for (let i = 0; i < 8; i += 1) {
-    const category = categories[i];
+    const preferred = categories[i];
     const difficulty = difficulties[i];
-    const pool = questionsFor(bank, category, difficulty, used);
-    if (!pool.length) {
-      throw new Error(`No questions left for ${category} / ${difficulty} on ${date}`);
+    const picked = pickRoundQuestion(bank, preferred, difficulty, used, usedCategories, rng);
+    if (!picked) {
+      throw new Error(`No unique category left for ${difficulty} on ${date}`);
     }
-    const question = pick(pool, rng);
-    used.add(question.id);
+    used.add(picked.question.id);
+    usedCategories.add(picked.category);
+    chosenCategories.push(picked.category);
     rounds.push({
       index: i,
-      category,
+      category: picked.category,
       difficulty,
-      questionId: question.id,
-      question,
+      questionId: picked.question.id,
+      question: picked.question,
     });
   }
 
@@ -128,7 +147,7 @@ export function buildBoard({ date, bank, seedKey, weekday }) {
     date,
     weekday: dow,
     ramp,
-    categories,
+    categories: chosenCategories,
     difficulties,
     rounds,
     remaining: {
@@ -182,12 +201,84 @@ export function approachingPlanet(score) {
   return next ? next.name : "Pluto";
 }
 
-export function rankTitle(score) {
+const FLIGHT_RANKS = {
+  Earth: {
+    title: "Orbital Stargazer",
+    kicker: "Launch Crew",
+    cheer: "Earth Orbit looks good on you. The Launch Crew is already cheering.",
+  },
+  Mars: {
+    title: "Mars Trailblazer",
+    kicker: "Red dust trail",
+    cheer: "You kicked up red dust and kept the rocket climbing.",
+  },
+  Jupiter: {
+    title: "Jupiter Voyager",
+    kicker: "Storm rider",
+    cheer: "The big planet threw a storm in your honor.",
+  },
+  Saturn: {
+    title: "Saturn Ring Hopper",
+    kicker: "Ring runner",
+    cheer: "You threaded Saturn's rings with style.",
+  },
+  Uranus: {
+    title: "Uranus Explorer",
+    kicker: "Ice giant skies",
+    cheer: "Those ice-giant skies are yours now.",
+  },
+  Neptune: {
+    title: "Neptune Navigator",
+    kicker: "Deep blue",
+    cheer: "Deep blue never looked so welcoming.",
+  },
+  Pluto: {
+    title: "Pluto Legend",
+    kicker: "Kuiper arrival",
+    cheer: "You made it to Pluto. The Kuiper Belt is cheering.",
+  },
+  "Deep Space": {
+    title: "Pluto Legend",
+    kicker: "Beyond Pluto",
+    cheer: "Past Pluto and still glowing. Legendary flight.",
+  },
+};
+
+export function flightRank(score) {
   const planet = planetReached(score);
-  if (planet === "Deep Space") return "Deep Space";
-  if (planet === "Pluto") return "Pluto Reached";
-  if (planet === "Earth") return "Launchpad";
-  return `Reached ${planet}`;
+  const rank = FLIGHT_RANKS[planet] || FLIGHT_RANKS.Earth;
+  return { planet, ...rank };
+}
+
+export function rankTitle(score) {
+  return flightRank(score).title;
+}
+
+const MILESTONE_LINES = {
+  Mars: "YOU REACHED MARS!",
+  Jupiter: "YOU REACHED JUPITER!",
+  Saturn: "WELCOME TO SATURN!",
+  Uranus: "YOU REACHED URANUS!",
+  Neptune: "YOU REACHED NEPTUNE!",
+  Pluto: "YOU REACHED PLUTO!",
+  "Deep Space": "WELCOME TO DEEP SPACE!",
+};
+
+export function crossedMilestone(before, after) {
+  const goals = PLANETS.filter((planet) => planet.score > 0).slice().reverse();
+  for (const planet of goals) {
+    if (before < planet.score && after >= planet.score) {
+      return {
+        name: planet.name,
+        score: planet.score,
+        text: MILESTONE_LINES[planet.name],
+      };
+    }
+  }
+  if (before < 361 && after >= 361) {
+    return { name: "Deep Space", score: 361, text: MILESTONE_LINES["Deep Space"] };
+  }
+  return null;
 }
 
 export function puzzleNumber(isoDate) {

@@ -51,6 +51,22 @@ function labelY(name, y, index) {
   return index % 2 === 0 ? y + 18 : y - 14;
 }
 
+function scoreY(name, y) {
+  if (name === "Earth") return 116;
+  if (name === "Mars") return 64;
+  if (name === "Jupiter") return 112;
+  if (name === "Saturn") return 58;
+  if (name === "Uranus") return 108;
+  if (name === "Neptune") return 62;
+  return 98;
+}
+
+function scoreX(name, x) {
+  if (name === "Pluto") return Math.min(x, 346);
+  if (name === "Earth") return Math.max(x, 14);
+  return x;
+}
+
 function rect(x, y, w, h, fill) {
   return `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}"/>`;
 }
@@ -371,9 +387,13 @@ export function solarSystemMarkup(litScore = 0) {
   const planets = PLANETS.map((planet, i) => {
     const [x, y] = TRACK[i];
     const lit = litScore >= planet.score;
+    const markerX = scoreX(planet.name, x);
+    const markerY = scoreY(planet.name, y);
     return `
       ${planetArt(planet.name, x, y, lit)}
       <text x="${x}" y="${labelY(planet.name, y, i)}" text-anchor="middle" class="planet-label ${lit ? "lit" : ""}">${planet.name}</text>
+      <text x="${markerX + 1}" y="${markerY + 1}" text-anchor="middle" class="planet-score-shadow">${planet.score}</text>
+      <text x="${markerX}" y="${markerY}" text-anchor="middle" class="planet-score ${lit ? "lit" : ""}" data-planet-score="${planet.name}" data-score="${planet.score}">${planet.score}</text>
     `;
   }).join("");
 
@@ -482,6 +502,9 @@ export function applyFlightProgress(svg, score, { thrusting = false } = {}) {
   svg.querySelectorAll(".planet-label").forEach((label, i) => {
     label.classList.toggle("lit", score >= PLANETS[i].score);
   });
+  svg.querySelectorAll(".planet-score").forEach((label, i) => {
+    label.classList.toggle("lit", score >= PLANETS[i].score);
+  });
 }
 
 export function pointOnCurve(svg, score) {
@@ -490,4 +513,33 @@ export function pointOnCurve(svg, score) {
   const dist = lengthAtScore(path, score);
   const point = path.getPointAtLength(dist);
   return [point.x, point.y];
+}
+
+function portraitPlanet(name) {
+  if (name === "Deep Space" || name === "Pluto") return "Pluto";
+  return name;
+}
+
+export function planetBadgeMarkup(name) {
+  const planet = portraitPlanet(name);
+  return `
+    <svg class="milestone-planet" viewBox="0 0 80 56" role="img" aria-label="${planet}" shape-rendering="crispEdges">
+      ${planetArt(planet, 40, 28, true)}
+    </svg>`;
+}
+
+export function flightPortrait(name) {
+  const planet = portraitPlanet(name);
+  return `
+    <svg class="flight-portrait" viewBox="0 0 176 88" role="img" aria-label="${planet} and astronaut" shape-rendering="crispEdges">
+      <rect x="0" y="0" width="176" height="88" fill="#120c32"/>
+      ${starDot(18, 10, 2, "#fff8e7", "twinkle-a")}
+      ${starDot(86, 14, 2, "#5ce1e6", "twinkle-b")}
+      ${starDot(154, 8, 2, "#ffe9a0", "twinkle-c")}
+      ${starDot(28, 74, 2, "#5ce1e6", "twinkle-b")}
+      ${starPlus(62, 8, "#fff8e7", "twinkle-a")}
+      ${starPlus(148, 68, "#ffe9a0", "twinkle-c")}
+      <g transform="translate(10 22)">${sprite(ASTRO_ROWS, ASTRO_PALETTE, 0, 0, 2)}</g>
+      ${planetArt(planet, 124, 44, true)}
+    </svg>`;
 }
