@@ -19,6 +19,13 @@ import {
   scoreRound,
 } from "../js/board.js";
 import { QUESTIONS } from "../js/questions.js";
+import {
+  SHARE_HIT,
+  SHARE_MISS,
+  shareRoundRow,
+  shareSquareCount,
+  shareWagerGrid,
+} from "../js/share.js";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const appSource = readFileSync(join(root, "js/app.js"), "utf8");
@@ -27,6 +34,7 @@ const htmlSource = readFileSync(join(root, "index.html"), "utf8");
 const cssSource = readFileSync(join(root, "css/app.css"), "utf8");
 const planetsSource = readFileSync(join(root, "js/planets.js"), "utf8");
 const boardSource = readFileSync(join(root, "js/board.js"), "utf8");
+const shareSource = readFileSync(join(root, "js/share.js"), "utf8");
 const launchpadSource = readFileSync(join(root, "js/launchpad.js"), "utf8");
 const hapticsSource = readFileSync(join(root, "js/haptics.js"), "utf8");
 const gradeSource = readFileSync(join(root, "js/grade.js"), "utf8");
@@ -174,6 +182,43 @@ score += scoreRound({ wager: 80, correct: false });
 assert("wrong answer leaves score unchanged", score === 30);
 score = Math.max(0, score + scoreRound({ wager: 20, correct: false }));
 assert("score never drops below previous total", score === 30);
+
+console.log("\n== Share wager squares ==");
+assert("share square count is one per 10 wagered points", [10, 20, 30, 40, 50, 60, 70, 80].every((wager) => shareSquareCount(wager) === wager / 10));
+assert("share square count stays at least 1", shareSquareCount(0) === 1 && shareSquareCount(undefined) === 1);
+assert("wager 80 hit is eight green squares", shareRoundRow({ wager: 80, correct: true, delta: 80 }) === SHARE_HIT.repeat(8));
+assert("wager 20 miss is two red squares", shareRoundRow({ wager: 20, correct: false, delta: 0 }) === SHARE_MISS.repeat(2));
+assert("skipped round uses red squares for the wager", shareRoundRow({ wager: 30, correct: false, delta: 0, typed: "(skipped)" }) === SHARE_MISS.repeat(3));
+assert("timed-out round uses red squares for the wager", shareRoundRow({ wager: 40, correct: false, delta: 0, typed: "(timeout)" }) === SHARE_MISS.repeat(4));
+assert("earned points count as a hit even without the correct flag", shareRoundRow({ wager: 50, delta: 50 }) === SHARE_HIT.repeat(5));
+const sampleShareRows = shareWagerGrid([
+  { wager: 80, correct: true, delta: 80 },
+  { wager: 20, correct: false, delta: 0 },
+  { wager: 10, correct: true, delta: 10 },
+  { wager: 70, correct: false, delta: 0, typed: "(skipped)" },
+  { wager: 40, correct: false, delta: 0, typed: "(timeout)" },
+  { wager: 60, correct: true, delta: 60 },
+  { wager: 30, correct: false, delta: 0 },
+  { wager: 50, correct: true, delta: 50 },
+]);
+assert("share grid has one row per round", sampleShareRows.length === 8, String(sampleShareRows.length));
+assert(
+  "share grid rows match wager tens and hit or miss color",
+  sampleShareRows.join("\n") ===
+    [
+      "🟩🟩🟩🟩🟩🟩🟩🟩",
+      "🟥🟥",
+      "🟩",
+      "🟥🟥🟥🟥🟥🟥🟥",
+      "🟥🟥🟥🟥",
+      "🟩🟩🟩🟩🟩🟩",
+      "🟥🟥🟥",
+      "🟩🟩🟩🟩🟩",
+    ].join("\n"),
+  sampleShareRows.join(" | "),
+);
+assert("share text builder inserts the 8-row wager grid", /shareWagerGrid\(state\.results\)/.test(appSource) && /from "\.\/share\.js"/.test(appSource));
+assert("share helper encodes wager tens as green or red squares", /Math\.max\(1, Math\.round\(\(Number\(wager\) \|\| 0\) \/ 10\)\)/.test(shareSource) && shareSource.includes("🟩") && shareSource.includes("🟥"));
 
 assert("max possible is 360", maxPossible() === BASE_MAX && BASE_MAX === 360);
 assert("fuel efficiency helper is removed", !/wagerEfficiency/.test(boardSource) && !/wagerEfficiency/.test(appSource));
@@ -1512,6 +1557,27 @@ try {
         const box = log?.getBoundingClientRect();
         const scores = [...document.querySelectorAll(".planet-score")].map((node) => node.textContent);
         const ship = document.getElementById("ship")?.getAttribute("transform") || "";
+        let shared = "";
+        const originalShare = navigator.share;
+        const originalWrite = navigator.clipboard?.writeText?.bind(navigator.clipboard);
+        try {
+          navigator.share = async (payload) => {
+            shared = String(payload?.text || "");
+          };
+          if (navigator.clipboard) {
+            navigator.clipboard.writeText = async (text) => {
+              shared = String(text || "");
+            };
+          }
+          document.getElementById("share-btn")?.click();
+          const shareStart = Date.now();
+          while (!shared && Date.now() - shareStart < 1500) await wait(40);
+        } finally {
+          navigator.share = originalShare;
+          if (navigator.clipboard && originalWrite) navigator.clipboard.writeText = originalWrite;
+        }
+        const shareLines = shared.split("\\n");
+        const shareRows = shareLines.slice(1, 9);
         return {
           phase: document.body.dataset.phase,
           title: document.querySelector(".rank-title")?.textContent || "",
@@ -1532,12 +1598,27 @@ try {
           ship,
           fits: box ? box.bottom <= window.innerHeight + 24 && box.left >= 0 : false,
           height: box?.height || 0,
+          shared,
+          shareHeader: shareLines[0] || "",
+          shareRows,
+          shareUrl: shareLines[shareLines.length - 1] || "",
         };
       })()
     `);
     assert("end of game shows a warm rank, portrait, journey, and actions", finale.phase === "results" && finale.title === "Mars Trailblazer" && finale.portrait && finale.legs === 8 && finale.share && finale.practice, JSON.stringify(finale));
     assert("finale actions and labels use journey wording", finale.shareLabel === "Share Journey Log" && finale.practiceLabel === "Practice another journey" && finale.logEyebrow === "JOURNEY LOG" && finale.homeAria === "Return to today's journey" && finale.practiceTitle === "Practice journeys" && !/flight/i.test(`${finale.shareLabel} ${finale.practiceLabel} ${finale.logEyebrow} ${finale.dayLabel} ${finale.homeAria} ${finale.practiceTitle}`), JSON.stringify(finale));
     assert("finale screen shows the solar-system map, markers, and settled rocket", finale.solar && finale.scores.join(",") === "0,50,110,180,240,300,360" && /80/.test(finale.ticker) && /translate\(/.test(finale.ship), JSON.stringify(finale));
+    assert(
+      "share text uses eight wager rows of green and red squares",
+      finale.shareRows?.length === 8 &&
+        finale.shareRows[0] === "🟩🟩🟩🟩🟩🟩🟩🟩" &&
+        finale.shareRows.slice(1).join("\n") === ["🟥", "🟥🟥", "🟥🟥🟥", "🟥🟥🟥🟥", "🟥🟥🟥🟥🟥", "🟥🟥🟥🟥🟥🟥", "🟥🟥🟥🟥🟥🟥🟥"].join("\n") &&
+        /Plutonium/.test(finale.shareHeader) &&
+        /80\/360/.test(finale.shareHeader) &&
+        /Reached Mars/.test(finale.shareHeader) &&
+        /\/plutonium\/?$/.test(finale.shareUrl),
+      JSON.stringify({ header: finale.shareHeader, rows: finale.shareRows, url: finale.shareUrl, shared: finale.shared }),
+    );
     await page.close();
   });
 } catch (error) {

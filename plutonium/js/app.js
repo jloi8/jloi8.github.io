@@ -1,5 +1,6 @@
 import { QUESTIONS } from "./questions.js";
 import { resolveAnswer, timeoutAnswer } from "./grade.js";
+import { shareWagerGrid } from "./share.js";
 import {
   CHIPS,
   RAMPS,
@@ -1340,10 +1341,11 @@ function shareText() {
   const percentile = stats?.percentile;
   const top = percentile == null ? "" : ` · Top ${Math.max(1, Math.round(100 - percentile))}%`;
   const scoreLabel = state.score > 360 ? String(state.score) : `${state.score}/360`;
+  const url = `${location.origin}${location.pathname}`.replace(/\/index\.html$/, "/");
   return [
-    `🚀 Plutonium ${number} · ${rank.title} · Reached ${rank.planet}! ${scoreLabel}${top}`,
-    `${state.hits}/8 locks`,
-    `${location.origin}${location.pathname}`.replace(/\/index\.html$/, "/"),
+    `🚀 Plutonium ${number} · ${rank.title} · ${scoreLabel} · Reached ${rank.planet}${top}`,
+    ...shareWagerGrid(state.results),
+    url,
   ].join("\n");
 }
 
