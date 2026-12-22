@@ -48,9 +48,6 @@
       </header>
 
       <section class="flight-deck" id="flight-deck">
-        <div class="hud-well">
-          <svg id="solar-svg" viewBox="0 0 360 128" role="img" aria-label="Solar system trajectory" shape-rendering="crispEdges" preserveAspectRatio="xMidYMid meet"></svg>
-        </div>
         <div class="telemetry">
           <span id="round-label">RUN 1/8</span>
           <span id="score-label">0 / 360</span>
@@ -116,8 +113,8 @@
         <div class="ftue-ring" id="ftue-ring" aria-hidden="true"></div>
         <div class="ftue-arrow" id="ftue-arrow" aria-hidden="true"></div>
         <div class="ftue-box" id="ftue-box" role="dialog" aria-modal="true" aria-labelledby="ftue-step">
-          <p class="ftue-step" id="ftue-step">Step 1 of 4</p>
-          <p class="ftue-title" id="ftue-title">Planet Map</p>
+          <p class="ftue-step" id="ftue-step">Step 1 of 3</p>
+          <p class="ftue-title" id="ftue-title">Category Card</p>
           <p class="ftue-copy" id="ftue-copy"></p>
           <div class="ftue-actions">
             <button class="text-btn" id="ftue-skip" type="button">Skip</button>
@@ -138,6 +135,15 @@
         <button class="liftoff-btn" id="liftoff-btn" type="button">READY FOR LIFT OFF</button>
       </section>
       <div class="liftoff-fx hidden" id="liftoff-fx" aria-hidden="true"></div>
+      <div class="ascent hidden" id="ascent" aria-hidden="true">
+        <div class="ascent-sky" id="ascent-sky"></div>
+        <div class="ascent-rocket" id="ascent-rocket"></div>
+        <div class="ascent-hud">
+          <p class="ascent-delta" id="ascent-delta">+0</p>
+          <p class="ascent-score" id="ascent-score">0</p>
+        </div>
+        <div class="ascent-milestone hidden" id="ascent-milestone"></div>
+      </div>
     </div>
 
     <canvas id="confetti" aria-hidden="true"></canvas>

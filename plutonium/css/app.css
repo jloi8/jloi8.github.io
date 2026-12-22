@@ -300,6 +300,25 @@ button, input { font: inherit; }
   box-shadow: none;
 }
 
+.finale-map {
+  margin: 0 0 8px;
+}
+
+.finale-score {
+  position: absolute;
+  right: 8px;
+  bottom: 6px;
+  margin: 0;
+  padding: 3px 6px;
+  color: var(--gold);
+  background: rgba(14, 9, 41, 0.72);
+  border: 2px solid #fff8e7;
+  font-family: var(--hud);
+  font-size: 0.42rem;
+  letter-spacing: 0.04em;
+  pointer-events: none;
+}
+
 #solar-svg {
   display: block;
   width: 100%;
@@ -497,7 +516,7 @@ button, input { font: inherit; }
 .radar-face.hard strong { color: var(--crimson); }
 
 .stage {
-  flex: 1 0 auto;
+  flex: 1 1 auto;
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
@@ -966,6 +985,17 @@ body[data-phase="results"] .fuel-tray { display: none; }
 
 body[data-phase="results"] .stage {
   flex: 1 0 auto;
+  justify-content: flex-start;
+  max-height: none;
+}
+
+body[data-phase="ascent"] .topbar,
+body[data-phase="ascent"] .flight-deck,
+body[data-phase="ascent"] .radar,
+body[data-phase="ascent"] .fuel-tray,
+body[data-phase="ascent"] .stage,
+body[data-phase="ascent"] .milestone {
+  visibility: hidden;
 }
 
 .launchpad {
@@ -1298,6 +1328,7 @@ body[data-phase="results"] .stage {
   .launch-rocket.ignited, .launch-rocket.ignited .launch-plume, .launch-rocket.taking-off,
   .rocket-spark, .pad-smoke, .pixel-flame, .pixel-smoke, .launchpad.rumbling, .launchpad.lifting,
   .launch-rocket-layer.fading, .milestone-banner, .ms-spark, .mic-btn.live, .ftue-ring,
+  .ascent-sky, .ascent-rocket, .ascent-plume,
   body.cockpit-return .topbar, body.cockpit-return .flight-deck, body.cockpit-return .radar, body.cockpit-return .fuel-tray {
     animation: none;
     transition: none;
@@ -1318,8 +1349,10 @@ body[data-phase="results"] .stage {
   #app { height: auto; min-height: var(--vvh); gap: 6px; padding-top: calc(6px + var(--safe-top)); padding-bottom: calc(8px + var(--safe-bottom)); }
   .flight-deck { gap: 6px; }
   .hud-well { height: auto; min-height: 0; display: block; }
-  .stage { flex: 0 0 auto; justify-content: flex-start; padding: 8px 10px 10px; min-height: 0; }
-  .fuel-tray { margin-top: auto; }
+  .finale-map { --deck-h: auto; }
+  .stage { flex: 1 1 auto; justify-content: center; padding: 8px 10px 10px; min-height: 0; }
+  body[data-phase="results"] .stage { justify-content: flex-start; }
+  .fuel-tray { margin-top: 0; }
   .prompt { font-size: 0.9rem; }
   .fuel { min-height: 44px; }
 }
@@ -1352,6 +1385,7 @@ body[data-phase="results"] .stage {
 
 @media (min-width: 700px) and (min-height: 760px) {
   .stage { max-height: min(46dvh, 460px); }
+  body[data-phase="results"] .stage { max-height: none; }
 }
 
 @media (min-width: 700px) {
@@ -1758,5 +1792,107 @@ body.ftue-active[data-phase="results"] .fuel-tray { display: grid; }
   .flight-portrait { width: min(188px, 100%); }
   .howto p { font-size: 0.72rem; }
   .help-card { padding: 12px; }
+  .finale-map { margin-bottom: 6px; }
+  .flight-log .metric-row { margin-bottom: 8px; }
+  .journey { margin-bottom: 8px; }
+  .leg { height: 18px; }
+}
+
+.ascent {
+  position: absolute;
+  inset: 0;
+  z-index: 48;
+  overflow: hidden;
+  background:
+    linear-gradient(180deg, #312682 0 33%, #261d68 33% 67%, #1b1448 67% 100%);
+}
+
+.ascent-sky {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -120%;
+  height: 240%;
+  pointer-events: none;
+  background-image:
+    radial-gradient(#fff8e7 1px, transparent 1.5px),
+    radial-gradient(#5ce1e6 1px, transparent 1.5px),
+    radial-gradient(#ffe9a0 1px, transparent 1.5px);
+  background-size: 46px 46px, 72px 72px, 58px 58px;
+  background-position: 8px 12px, 28px 34px, 18px 22px;
+  opacity: 0.72;
+  will-change: transform;
+}
+
+.ascent-rocket {
+  position: absolute;
+  left: 50%;
+  bottom: 18%;
+  width: 72px;
+  height: 128px;
+  transform: translate3d(-50%, 0, 0);
+  will-change: transform;
+  image-rendering: pixelated;
+}
+
+.ascent-rocket-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  image-rendering: pixelated;
+  shape-rendering: crispEdges;
+}
+
+.ascent-plume {
+  animation: ascent-flame 0.12s steps(2, end) infinite;
+}
+
+@keyframes ascent-flame {
+  from { transform: translateY(0); opacity: 0.82; }
+  to { transform: translateY(4px); opacity: 1; }
+}
+
+.ascent-hud {
+  position: absolute;
+  left: 50%;
+  top: 12%;
+  transform: translateX(-50%);
+  text-align: center;
+  pointer-events: none;
+  z-index: 3;
+  padding: 8px 12px;
+  background: rgba(14, 9, 41, 0.72);
+  border: 2px solid #fff8e7;
+  box-shadow: 3px 3px 0 var(--shadow);
+}
+
+.ascent-delta {
+  margin: 0 0 8px;
+  color: var(--mint);
+  font-family: var(--display);
+  font-size: 0.92rem;
+  letter-spacing: 0.04em;
+  text-shadow: 3px 3px 0 var(--shadow);
+}
+
+.ascent-score {
+  margin: 0;
+  color: var(--gold);
+  font-family: var(--hud);
+  font-size: 0.62rem;
+  letter-spacing: 0.06em;
+}
+
+.ascent-milestone {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 18px;
+  z-index: 2;
+}
+
+body.ascent-active .starfield {
+  transform: translate3d(0, 0, 0);
 }
 

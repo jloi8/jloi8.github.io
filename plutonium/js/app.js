@@ -16,7 +16,7 @@ import {
   remainingAfter,
 } from "./board.js";
 import { radarMarkup, signalDot } from "./icons.js";
-import { launchpadSceneMarkup, launchRocketMarkup, liftoffFxMarkup } from "./launchpad.js";
+import { ascentRocketMarkup, launchpadSceneMarkup, launchRocketMarkup, liftoffFxMarkup } from "./launchpad.js";
 import { applyFlightProgress, flightPortrait, planetBadgeMarkup, solarSystemMarkup } from "./planets.js";
 import {
   chipSlam,
@@ -54,14 +54,9 @@ const VOICE_UNAVAILABLE = "Voice input unavailable on this browser";
 const MIC_MARKUP = `<svg viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><rect x="6" y="1" width="4" height="7" fill="currentColor"/><rect x="5" y="2" width="1" height="5" fill="currentColor"/><rect x="10" y="2" width="1" height="5" fill="currentColor"/><rect x="4" y="6" width="1" height="3" fill="currentColor"/><rect x="11" y="6" width="1" height="3" fill="currentColor"/><rect x="5" y="9" width="6" height="1" fill="currentColor"/><rect x="7" y="10" width="2" height="2" fill="currentColor"/><rect x="5" y="12" width="6" height="1" fill="currentColor"/></svg>`;
 const FTUE_STEPS = [
   {
-    target: "#solar-svg",
-    title: "Planet Map",
-    body: "This map is your ride from Earth to Pluto. Tiny point checkpoints under each planet light up as you score.",
-  },
-  {
     target: ".stage",
     title: "Category Card",
-    body: "Every round shows a fresh category. A category never repeats on the same day.",
+    body: "Every round shows a fresh category. A category never repeats on the same day. The full planet flight replay plays on the final summary screen.",
   },
   {
     target: "#chip-tray",
@@ -78,7 +73,6 @@ const FTUE_STEPS = [
 const els = {
   dayLabel: document.getElementById("day-label"),
   counts: document.getElementById("counts"),
-  solarSvg: document.getElementById("solar-svg"),
   reelWindow: document.getElementById("reel-window"),
   reelStrip: document.getElementById("reel-strip"),
   roundLabel: document.getElementById("round-label"),
@@ -114,6 +108,12 @@ const els = {
   launchRocketLayer: document.getElementById("launch-rocket-layer"),
   liftoffBtn: document.getElementById("liftoff-btn"),
   liftoffFx: document.getElementById("liftoff-fx"),
+  ascent: document.getElementById("ascent"),
+  ascentSky: document.getElementById("ascent-sky"),
+  ascentRocket: document.getElementById("ascent-rocket"),
+  ascentDelta: document.getElementById("ascent-delta"),
+  ascentScore: document.getElementById("ascent-score"),
+  ascentMilestone: document.getElementById("ascent-milestone"),
 };
 
 const state = {
@@ -149,6 +149,8 @@ const state = {
   recognition: null,
   listening: false,
   toastTimer: null,
+  ascentAnim: null,
+  finaleAnim: null,
 };
 
 function playerId() {
@@ -188,7 +190,7 @@ function persistDailyProgress() {
     dailyProgress: {
       date: state.date,
       roundIndex: state.roundIndex,
-      phase: state.phase === "spinning" ? "question" : state.phase,
+      phase: state.phase === "spinning" ? "question" : state.phase === "ascent" ? "feedback" : state.phase,
       selectedChip: state.selectedChip,
       usedChips: state.usedChips,
       score: state.score,
@@ -239,13 +241,19 @@ function flightStatus() {
   return `Approaching ${next}`;
 }
 
+function solarSvg() {
+  return document.getElementById("solar-svg");
+}
+
 function ensureSolar(litScore = state.score) {
+  const svg = solarSvg();
+  if (!svg) return;
   const needsDeep = litScore >= 361 || state.displayScore >= 361;
-  if (state.solarLitScore === null || needsDeep !== (state.solarLitScore >= 361) || !els.solarSvg.querySelector("#orbit-path")) {
-    els.solarSvg.innerHTML = solarSystemMarkup(Math.max(litScore, state.displayScore));
+  if (state.solarLitScore === null || needsDeep !== (state.solarLitScore >= 361) || !svg.querySelector("#orbit-path")) {
+    svg.innerHTML = solarSystemMarkup(Math.max(litScore, state.displayScore));
     state.solarLitScore = Math.max(litScore, state.displayScore);
   }
-  applyFlightProgress(els.solarSvg, state.displayScore, { thrusting: state.thrusting });
+  applyFlightProgress(svg, state.displayScore, { thrusting: state.thrusting });
 }
 
 function renderScoreHud() {
@@ -264,29 +272,164 @@ function renderHeader() {
   renderScoreHud();
   els.planetLabel.textContent = flightStatus();
   renderCounts();
-  ensureSolar(state.score);
 }
 
-function animateShip(from, to, points = 10) {
-  if (state.shipAnim) cancelAnimationFrame(state.shipAnim);
+function easeOutCubic(t) {
+  return 1 - (1 - t) ** 3;
+}
+
+function ascentDurationMs(wager) {
+  const t = Math.max(0, Math.min(1, (Number(wager) - 10) / 70));
+  return Math.round(640 + t * 560);
+}
+
+function finaleDurationMs(score) {
+  const value = Math.max(0, Number(score) || 0);
+  if (value <= 0) return 0;
+  return Math.round(1100 + Math.min(1, value / 360) * 700);
+}
+
+function stopAscent() {
+  if (state.ascentAnim) cancelAnimationFrame(state.ascentAnim);
+  state.ascentAnim = null;
+  document.body.classList.remove("ascent-active");
+  els.ascent?.classList.add("hidden");
+  els.ascent?.setAttribute("aria-hidden", "true");
+  if (els.ascentSky) els.ascentSky.style.transform = "";
+  if (els.ascentRocket) els.ascentRocket.style.transform = "";
+  if (els.ascentMilestone) {
+    els.ascentMilestone.classList.add("hidden");
+    els.ascentMilestone.innerHTML = "";
+  }
+}
+
+function stopFinaleFlight() {
+  if (state.finaleAnim) cancelAnimationFrame(state.finaleAnim);
+  state.finaleAnim = null;
+}
+
+function setFinaleTicker(score) {
+  const ticker = document.getElementById("finale-score");
+  if (!ticker) return;
+  const shown = Math.max(0, Math.round(score));
+  ticker.textContent = shown > 360 ? String(shown) : `${shown} / 360`;
+}
+
+function playFinaleFlight(finalScore) {
+  stopFinaleFlight();
+  const svg = solarSvg();
+  const target = Math.max(0, Number(finalScore) || 0);
+  state.displayScore = 0;
+  state.solarLitScore = null;
+  ensureSolar(0);
+  setFinaleTicker(0);
+  if (!svg) return;
+
+  if (target <= 0 || prefersReducedMotion()) {
+    state.displayScore = target;
+    applyFlightProgress(svg, target, { thrusting: false });
+    setFinaleTicker(target);
+    return;
+  }
+
+  const duration = finaleDurationMs(target);
   const start = performance.now();
-  const duration = Math.round(thrusterDuration(points) * 1000);
-  state.thrusting = to > from;
+  state.thrusting = true;
   const step = (now) => {
     const t = Math.min(1, (now - start) / duration);
-    const eased = 1 - (1 - t) ** 3;
-    state.displayScore = from + (to - from) * eased;
-    applyFlightProgress(els.solarSvg, state.displayScore, { thrusting: state.thrusting && t < 1 });
-    if (t < 1) state.shipAnim = requestAnimationFrame(step);
+    const eased = easeOutCubic(t);
+    state.displayScore = target * eased;
+    applyFlightProgress(svg, state.displayScore, { thrusting: t < 1 });
+    setFinaleTicker(state.displayScore);
+    if (t < 1) state.finaleAnim = requestAnimationFrame(step);
     else {
-      state.displayScore = to;
+      state.displayScore = target;
       state.thrusting = false;
+      state.finaleAnim = null;
       state.solarLitScore = null;
-      ensureSolar(state.score);
-      renderScoreHud();
+      ensureSolar(target);
+      setFinaleTicker(target);
     }
   };
-  state.shipAnim = requestAnimationFrame(step);
+  state.finaleAnim = requestAnimationFrame(step);
+}
+
+function showAscentMilestone(milestone) {
+  if (!milestone || !els.ascentMilestone) return;
+  els.ascentMilestone.innerHTML = `
+    <div class="milestone-banner">
+      ${planetBadgeMarkup(milestone.name)}
+      <div class="milestone-copy">
+        <span>CHECKPOINT</span>
+        <strong>${escapeHtml(milestone.text)}</strong>
+      </div>
+      <i class="ms-spark s1" aria-hidden="true"></i>
+      <i class="ms-spark s2" aria-hidden="true"></i>
+      <i class="ms-spark s3" aria-hidden="true"></i>
+    </div>
+  `;
+  els.ascentMilestone.classList.remove("hidden");
+}
+
+async function playAscent({ from, to, wager, milestone }) {
+  stopAscent();
+  if (prefersReducedMotion()) {
+    state.displayScore = to;
+    return;
+  }
+  if (!els.ascent || !els.ascentRocket) {
+    state.displayScore = to;
+    return;
+  }
+
+  const duration = ascentDurationMs(wager);
+  const climb = Math.max(0.16, Math.min(1, (Number(wager) - 10) / 70));
+  els.ascentRocket.innerHTML = ascentRocketMarkup();
+  els.ascentDelta.textContent = "+0";
+  els.ascentScore.textContent = String(Math.round(from));
+  els.ascent.classList.remove("hidden");
+  els.ascent.setAttribute("aria-hidden", "false");
+  document.body.classList.add("ascent-active");
+  setPhase("ascent");
+
+  let milestoneShown = false;
+  await new Promise((resolve) => {
+    const start = performance.now();
+    const step = (now) => {
+      const t = Math.min(1, (now - start) / duration);
+      const eased = easeOutCubic(t);
+      const skyShift = eased * (90 + climb * 210);
+      const rocketLift = eased * (18 + climb * 46);
+      els.ascentSky.style.transform = `translate3d(0, ${skyShift}vh, 0)`;
+      els.ascentRocket.style.transform = `translate3d(-50%, ${-rocketLift}vh, 0)`;
+      const gained = Math.round(wager * eased);
+      const total = Math.round(from + (to - from) * eased);
+      els.ascentDelta.textContent = `+${gained}`;
+      els.ascentScore.textContent = String(total);
+      if (milestone && !milestoneShown && t >= 0.72) {
+        milestoneShown = true;
+        showAscentMilestone(milestone);
+        playFanfare();
+      }
+      if (t < 1) state.ascentAnim = requestAnimationFrame(step);
+      else {
+        state.ascentAnim = null;
+        els.ascentDelta.textContent = `+${wager}`;
+        els.ascentScore.textContent = String(Math.round(to));
+        if (milestone && !milestoneShown) {
+          showAscentMilestone(milestone);
+          playFanfare();
+        }
+        resolve();
+      }
+    };
+    state.ascentAnim = requestAnimationFrame(step);
+  });
+
+  if (milestone) await wait(420);
+  else await wait(120);
+  stopAscent();
+  state.displayScore = to;
 }
 
 function showMilestone(milestone) {
@@ -682,7 +825,7 @@ function stopTimer() {
   state.timerId = null;
 }
 
-function submitAnswer(raw, skipped, timedOut = false) {
+async function submitAnswer(raw, skipped, timedOut = false) {
   if (state.phase !== "question" || state.answerLocked) return;
   state.answerLocked = true;
   stopTimer();
@@ -716,17 +859,23 @@ function submitAnswer(raw, skipped, timedOut = false) {
   });
   const milestone = crossedMilestone(before, state.score);
   renderScoreHud();
-  if (state.score >= 361) {
-    state.solarLitScore = null;
-    ensureSolar(state.score);
-  }
-  if (graded.correct) animateShip(state.displayScore, Math.max(0, state.score), Math.max(10, graded.delta));
-  else {
-    state.displayScore = state.score;
-    applyFlightProgress(els.solarSvg, state.displayScore, { thrusting: false });
-  }
+  if (graded.correct) setPhase("ascent");
   persistDailyProgress();
-  renderFeedback(milestone);
+  if (graded.correct) {
+    playSuccess();
+    rocketThruster(Math.max(10, graded.delta));
+    hapticWin();
+    await playAscent({
+      from: before,
+      to: Math.max(0, state.score),
+      wager: Math.max(10, graded.delta),
+      milestone,
+    });
+    if (round.difficulty === "hard" || state.selectedChip >= 60) burstConfetti();
+  } else {
+    state.displayScore = state.score;
+  }
+  await renderFeedback(milestone, { silent: graded.correct });
 }
 
 async function renderFeedback(milestone, { silent = false } = {}) {
@@ -758,6 +907,8 @@ async function renderFeedback(milestone, { silent = false } = {}) {
     showMilestone(milestone);
     playFanfare();
     burstConfetti();
+  } else if (milestone && silent) {
+    showMilestone(milestone);
   }
   persistDailyProgress();
   document.getElementById("next-btn").addEventListener("click", nextRound);
@@ -848,6 +999,10 @@ async function renderResults(_stats) {
   await swapStage(`
     <section class="flight-log">
       <p class="eyebrow">${state.mode === "practice" ? "PRACTICE LOG" : "FLIGHT LOG"}</p>
+      <div class="finale-map hud-well" id="finale-map">
+        <svg id="solar-svg" viewBox="0 0 360 128" role="img" aria-label="Solar system trajectory" shape-rendering="crispEdges" preserveAspectRatio="xMidYMid meet"></svg>
+        <p class="finale-score" id="finale-score">0 / 360</p>
+      </div>
       ${flightPortrait(reached)}
       <p class="rank-kicker">${escapeHtml(rank.kicker)}</p>
       <h2 class="rank-title">${escapeHtml(rank.title)}</h2>
@@ -869,6 +1024,7 @@ async function renderResults(_stats) {
   });
   els.tray.innerHTML = "";
   renderHeader();
+  playFinaleFlight(state.score);
 }
 
 function shareText() {
@@ -1082,7 +1238,6 @@ async function restoreDailyProgress(saved) {
   state.questionStartedAt = Number(saved.questionStartedAt) || 0;
   state.questionLimitMs = Number(saved.questionLimitMs) || 0;
   state.solarLitScore = null;
-  ensureSolar(state.score);
   renderHeader();
   const phase = saved.phase || "category";
   if (phase === "feedback" && state.results.length) {
@@ -1138,6 +1293,8 @@ function restoreFinished(saved) {
 
 function resetRun() {
   if (state.shipAnim) cancelAnimationFrame(state.shipAnim);
+  stopAscent();
+  stopFinaleFlight();
   stopTimer();
   state.roundIndex = 0;
   setPhase("category");
@@ -1164,6 +1321,7 @@ function goHome() {
   els.practiceSheet.classList.add("hidden");
   closeHelp();
   els.milestone.classList.add("hidden");
+  stopAscent();
   setKeyboardMode(false);
   hideLaunchpad();
   stopVoice();
@@ -1300,7 +1458,7 @@ function renderFtueStep() {
     endFtue();
     return;
   }
-  els.ftueStep.textContent = `Step ${state.ftueIndex + 1} of 4`;
+  els.ftueStep.textContent = `Step ${state.ftueIndex + 1} of 3`;
   els.ftueTitle.textContent = step.title;
   els.ftueCopy.textContent = step.body;
   els.ftueNext.textContent = state.ftueIndex >= FTUE_STEPS.length - 1 ? "Done" : "Next";

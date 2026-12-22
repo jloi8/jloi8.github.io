@@ -201,6 +201,20 @@ export function launchRocketMarkup() {
     </div>`;
 }
 
+export function ascentRocketMarkup() {
+  return `
+    <svg class="ascent-rocket-svg" viewBox="0 0 64 120" overflow="visible" preserveAspectRatio="xMidYMin meet" shape-rendering="crispEdges" aria-hidden="true">
+      <g class="ascent-plume">
+        ${rect(26, 64, 12, 16, "#fff8e7")}
+        ${rect(22, 78, 20, 14, "#ffd94a")}
+        ${rect(16, 90, 32, 12, "#ffe9a0")}
+        ${rect(20, 100, 24, 10, "#ff8a3a")}
+        ${rect(26, 108, 12, 8, "#ff6b5a")}
+      </g>
+      ${sprite(ROCKET_ROWS, ROCKET_PALETTE, 0, 0, 4)}
+    </svg>`;
+}
+
 export function liftoffFxMarkup() {
   const flames = Array.from({ length: 16 }, (_, i) => {
     const left = 2 + i * 6.2;
