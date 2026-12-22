@@ -8,12 +8,16 @@ import { resolveAnswer, timeoutAnswer } from "../js/grade.js";
 import {
   BASE_MAX,
   CATEGORIES,
+  DEEP_SPACE_SCORE,
   PLANETS,
+  PLUTO_SCORE,
   QUESTION_SECONDS,
+  approachingPlanet,
   buildBoard,
   crossedMilestone,
   flightRank,
   maxPossible,
+  planetReached,
   practiceSeed,
   questionLimitMs,
   scoreRound,
@@ -23,12 +27,20 @@ import {
   SHARE_HIT,
   SHARE_MISS,
   SHARE_PLANET_SCORES,
+  SHARE_URL,
+  buildShareText,
   sharePlanetIndex,
   sharePlanetTrack,
   shareRoundRow,
   shareSquareCount,
   shareWagerGrid,
 } from "../js/share.js";
+import {
+  SHARE_CARD_FILENAME,
+  SHARE_CARD_FOOTER,
+  SHARE_CARD_HEIGHT,
+  SHARE_CARD_WIDTH,
+} from "../js/share-card.js";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const appSource = readFileSync(join(root, "js/app.js"), "utf8");
@@ -38,6 +50,7 @@ const cssSource = readFileSync(join(root, "css/app.css"), "utf8");
 const planetsSource = readFileSync(join(root, "js/planets.js"), "utf8");
 const boardSource = readFileSync(join(root, "js/board.js"), "utf8");
 const shareSource = readFileSync(join(root, "js/share.js"), "utf8");
+const shareCardSource = readFileSync(join(root, "js/share-card.js"), "utf8");
 const launchpadSource = readFileSync(join(root, "js/launchpad.js"), "utf8");
 const hapticsSource = readFileSync(join(root, "js/haptics.js"), "utf8");
 const gradeSource = readFileSync(join(root, "js/grade.js"), "utf8");
@@ -220,13 +233,13 @@ assert(
     ].join("\n"),
   sampleShareRows.join(" | "),
 );
-assert("share text builder inserts the 8-row wager grid", /shareWagerGrid\(state\.results\)/.test(appSource) && /from "\.\/share\.js"/.test(appSource));
+assert("share text builder inserts the 8-row wager grid", /buildShareText\(/.test(appSource) && /from "\.\/share\.js"/.test(appSource) && /shareWagerGrid\(results\)/.test(shareSource));
 assert("share helper encodes wager tens as green or red squares", /Math\.max\(1, Math\.round\(\(Number\(wager\) \|\| 0\) \/ 10\)\)/.test(shareSource) && shareSource.includes("🟩") && shareSource.includes("🟥"));
-const shareTextFn = appSource.match(/function shareText\(\) \{[\s\S]*?\n\}/)?.[0] || "";
+const shareTextFn = shareSource.match(/export function buildShareText\([\s\S]*?\n\}/)?.[0] || "";
 const shareHeaderLine = shareTextFn.match(/`🔭 Plutonium[^`]*`/)?.[0] || "";
 assert("share text builder uses the telescope emoji", /🔭/.test(shareTextFn) && /🔭 Plutonium/.test(shareTextFn), shareTextFn);
 assert("share header starts with the telescope and has no rocket", Boolean(shareHeaderLine) && shareHeaderLine.startsWith("`🔭") && !/🚀/.test(shareHeaderLine), shareHeaderLine);
-assert("share text builder places the planet trajectory under the rank title", /rank\.title,\s*sharePlanetTrack\(sharePlanetIndex\(state\.score\)\),\s*\.\.\.shareWagerGrid\(state\.results\)/.test(shareTextFn), shareTextFn);
+assert("share text builder places the planet trajectory under the rank title", /rankTitle,\s*sharePlanetTrack\(sharePlanetIndex\(score\)\),\s*\.\.\.shareWagerGrid\(results\),\s*SHARE_URL/.test(shareTextFn), shareTextFn);
 assert("plutonium page chrome has no rocket emoji", !/🚀/.test(appSource) && !/🚀/.test(htmlSource) && !/🚀/.test(cssSource));
 assert("share planet scores match the coded checkpoints", SHARE_PLANET_SCORES.join(",") === PLANETS.map((planet) => planet.score).join(","));
 const planetTracks = [
@@ -241,25 +254,38 @@ const planetTracks = [
 assert(
   "planet trajectory matches all 7 stops from Earth to Pluto",
   planetTracks.every((track, index) => sharePlanetTrack(index) === track) &&
-    [0, 50, 110, 180, 240, 300, 360].every((score, index) => sharePlanetIndex(score) === index && sharePlanetTrack(sharePlanetIndex(score)) === planetTracks[index]) &&
-    sharePlanetIndex(49) === 0 &&
+    [0, 40, 100, 160, 220, 270, 320].every((score, index) => sharePlanetIndex(score) === index && sharePlanetTrack(sharePlanetIndex(score)) === planetTracks[index]) &&
+    sharePlanetIndex(39) === 0 &&
     sharePlanetIndex(80) === 1 &&
-    sharePlanetIndex(240) === 4 &&
-    sharePlanetIndex(361) === 6,
+    sharePlanetIndex(220) === 4 &&
+    sharePlanetIndex(320) === 6 &&
+    sharePlanetIndex(359) === 6 &&
+    sharePlanetIndex(360) === 6,
   planetTracks.map((track, index) => `${index}:${sharePlanetTrack(index)}`).join(" | "),
 );
-assert("share text builder shows the score out of 360 and the rank title", /\$\{state\.score\}\/360/.test(shareTextFn) && /rank\.title/.test(shareTextFn), shareTextFn);
+assert("share text builder shows the score out of 360 and the rank title", /\$\{score\}\/360/.test(shareTextFn) && /rankTitle/.test(shareTextFn), shareTextFn);
 assert("share text builder omits Reached planet copy", Boolean(shareTextFn) && !/Reached/.test(shareTextFn), shareTextFn);
 assert("share text builder omits locks counts", Boolean(shareTextFn) && !/\/8 lock/.test(shareTextFn) && !/hits\}\/8/.test(shareTextFn) && !/locks/.test(shareTextFn), shareTextFn);
+assert("share URL constant is the GitHub Pages Plutonium path", SHARE_URL === "https://jloi8.github.io/plutonium/" && /export const SHARE_URL = "https:\/\/jloi8\.github\.io\/plutonium\/"/.test(shareSource));
+const sampleShareText = buildShareText({
+  number: "#12",
+  score: 280,
+  rankTitle: "Neptune Navigator",
+  results: sampleShareRows.map((row, index) => ({
+    wager: [80, 20, 10, 70, 40, 60, 30, 50][index],
+    correct: row.startsWith(SHARE_HIT),
+    delta: row.startsWith(SHARE_HIT) ? [80, 20, 10, 70, 40, 60, 30, 50][index] : 0,
+  })),
+});
 assert(
-  "share text builder omits any URL or site link",
-  Boolean(shareTextFn) &&
-    !/https?:\/\//i.test(shareTextFn) &&
-    !/location\.origin/.test(shareTextFn) &&
-    !/location\.pathname/.test(shareTextFn) &&
-    !/jloi8\.github\.io/i.test(shareTextFn) &&
-    !/\/plutonium\//i.test(shareTextFn),
-  shareTextFn,
+  "copied share text keeps the telescope header, rank, score, track, wager rows, and URL",
+  sampleShareText.split("\n").length === 12 &&
+    sampleShareText.startsWith("🔭 Plutonium #12 · 280/360\nNeptune Navigator\n") &&
+    sampleShareText.includes("🌍✨✨✨✨🚀🌑") &&
+    sampleShareText.trim().endsWith(SHARE_URL) &&
+    !/Reached/.test(sampleShareText) &&
+    !/locks/.test(sampleShareText),
+  sampleShareText,
 );
 
 assert("max possible is 360", maxPossible() === BASE_MAX && BASE_MAX === 360);
@@ -445,28 +471,33 @@ assert("round selector refuses a repeated category", /usedCategories/.test(board
 console.log("\n== Planet markers, milestones, and ranks ==");
 assert(
   "planet checkpoints stay at the coded thresholds",
-  PLANETS.map((planet) => planet.score).join(",") === "0,50,110,180,240,300,360",
+  PLANETS.map((planet) => planet.score).join(",") === "0,40,100,160,220,270,320" &&
+    PLUTO_SCORE === 320 &&
+    DEEP_SPACE_SCORE === 360,
 );
 assert("solar map draws a point marker for every planet", /planet-score/.test(planetsSource) && /data-score="\$\{planet\.score\}"/.test(planetsSource));
 assert("reached markers light up", /planet-score/.test(planetsSource) && /\.planet-score\.lit/.test(cssSource) && /querySelectorAll\("\.planet-score"\)/.test(planetsSource));
 assert("upcoming markers stay muted lavender", /\.planet-score \{[\s\S]*fill:\s*#9a93c9/.test(cssSource));
-assert("crossing Mars celebrates the furthest new planet", crossedMilestone(40, 80)?.text === "YOU REACHED MARS!");
+assert("crossing Mars celebrates the furthest new planet", crossedMilestone(20, 40)?.text === "YOU REACHED MARS!");
 assert("a big wager celebrates the furthest planet crossed", crossedMilestone(40, 120)?.name === "Jupiter" && crossedMilestone(40, 120)?.text === "YOU REACHED JUPITER!");
-assert("Saturn milestone uses the welcome line", crossedMilestone(170, 180)?.text === "WELCOME TO SATURN!");
-assert("Pluto milestone fires at 360", crossedMilestone(300, 360)?.text === "YOU REACHED PLUTO!");
+assert("Saturn milestone uses the welcome line", crossedMilestone(150, 160)?.text === "WELCOME TO SATURN!");
+assert("Pluto milestone fires at 320", crossedMilestone(270, 320)?.text === "YOU REACHED PLUTO!");
+assert("Deep Space milestone fires only at a perfect 360", crossedMilestone(320, 360)?.text === "WELCOME TO DEEP SPACE!" && crossedMilestone(300, 360)?.name === "Deep Space" && crossedMilestone(320, 359) == null);
 assert("a miss that stays put triggers no milestone", crossedMilestone(40, 40) == null);
 assert("milestone banner includes a planet sprite and fanfare", /planetBadgeMarkup/.test(appSource) && /playFanfare\(\)/.test(appSource) && /export function playFanfare/.test(audioSource));
-assert("Earth rank is Orbital Stargazer", flightRank(0).title === "Orbital Stargazer" && flightRank(49).title === "Orbital Stargazer");
-assert("Mars rank is Mars Trailblazer", flightRank(50).title === "Mars Trailblazer");
-assert("Jupiter rank is Jupiter Voyager", flightRank(110).title === "Jupiter Voyager");
-assert("Saturn rank is Saturn Ring Hopper", flightRank(180).title === "Saturn Ring Hopper");
-assert("Uranus rank is Uranus Explorer", flightRank(240).title === "Uranus Explorer");
-assert("Neptune rank is Neptune Navigator", flightRank(300).title === "Neptune Navigator");
-assert("Pluto rank is Pluto Legend", flightRank(360).title === "Pluto Legend");
+assert("Earth rank is Orbital Stargazer", flightRank(0).title === "Orbital Stargazer" && flightRank(39).title === "Orbital Stargazer");
+assert("Mars rank is Mars Trailblazer", flightRank(40).title === "Mars Trailblazer" && flightRank(99).title === "Mars Trailblazer");
+assert("Jupiter rank is Jupiter Voyager", flightRank(100).title === "Jupiter Voyager");
+assert("Saturn rank is Saturn Ring Hopper", flightRank(160).title === "Saturn Ring Hopper");
+assert("Uranus rank is Uranus Explorer", flightRank(220).title === "Uranus Explorer");
+assert("Neptune rank is Neptune Navigator", flightRank(270).title === "Neptune Navigator");
+assert("Pluto rank is Pluto Legend", flightRank(320).title === "Pluto Legend" && flightRank(359).title === "Pluto Legend" && planetReached(359) === "Pluto");
+assert("Deep Space is the perfect 360 tier", planetReached(360) === "Deep Space" && flightRank(360).title === "Deep Space Legend" && approachingPlanet(320) === "Deep Space" && approachingPlanet(359) === "Deep Space");
+assert("a small miss can still leave Pluto in reach", planetReached(280) === "Neptune" && planetReached(319) === "Neptune" && 320 - 40 === 280);
 
 console.log("\n== Info modal, FTUE, voice, focus mode, and flight log ==");
 assert("info button sits in the top bar", /id="info-btn"/.test(htmlSource) && /aria-label="How to play"/.test(htmlSource));
-assert("how-to modal lists the four numbered steps", /id="help-sheet"/.test(htmlSource) && /Pick a fuel wager \(10–80\)/.test(htmlSource) && /Easy \(25s\), Medium \(30s\), or Hard \(35s\)/.test(htmlSource) && /tap the mic to answer/.test(htmlSource) && /Reach Pluto \(360 pts\)/.test(htmlSource));
+assert("how-to modal lists the four numbered steps", /id="help-sheet"/.test(htmlSource) && /Pick a fuel wager \(10–80\)/.test(htmlSource) && /Easy \(25s\), Medium \(30s\), or Hard \(35s\)/.test(htmlSource) && /tap the mic to answer/.test(htmlSource) && /Reach Pluto \(320 pts\)/.test(htmlSource) && /perfect 360 for Deep Space/.test(htmlSource));
 assert("how-to modal closes from Got it and the backdrop", /id="help-close"/.test(htmlSource) && /event\.target === els\.helpSheet/.test(appSource));
 assert("replay tour button is present", /id="replay-tour"/.test(htmlSource) && /Replay Tour/.test(htmlSource));
 assert("first-time tour uses the versioned storage key", /plutonium_ftue_seen_v1/.test(appSource) && /function maybeStartFtue/.test(appSource));
@@ -498,9 +529,13 @@ assert(
     !/\bflights?\b/i.test(withoutInternalFlightTokens(boardSource)) &&
     !/\bflights?\b/i.test(withoutInternalFlightTokens(planetsSource)) &&
     !/\bflights?\b/i.test(withoutInternalFlightTokens(launchpadSource)) &&
+    !/\bflights?\b/i.test(withoutInternalFlightTokens(shareCardSource)) &&
     !/\bflights?\b/i.test(withoutInternalFlightTokens(questionCopy)),
 );
-assert("final card uses journey wording", /Practice another journey/.test(appSource) && /Share Journey Log/.test(appSource) && /JOURNEY LOG/.test(appSource) && /Today's journey/.test(htmlSource) && /Practice journeys/.test(htmlSource));
+assert("final card uses journey wording", /Practice another journey/.test(appSource) && /Share Journey Log/.test(appSource) && /Share Card/.test(appSource) && /JOURNEY LOG/.test(appSource) && /Today's journey/.test(htmlSource) && /Practice journeys/.test(htmlSource));
+assert("share card is a 9:16 1080x1920 PNG with the site footer", SHARE_CARD_WIDTH === 1080 && SHARE_CARD_HEIGHT === 1920 && SHARE_CARD_WIDTH / SHARE_CARD_HEIGHT === 9 / 16 && SHARE_CARD_FILENAME === "plutonium-journey.png" && SHARE_CARD_FOOTER === "jloi8.github.io/plutonium");
+assert("share card renderer draws the starfield, path, wager bars, and footer", /SHARE_CARD_WIDTH = 1080/.test(shareCardSource) && /SHARE_CARD_HEIGHT = 1920/.test(shareCardSource) && /PLUTONIUM/.test(shareCardSource) && /JOURNEY PATH/.test(shareCardSource) && /WAGER LOG/.test(shareCardSource) && /SHARE_CARD_FOOTER/.test(shareCardSource) && /Deep Space/.test(shareCardSource) && /navigator\.canShare\?\.\(\{ files: \[file\] \}\)/.test(shareCardSource) && /plutonium-journey\.png/.test(shareCardSource));
+assert("Journey Log offers Share Card beside the text share", /id="share-card-btn"/.test(appSource) && /shareJourneyCard/.test(appSource) && /share-actions/.test(cssSource));
 assert("tour can be skipped or finished", /ftue-skip/.test(htmlSource) && /ftue-next/.test(htmlSource) && /function endFtue/.test(appSource));
 assert("voice input uses the browser speech recognizer", /SpeechRecognition \|\| window\.webkitSpeechRecognition/.test(appSource) && /interimResults = true/.test(appSource) && /continuous = false/.test(appSource) && /lang = "en-US"/.test(appSource));
 assert("unsupported voice falls back cleanly", /Voice input unavailable on this browser/.test(appSource) && /btn\.disabled = true/.test(appSource));
@@ -1516,7 +1551,7 @@ try {
       })()
     `);
     assert("info button opens the four-step how-to modal", help.open && help.steps === 4 && help.gotIt && /Replay Tour/.test(help.replay), JSON.stringify(help));
-    assert("how-to modal explains wager, radar, clock, and Pluto", /10–80/.test(help.copy) && /25s/.test(help.copy) && /mic/.test(help.copy) && /360/.test(help.copy), help.copy);
+    assert("how-to modal explains wager, radar, clock, and Pluto", /10–80/.test(help.copy) && /25s/.test(help.copy) && /mic/.test(help.copy) && /320/.test(help.copy) && /360/.test(help.copy), help.copy);
 
     await page.evaluate(`document.getElementById("help-close").click()`);
     const question = await page.evaluate(`
@@ -1635,6 +1670,7 @@ try {
         }
         const shareLines = shared.split("\\n");
         const shareRows = shareLines.slice(3, 11);
+        const shareUrl = shareLines[11] || "";
         return {
           phase: document.body.dataset.phase,
           title: document.querySelector(".rank-title")?.textContent || "",
@@ -1662,13 +1698,17 @@ try {
           shareRank: shareLines[1] || "",
           shareTrack: shareLines[2] || "",
           shareRows,
+          shareUrl,
           shareLineCount: shareLines.length,
+          shareCard: Boolean(document.getElementById("share-card-btn")),
+          shareCardLabel: document.getElementById("share-card-btn")?.textContent || "",
         };
       })()
     `);
     assert("end of game shows a warm rank, portrait, journey, and actions", finale.phase === "results" && finale.title === "Mars Trailblazer" && finale.portrait && finale.portraitAstro && !finale.kicker && finale.legs === 8 && finale.share && finale.practice, JSON.stringify(finale));
     assert("finale actions and labels use journey wording", finale.shareLabel === "Share Journey Log" && finale.practiceLabel === "Practice another journey" && finale.logEyebrow === "JOURNEY LOG" && finale.homeAria === "Return to today's journey" && finale.practiceTitle === "Practice journeys" && !/flight/i.test(`${finale.shareLabel} ${finale.practiceLabel} ${finale.logEyebrow} ${finale.dayLabel} ${finale.homeAria} ${finale.practiceTitle}`), JSON.stringify(finale));
-    assert("finale screen shows the solar-system map, markers, and settled rocket", finale.solar && finale.scores.join(",") === "0,50,110,180,240,300,360" && /80/.test(finale.ticker) && /translate\(/.test(finale.ship), JSON.stringify(finale));
+    assert("finale screen shows the solar-system map, markers, and settled rocket", finale.solar && finale.scores.join(",") === "0,40,100,160,220,270,320" && /80/.test(finale.ticker) && /translate\(/.test(finale.ship), JSON.stringify(finale));
+    assert("finale screen offers a Share Card button", finale.shareCard && finale.shareCardLabel === "Share Card", JSON.stringify(finale));
     assert(
       "share text uses eight wager rows of green and red squares",
       finale.shareRows?.length === 8 &&
@@ -1682,19 +1722,16 @@ try {
       JSON.stringify({ header: finale.shareHeader, rank: finale.shareRank, track: finale.shareTrack, rows: finale.shareRows, shared: finale.shared }),
     );
     assert(
-      "share text keeps the telescope header, planet trajectory, and drops planet copy, locks, and links",
-      finale.shareLineCount === 11 &&
+      "share text keeps the telescope header, planet trajectory, and stamps the Plutonium URL",
+      finale.shareLineCount === 12 &&
         /^🔭/.test(finale.shareHeader || "") &&
         !/🚀/.test(finale.shareHeader || "") &&
         finale.shareTrack === "🌍🚀🌑🌑🌑🌑🌑" &&
         /🚀/.test(finale.shareTrack || "") &&
         !/Reached/.test(finale.shared || "") &&
         !/\/8 locks?/.test(finale.shared || "") &&
-        !/https?:\/\//i.test(finale.shared || "") &&
-        !/jloi8\.github\.io/i.test(finale.shared || "") &&
-        !/\/plutonium\/?/i.test(finale.shared || "") &&
-        !/\bwww\./i.test(finale.shared || ""),
-      JSON.stringify({ lines: finale.shareLineCount, header: finale.shareHeader, track: finale.shareTrack, shared: finale.shared }),
+        finale.shareUrl === "https://jloi8.github.io/plutonium/",
+      JSON.stringify({ lines: finale.shareLineCount, header: finale.shareHeader, track: finale.shareTrack, url: finale.shareUrl, shared: finale.shared }),
     );
     for (const viewport of [
       { width: 390, height: 664, mobile: true },
@@ -2681,6 +2718,85 @@ try {
   assert("focus difficulty and wager badge flow completes", false, error.message);
 } finally {
   badgeServer.close();
+}
+
+console.log("\n== 9:16 share card canvas ==");
+const cardServer = await startStaticServer();
+const { port: cardHttpPort } = cardServer.address();
+const cardUrl = `http://127.0.0.1:${cardHttpPort}/plutonium/`;
+try {
+  await withChrome(async (debugPort) => {
+    const page = await openPage(debugPort, cardUrl, 20000);
+    const card = await page.evaluate(`
+      (async () => {
+        const mod = await import("./js/share-card.js");
+        const results = [
+          { wager: 80, correct: true, delta: 80 },
+          { wager: 20, correct: false, delta: 0 },
+          { wager: 70, correct: true, delta: 70 },
+          { wager: 10, correct: false, delta: 0, typed: "(skipped)" },
+          { wager: 60, correct: true, delta: 60 },
+          { wager: 40, correct: false, delta: 0 },
+          { wager: 50, correct: true, delta: 50 },
+          { wager: 30, correct: true, delta: 30 },
+        ];
+        const canvas = document.createElement("canvas");
+        mod.renderShareCard(canvas, {
+          score: 320,
+          rankTitle: "Pluto Legend",
+          runLabel: "Daily #12",
+          dateLabel: "Tuesday, Dec 22",
+          results,
+        });
+        const perfect = document.createElement("canvas");
+        mod.renderShareCard(perfect, {
+          score: 360,
+          rankTitle: "Deep Space Legend",
+          runLabel: "Practice",
+          dateLabel: "Tuesday, Dec 22",
+          results: results.map((row) => ({ ...row, correct: true, delta: row.wager })),
+        });
+        const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+        const perfectBlob = await new Promise((resolve) => perfect.toBlob(resolve, "image/png"));
+        const bytes = new Uint8Array(await blob.arrayBuffer());
+        const ctx = canvas.getContext("2d");
+        const footer = ctx.getImageData(200, 1830, 680, 40).data;
+        let footerInk = 0;
+        for (let i = 0; i < footer.length; i += 4) {
+          if (footer[i] > 180 && footer[i + 1] > 160) footerInk += 1;
+        }
+        return {
+          width: canvas.width,
+          height: canvas.height,
+          perfectWidth: perfect.width,
+          perfectHeight: perfect.height,
+          type: blob?.type || "",
+          bytes: bytes.length,
+          png: bytes[0] === 137 && bytes[1] === 80 && bytes[2] === 78 && bytes[3] === 71,
+          perfectBytes: perfectBlob?.size || 0,
+          footerInk,
+          filename: mod.SHARE_CARD_FILENAME,
+          footer: mod.SHARE_CARD_FOOTER,
+          canShareType: typeof navigator.canShare,
+        };
+      })()
+    `);
+    assert(
+      "share card canvas exports a 1080x1920 PNG",
+      card.width === 1080 && card.height === 1920 && card.perfectWidth === 1080 && card.perfectHeight === 1920 && card.png && card.type === "image/png" && card.bytes > 8000 && card.perfectBytes > 8000,
+      JSON.stringify(card),
+    );
+    assert(
+      "share card stamps the Plutonium URL footer",
+      card.filename === "plutonium-journey.png" && card.footer === "jloi8.github.io/plutonium" && card.footerInk > 40,
+      JSON.stringify(card),
+    );
+    await page.close();
+  });
+} catch (error) {
+  assert("share card canvas flow completes", false, error.message);
+} finally {
+  cardServer.close();
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

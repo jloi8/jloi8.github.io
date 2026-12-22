@@ -872,6 +872,21 @@ body[data-phase="spinning"] .eyebrow {
   padding-bottom: 4px;
 }
 
+.share-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.share-actions .primary-btn {
+  font-size: 0.46rem;
+  padding: 12px 6px;
+}
+
+.share-card-btn {
+  background: var(--cyan);
+}
+
 .flight-log h2 {
   margin: 4px 0 12px;
   font-family: var(--display);
@@ -2041,6 +2056,7 @@ body.ftue-active[data-phase="results"] .fuel-tray { display: grid; }
   .flight-log .metric-row { margin-bottom: 8px; }
   .journey { margin-bottom: 8px; }
   .leg { height: 18px; }
+  .share-actions .primary-btn { font-size: 0.4rem; padding: 10px 4px; }
 }
 
 .ascent {
