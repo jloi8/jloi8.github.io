@@ -219,6 +219,23 @@ assert(
 );
 assert("share text builder inserts the 8-row wager grid", /shareWagerGrid\(state\.results\)/.test(appSource) && /from "\.\/share\.js"/.test(appSource));
 assert("share helper encodes wager tens as green or red squares", /Math\.max\(1, Math\.round\(\(Number\(wager\) \|\| 0\) \/ 10\)\)/.test(shareSource) && shareSource.includes("🟩") && shareSource.includes("🟥"));
+const shareTextFn = appSource.match(/function shareText\(\) \{[\s\S]*?\n\}/)?.[0] || "";
+assert("share text builder uses the telescope emoji", /🔭/.test(shareTextFn) && /🔭 Plutonium/.test(shareTextFn), shareTextFn);
+assert("share text builder omits the rocket emoji", Boolean(shareTextFn) && !/🚀/.test(shareTextFn) && !/🚀/.test(appSource), shareTextFn);
+assert("plutonium user-facing copy has no rocket emoji", !/🚀/.test(appSource) && !/🚀/.test(htmlSource) && !/🚀/.test(shareSource) && !/🚀/.test(cssSource));
+assert("share text builder shows the score out of 360 and the rank title", /\$\{state\.score\}\/360/.test(shareTextFn) && /rank\.title/.test(shareTextFn), shareTextFn);
+assert("share text builder omits Reached planet copy", Boolean(shareTextFn) && !/Reached/.test(shareTextFn), shareTextFn);
+assert("share text builder omits locks counts", Boolean(shareTextFn) && !/\/8 lock/.test(shareTextFn) && !/hits\}\/8/.test(shareTextFn) && !/locks/.test(shareTextFn), shareTextFn);
+assert(
+  "share text builder omits any URL or site link",
+  Boolean(shareTextFn) &&
+    !/https?:\/\//i.test(shareTextFn) &&
+    !/location\.origin/.test(shareTextFn) &&
+    !/location\.pathname/.test(shareTextFn) &&
+    !/jloi8\.github\.io/i.test(shareTextFn) &&
+    !/\/plutonium\//i.test(shareTextFn),
+  shareTextFn,
+);
 
 assert("max possible is 360", maxPossible() === BASE_MAX && BASE_MAX === 360);
 assert("fuel efficiency helper is removed", !/wagerEfficiency/.test(boardSource) && !/wagerEfficiency/.test(appSource));
@@ -465,6 +482,10 @@ assert("question screen includes a microphone button", /id="mic-btn"/.test(appSo
 assert("focus mode hides cockpit chrome during a question", /body\[data-phase="question"\] \.topbar/.test(cssSource) && /body\[data-phase="question"\] \.flight-deck/.test(cssSource) && /body\[data-phase="question"\] \.radar/.test(cssSource) && /body\[data-phase="question"\] \.fuel-tray/.test(cssSource));
 assert("question card omits the difficulty badge", !/signalDot\(round\.difficulty/.test(appSource) && /focus-timer/.test(appSource));
 assert("flight log shows a portrait, rank, and journey strip", /flightPortrait/.test(appSource) && /rank-title/.test(appSource) && /class="journey"/.test(appSource) && /Orbital Stargazer/.test(boardSource));
+assert("finale rank title sits without the blue kicker eyebrow", !/rank-kicker/.test(appSource) && !/rank-kicker/.test(cssSource) && !/Red dust trail/.test(appSource));
+assert("finale portrait pulls the astronaut and planet closer", /viewBox="0 0 148 80"/.test(planetsSource) && /transform="translate\(28 22\)"/.test(planetsSource) && /class="portrait-astro"/.test(planetsSource) && /planetArt\(planet, 96, 42, true\)/.test(planetsSource));
+assert("finale astronaut floats around the planet", /@keyframes portrait-float/.test(cssSource) && /\.portrait-astro[\s\S]*animation:\s*portrait-float/.test(cssSource) && /translate\(4px, -5px\) rotate\(4deg\)/.test(cssSource));
+assert("reduced motion freezes the finale astronaut float", /prefers-reduced-motion:\s*reduce[\s\S]*\.portrait-astro/.test(cssSource));
 
 console.log("\n== Gameplay ascent and finale flight ==");
 assert("ascent overlay markup is present", /id="ascent"/.test(htmlSource) && /id="ascent-sky"/.test(htmlSource) && /id="ascent-rocket"/.test(htmlSource) && /id="ascent-delta"/.test(htmlSource) && /id="ascent-progress-fill"/.test(htmlSource) && /id="ascent-planet"/.test(htmlSource));
@@ -1577,12 +1598,14 @@ try {
           if (navigator.clipboard && originalWrite) navigator.clipboard.writeText = originalWrite;
         }
         const shareLines = shared.split("\\n");
-        const shareRows = shareLines.slice(1, 9);
+        const shareRows = shareLines.slice(2, 10);
         return {
           phase: document.body.dataset.phase,
           title: document.querySelector(".rank-title")?.textContent || "",
           planet: document.querySelector(".metric b")?.parentElement?.textContent || "",
           portrait: Boolean(document.querySelector(".flight-portrait")),
+          kicker: Boolean(document.querySelector(".rank-kicker")),
+          portraitAstro: Boolean(document.querySelector(".portrait-astro")),
           legs: document.querySelectorAll(".journey .leg").length,
           share: Boolean(document.getElementById("share-btn")),
           shareLabel: document.getElementById("share-btn")?.textContent || "",
@@ -1600,12 +1623,13 @@ try {
           height: box?.height || 0,
           shared,
           shareHeader: shareLines[0] || "",
+          shareRank: shareLines[1] || "",
           shareRows,
-          shareUrl: shareLines[shareLines.length - 1] || "",
+          shareLineCount: shareLines.length,
         };
       })()
     `);
-    assert("end of game shows a warm rank, portrait, journey, and actions", finale.phase === "results" && finale.title === "Mars Trailblazer" && finale.portrait && finale.legs === 8 && finale.share && finale.practice, JSON.stringify(finale));
+    assert("end of game shows a warm rank, portrait, journey, and actions", finale.phase === "results" && finale.title === "Mars Trailblazer" && finale.portrait && finale.portraitAstro && !finale.kicker && finale.legs === 8 && finale.share && finale.practice, JSON.stringify(finale));
     assert("finale actions and labels use journey wording", finale.shareLabel === "Share Journey Log" && finale.practiceLabel === "Practice another journey" && finale.logEyebrow === "JOURNEY LOG" && finale.homeAria === "Return to today's journey" && finale.practiceTitle === "Practice journeys" && !/flight/i.test(`${finale.shareLabel} ${finale.practiceLabel} ${finale.logEyebrow} ${finale.dayLabel} ${finale.homeAria} ${finale.practiceTitle}`), JSON.stringify(finale));
     assert("finale screen shows the solar-system map, markers, and settled rocket", finale.solar && finale.scores.join(",") === "0,50,110,180,240,300,360" && /80/.test(finale.ticker) && /translate\(/.test(finale.ship), JSON.stringify(finale));
     assert(
@@ -1613,11 +1637,23 @@ try {
       finale.shareRows?.length === 8 &&
         finale.shareRows[0] === "🟩🟩🟩🟩🟩🟩🟩🟩" &&
         finale.shareRows.slice(1).join("\n") === ["🟥", "🟥🟥", "🟥🟥🟥", "🟥🟥🟥🟥", "🟥🟥🟥🟥🟥", "🟥🟥🟥🟥🟥🟥", "🟥🟥🟥🟥🟥🟥🟥"].join("\n") &&
-        /Plutonium/.test(finale.shareHeader) &&
+        /^🔭 Plutonium/.test(finale.shareHeader) &&
         /80\/360/.test(finale.shareHeader) &&
-        /Reached Mars/.test(finale.shareHeader) &&
-        /\/plutonium\/?$/.test(finale.shareUrl),
-      JSON.stringify({ header: finale.shareHeader, rows: finale.shareRows, url: finale.shareUrl, shared: finale.shared }),
+        finale.shareRank === "Mars Trailblazer",
+      JSON.stringify({ header: finale.shareHeader, rank: finale.shareRank, rows: finale.shareRows, shared: finale.shared }),
+    );
+    assert(
+      "share text keeps the telescope and drops rocket, planet, locks, and links",
+      finale.shareLineCount === 10 &&
+        /🔭/.test(finale.shared || "") &&
+        !/🚀/.test(finale.shared || "") &&
+        !/Reached/.test(finale.shared || "") &&
+        !/\/8 locks?/.test(finale.shared || "") &&
+        !/https?:\/\//i.test(finale.shared || "") &&
+        !/jloi8\.github\.io/i.test(finale.shared || "") &&
+        !/\/plutonium\/?/i.test(finale.shared || "") &&
+        !/\bwww\./i.test(finale.shared || ""),
+      JSON.stringify({ lines: finale.shareLineCount, shared: finale.shared }),
     );
     await page.close();
   });

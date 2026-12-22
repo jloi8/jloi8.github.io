@@ -553,15 +553,15 @@ export function ascentPlanetMarkup(name) {
 export function flightPortrait(name) {
   const planet = portraitPlanet(name);
   return `
-    <svg class="flight-portrait" viewBox="0 0 176 88" role="img" aria-label="${planet} and astronaut" shape-rendering="crispEdges">
-      <rect x="0" y="0" width="176" height="88" fill="#120c32"/>
-      ${starDot(18, 10, 2, "#fff8e7", "twinkle-a")}
-      ${starDot(86, 14, 2, "#5ce1e6", "twinkle-b")}
-      ${starDot(154, 8, 2, "#ffe9a0", "twinkle-c")}
-      ${starDot(28, 74, 2, "#5ce1e6", "twinkle-b")}
-      ${starPlus(62, 8, "#fff8e7", "twinkle-a")}
-      ${starPlus(148, 68, "#ffe9a0", "twinkle-c")}
-      <g transform="translate(10 22)">${sprite(ASTRO_ROWS, ASTRO_PALETTE, 0, 0, 2)}</g>
-      ${planetArt(planet, 124, 44, true)}
+    <svg class="flight-portrait" viewBox="0 0 148 80" role="img" aria-label="${planet} and astronaut" shape-rendering="crispEdges">
+      <rect x="0" y="0" width="148" height="80" fill="#120c32"/>
+      ${starDot(14, 10, 2, "#fff8e7", "twinkle-a")}
+      ${starDot(72, 12, 2, "#5ce1e6", "twinkle-b")}
+      ${starDot(130, 8, 2, "#ffe9a0", "twinkle-c")}
+      ${starDot(22, 66, 2, "#5ce1e6", "twinkle-b")}
+      ${starPlus(54, 8, "#fff8e7", "twinkle-a")}
+      ${starPlus(124, 62, "#ffe9a0", "twinkle-c")}
+      <g transform="translate(28 22)"><g class="portrait-astro">${sprite(ASTRO_ROWS, ASTRO_PALETTE, 0, 0, 2)}</g></g>
+      ${planetArt(planet, 96, 42, true)}
     </svg>`;
 }

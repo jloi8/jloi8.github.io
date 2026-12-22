@@ -1483,7 +1483,7 @@ body[data-phase="ascent"] .milestone {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .astronaut-bob, .ship.thrusting .ship-plume, .stage, .starfield::before, .starfield::after, .starfield .twinkle-plus, .pixel-star,
+  .astronaut-bob, .portrait-astro, .ship.thrusting .ship-plume, .stage, .starfield::before, .starfield::after, .starfield .twinkle-plus, .pixel-star,
   .launch-rocket.ignited, .launch-rocket.ignited .launch-plume, .launch-rocket.taking-off,
   .rocket-spark, .pad-smoke, .pixel-flame, .pixel-smoke, .launchpad.rumbling, .launchpad.lifting,
   .launch-rocket-layer.fading, .milestone-banner, .ms-spark, .mic-btn.live, .ftue-ring,
@@ -1907,7 +1907,7 @@ body.cockpit-return .fuel-tray {
 
 .flight-portrait {
   display: block;
-  width: min(220px, 100%);
+  width: min(196px, 100%);
   height: auto;
   margin: 0 auto 8px;
   border: 3px solid #fff8e7;
@@ -1916,17 +1916,21 @@ body.cockpit-return .fuel-tray {
   shape-rendering: crispEdges;
 }
 
-.rank-kicker {
-  margin: 0;
-  color: var(--cyan);
-  font-family: var(--hud);
-  font-size: 0.42rem;
-  letter-spacing: 0.08em;
-  text-align: center;
+.portrait-astro {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: portrait-float 4.6s ease-in-out infinite;
+}
+
+@keyframes portrait-float {
+  0%, 100% { transform: translate(0, 0) rotate(-5deg); }
+  25% { transform: translate(4px, -5px) rotate(4deg); }
+  50% { transform: translate(1px, 2px) rotate(-2deg); }
+  75% { transform: translate(-4px, -3px) rotate(5deg); }
 }
 
 .rank-title {
-  margin: 6px 0 6px;
+  margin: 8px 0 6px;
   color: var(--gold);
   font-family: var(--display);
   font-size: 0.68rem;
@@ -1983,7 +1987,7 @@ body.ftue-active[data-phase="results"] .fuel-tray { display: grid; }
 @media (max-height: 700px) {
   .rank-title { font-size: 0.58rem; }
   .rank-cheer { font-size: 0.74rem; margin-bottom: 8px; }
-  .flight-portrait { width: min(188px, 100%); }
+  .flight-portrait { width: min(172px, 100%); }
   .howto p { font-size: 0.72rem; }
   .help-card { padding: 12px; }
   .finale-map { margin-bottom: 6px; }
