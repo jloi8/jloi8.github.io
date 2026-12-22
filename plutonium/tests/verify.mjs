@@ -2,7 +2,7 @@ import { spawn } from "node:child_process";
 import { createReadStream, existsSync, readFileSync, statSync } from "node:fs";
 import { createServer } from "node:http";
 import { dirname, extname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { matchAnswer } from "../js/matcher.js";
 import { resolveAnswer, timeoutAnswer } from "../js/grade.js";
 import {
@@ -248,6 +248,8 @@ assert("daily progress persists mid-run state", /function persistDailyProgress/.
 assert("refresh restores the active daily question", /function restoreDailyProgress/.test(appSource) && /restoreDailyProgress\(store\.dailyProgress\)/.test(appSource));
 assert("iOS audio recovers from interrupted and suspended states", /interrupted/.test(audioSource) && /suspended/.test(audioSource) && /recoverAudio/.test(audioSource) && /pageshow/.test(audioSource) && /visibilitychange/.test(audioSource) && /state === "suspended"/.test(audioSource));
 assert("audio unlock hooks stay persistent and recreate a stuck context", /addEventListener\("touchstart"/.test(audioSource) && /addEventListener\("pointerdown"/.test(audioSource) && /addEventListener\("click"/.test(audioSource) && /destroyContext/.test(audioSource) && !/once:\s*true/.test(audioSource));
+assert("leave and return mark audio for gesture recovery", /needsRecovery/.test(audioSource) && /pagehide/.test(audioSource) && /addEventListener\("blur"/.test(audioSource) && /pageshow/.test(audioSource));
+assert("gesture recovery primes a silent one-sample buffer", /createBuffer\(1, 1, 22050\)/.test(audioSource) && /touchend/.test(audioSource) && /keydown/.test(audioSource));
 assert("full-screen sky matches the planet deck stepped space bands", /#312682 0 33%/.test(cssSource) && /#261d68 33% 67%/.test(cssSource) && /#1b1448 67% 100%/.test(cssSource) && /background:\s*transparent/.test(cssSource));
 assert("planet deck border blends into the full-screen sky", /\.hud-well \{[\s\S]*border:\s*0/.test(cssSource) && /\.hud-well \{[\s\S]*background:\s*transparent/.test(cssSource));
 assert("reduced motion freezes the background stars", /prefers-reduced-motion/.test(cssSource) && /starfield \.twinkle-plus/.test(cssSource));
@@ -442,6 +444,472 @@ function chromePath() {
     "/usr/bin/chromium",
     "/usr/bin/chromium-browser",
   ].find((path) => path && existsSync(path));
+}
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function createListenerBus(extra = {}) {
+  const listeners = [];
+  return {
+    ...extra,
+    addEventListener(type, fn) {
+      listeners.push({ type, fn });
+    },
+    removeEventListener(type, fn) {
+      const index = listeners.findIndex((row) => row.type === type && row.fn === fn);
+      if (index >= 0) listeners.splice(index, 1);
+    },
+    dispatch(type, event = {}) {
+      const payload = { type, persisted: false, ...event };
+      for (const row of listeners) {
+        if (row.type === type) row.fn(payload);
+      }
+    },
+    listenerCount(type) {
+      return listeners.filter((row) => row.type === type).length;
+    },
+  };
+}
+
+function createMemoryStorage(initial = {}) {
+  const data = { ...initial };
+  return {
+    getItem(key) {
+      return Object.prototype.hasOwnProperty.call(data, key) ? data[key] : null;
+    },
+    setItem(key, value) {
+      data[key] = String(value);
+    },
+    removeItem(key) {
+      delete data[key];
+    },
+  };
+}
+
+async function runIosAudioReturnSimulation() {
+  console.log("\n== iOS audio leave-and-return simulation ==");
+
+  const saved = {
+    window: globalThis.window,
+    document: globalThis.document,
+    localStorage: globalThis.localStorage,
+    Audio: globalThis.Audio,
+    AudioContext: globalThis.AudioContext,
+    webkitAudioContext: globalThis.webkitAudioContext,
+  };
+
+  const sim = {
+    contexts: [],
+    htmlPlays: 0,
+    htmlPlayFailures: 0,
+    failNextHtmlPlay: false,
+    zombieResumeAfterInterrupt: true,
+  };
+
+  class SimAudioContext {
+    constructor() {
+      sim.contexts.push(this);
+      this.state = "suspended";
+      this.destination = {};
+      this.sampleRate = 22050;
+      this.onstatechange = null;
+      this._time = 0;
+      this._runningSince = 0;
+      this._frozen = false;
+      this._wasInterrupted = false;
+      this.nodeStarts = 0;
+    }
+
+    get currentTime() {
+      if (this._frozen || this.state !== "running") return this._time;
+      return this._time + (Date.now() - this._runningSince) / 1000;
+    }
+
+    set currentTime(value) {
+      this._time = Number(value) || 0;
+      this._runningSince = Date.now();
+    }
+
+    _setState(next) {
+      if (this.state === "running" && next !== "running") this._time = this.currentTime;
+      this.state = next;
+      if (next === "running") this._runningSince = Date.now();
+      this.onstatechange?.();
+    }
+
+    resume() {
+      if (this.state === "closed") return Promise.reject(new Error("closed"));
+      if (sim.zombieResumeAfterInterrupt && this._wasInterrupted) {
+        this._frozen = true;
+        this._setState("running");
+        return Promise.resolve();
+      }
+      this._frozen = false;
+      this._setState("running");
+      return Promise.resolve();
+    }
+
+    close() {
+      this._frozen = true;
+      this._setState("closed");
+      return Promise.resolve();
+    }
+
+    interrupt() {
+      this._time = this.currentTime;
+      this._wasInterrupted = true;
+      this._frozen = true;
+      this._setState("interrupted");
+    }
+
+    suspendForHide() {
+      this._time = this.currentTime;
+      this._wasInterrupted = true;
+      this._frozen = true;
+      this._setState("suspended");
+    }
+
+    freezeClockWhileRunning() {
+      this._time = this.currentTime;
+      this._wasInterrupted = true;
+      this._frozen = true;
+      if (this.state !== "running") this._setState("running");
+    }
+
+    createGain() {
+      return {
+        gain: {
+          value: 1,
+          setValueAtTime() {},
+          exponentialRampToValueAtTime() {},
+          setTargetAtTime() {},
+        },
+        connect() {},
+      };
+    }
+
+    createDynamicsCompressor() {
+      return {
+        threshold: { value: 0 },
+        knee: { value: 0 },
+        ratio: { value: 0 },
+        attack: { value: 0 },
+        release: { value: 0 },
+        connect() {},
+      };
+    }
+
+    createBuffer(_channels, length) {
+      return {
+        getChannelData() {
+          return new Float32Array(length);
+        },
+      };
+    }
+
+    createBufferSource() {
+      const context = this;
+      return {
+        buffer: null,
+        connect() {},
+        start() {
+          context.nodeStarts += 1;
+        },
+        stop() {},
+      };
+    }
+
+    createOscillator() {
+      const context = this;
+      return {
+        type: "sine",
+        frequency: {
+          value: 0,
+          setValueAtTime() {},
+          exponentialRampToValueAtTime() {},
+        },
+        connect() {},
+        start() {
+          context.nodeStarts += 1;
+        },
+        stop() {},
+      };
+    }
+
+    createBiquadFilter() {
+      return {
+        type: "lowpass",
+        frequency: {
+          value: 0,
+          setValueAtTime() {},
+          exponentialRampToValueAtTime() {},
+        },
+        connect() {},
+      };
+    }
+  }
+
+  class SimAudio {
+    constructor(url) {
+      this.src = url;
+      this.volume = 1;
+      this.preload = "auto";
+      this.playsInline = false;
+      this.currentTime = 0;
+    }
+
+    setAttribute() {}
+
+    pause() {}
+
+    play() {
+      if (sim.failNextHtmlPlay) {
+        sim.failNextHtmlPlay = false;
+        sim.htmlPlayFailures += 1;
+        return Promise.reject(new Error("NotAllowedError"));
+      }
+      sim.htmlPlays += 1;
+      return Promise.resolve();
+    }
+  }
+
+  const installEnv = (storageSeed = {}) => {
+    sim.contexts = [];
+    sim.htmlPlays = 0;
+    sim.htmlPlayFailures = 0;
+    sim.failNextHtmlPlay = false;
+    const windowBus = createListenerBus();
+    const documentBus = createListenerBus({
+      hidden: false,
+      visibilityState: "visible",
+    });
+    globalThis.window = windowBus;
+    globalThis.document = documentBus;
+    globalThis.localStorage = createMemoryStorage(storageSeed);
+    globalThis.Audio = SimAudio;
+    globalThis.AudioContext = SimAudioContext;
+    globalThis.webkitAudioContext = SimAudioContext;
+    windowBus.AudioContext = SimAudioContext;
+    windowBus.webkitAudioContext = SimAudioContext;
+    try {
+      navigator.audioSession = { type: "auto" };
+    } catch {
+      Object.defineProperty(navigator, "audioSession", {
+        configurable: true,
+        writable: true,
+        value: { type: "auto" },
+      });
+    }
+    return { windowBus, documentBus };
+  };
+
+  const loadAudio = async (storageSeed = {}) => {
+    const env = installEnv(storageSeed);
+    const href = `${pathToFileURL(join(root, "js/audio.js")).href}?sim=${Date.now()}-${Math.random()}`;
+    const audio = await import(href);
+    audio.initAudio();
+    return { audio, ...env };
+  };
+
+  const latestContext = () => sim.contexts[sim.contexts.length - 1] || null;
+
+  const gesture = (windowBus, type = "pointerdown") => {
+    windowBus.dispatch(type);
+  };
+
+  const leavePage = (documentBus, windowBus, mode = "interrupted") => {
+    documentBus.hidden = true;
+    documentBus.visibilityState = "hidden";
+    documentBus.dispatch("visibilitychange");
+    windowBus.dispatch("pagehide");
+    windowBus.dispatch("blur");
+    const ac = latestContext();
+    if (!ac) return;
+    if (mode === "suspended") ac.suspendForHide();
+    else if (mode === "zombie") ac.freezeClockWhileRunning();
+    else ac.interrupt();
+  };
+
+  const returnToPage = (documentBus, windowBus, persisted = true) => {
+    documentBus.hidden = false;
+    documentBus.visibilityState = "visible";
+    documentBus.dispatch("visibilitychange");
+    windowBus.dispatch("pageshow", { persisted });
+    windowBus.dispatch("focus");
+  };
+
+  try {
+    {
+      const { audio } = await loadAudio();
+      assert("sound is enabled by default when no mute preference is stored", audio.isMuted() === false);
+      assert("default debug state keeps sound on", audio.audioDebugState().muted === false);
+    }
+
+    {
+      const { audio } = await loadAudio({ "plutonium-muted": "0" });
+      assert("stored sound-on preference keeps audio enabled", audio.isMuted() === false);
+    }
+
+    {
+      const { audio, windowBus } = await loadAudio();
+      gesture(windowBus);
+      const before = latestContext()?.nodeStarts || 0;
+      audio.playClick();
+      const after = latestContext()?.nodeStarts || 0;
+      assert("first gesture unlocks audio and a click plays", after > before && latestContext()?.state === "running", JSON.stringify(audio.audioDebugState()));
+    }
+
+    {
+      const { audio, windowBus, documentBus } = await loadAudio();
+      gesture(windowBus);
+      audio.playClick();
+      const firstContext = latestContext();
+      await sleep(30);
+      leavePage(documentBus, windowBus, "interrupted");
+      assert("leaving the page marks recovery without muting sound", audio.isMuted() === false && audio.audioDebugState().needsRecovery === true);
+      returnToPage(documentBus, windowBus, true);
+      assert("returning from BFCache keeps sound enabled by default", audio.isMuted() === false);
+      const htmlBefore = sim.htmlPlays;
+      audio.playClick();
+      assert(
+        "a click immediately after return can still play through the WAV fallback",
+        sim.htmlPlays > htmlBefore || (latestContext()?.nodeStarts || 0) > 0,
+        JSON.stringify({ htmlPlays: sim.htmlPlays, debug: audio.audioDebugState() }),
+      );
+      gesture(windowBus, "touchstart");
+      const recovered = latestContext();
+      assert(
+        "a later tap recreates an interrupted AudioContext",
+        recovered && recovered !== firstContext && recovered.state === "running",
+        JSON.stringify({ created: sim.contexts.length, debug: audio.audioDebugState() }),
+      );
+      const startsBefore = recovered.nodeStarts;
+      audio.playClick();
+      assert("sound plays again after interrupted leave-and-return", recovered.nodeStarts > startsBefore && audio.isMuted() === false);
+    }
+
+    {
+      const { audio, windowBus, documentBus } = await loadAudio();
+      gesture(windowBus);
+      audio.playClick();
+      await sleep(30);
+      leavePage(documentBus, windowBus, "suspended");
+      returnToPage(documentBus, windowBus, true);
+      gesture(windowBus, "pointerdown");
+      const recovered = latestContext();
+      const startsBefore = recovered?.nodeStarts || 0;
+      audio.playClick();
+      assert(
+        "suspended AudioContext recovers on the next gesture and plays",
+        recovered?.state === "running" && recovered.nodeStarts > startsBefore && audio.isMuted() === false,
+        JSON.stringify(audio.audioDebugState()),
+      );
+    }
+
+    {
+      const { audio, windowBus, documentBus } = await loadAudio();
+      gesture(windowBus);
+      audio.playClick();
+      const firstContext = latestContext();
+      await sleep(30);
+      leavePage(documentBus, windowBus, "zombie");
+      returnToPage(documentBus, windowBus, true);
+      await sleep(30);
+      gesture(windowBus, "touchend");
+      const recovered = latestContext();
+      assert(
+        "zombie running context with stuck currentTime is replaced after return",
+        recovered && recovered !== firstContext && recovered.state === "running" && audio.audioDebugState().needsRecovery === false,
+        JSON.stringify({ created: sim.contexts.length, debug: audio.audioDebugState(), frozen: firstContext?._frozen }),
+      );
+      const startsBefore = recovered.nodeStarts;
+      audio.playClick();
+      assert("sound plays after replacing a zombie AudioContext", recovered.nodeStarts > startsBefore);
+    }
+
+    {
+      const { audio, windowBus, documentBus } = await loadAudio();
+      gesture(windowBus);
+      audio.playClick();
+      for (let cycle = 1; cycle <= 3; cycle += 1) {
+        await sleep(30);
+        leavePage(documentBus, windowBus, cycle === 2 ? "suspended" : "interrupted");
+        returnToPage(documentBus, windowBus, true);
+        gesture(windowBus, cycle === 3 ? "click" : "pointerdown");
+        const recovered = latestContext();
+        const startsBefore = recovered?.nodeStarts || 0;
+        audio.playClick();
+        assert(
+          `leave-and-return cycle ${cycle} restores playback`,
+          recovered?.state === "running" && recovered.nodeStarts > startsBefore && audio.isMuted() === false,
+          JSON.stringify(audio.audioDebugState()),
+        );
+      }
+      assert("repeated leave-and-return keeps persistent gesture listeners", windowBus.listenerCount("pointerdown") >= 1 && windowBus.listenerCount("touchstart") >= 1);
+    }
+
+    {
+      const { audio, windowBus, documentBus } = await loadAudio();
+      gesture(windowBus);
+      audio.setMuted(true);
+      assert("explicit mute turns sound off", audio.isMuted() === true);
+      await sleep(30);
+      leavePage(documentBus, windowBus, "interrupted");
+      returnToPage(documentBus, windowBus, true);
+      gesture(windowBus);
+      const startsBefore = latestContext()?.nodeStarts || 0;
+      const htmlBefore = sim.htmlPlays;
+      audio.playClick();
+      assert(
+        "explicitly turning sound off stays off after returning to the page",
+        audio.isMuted() === true && (latestContext()?.nodeStarts || 0) === startsBefore && sim.htmlPlays === htmlBefore,
+        JSON.stringify(audio.audioDebugState()),
+      );
+    }
+
+    {
+      const { audio, windowBus, documentBus } = await loadAudio();
+      gesture(windowBus);
+      latestContext()?.interrupt();
+      assert("interrupted statechange marks recovery while sound stays on", audio.audioDebugState().needsRecovery === true && audio.isMuted() === false);
+      gesture(windowBus, "keydown");
+      const recovered = latestContext();
+      const startsBefore = recovered?.nodeStarts || 0;
+      audio.playClick();
+      assert("keydown after interruption recreates audio and plays", recovered?.state === "running" && recovered.nodeStarts > startsBefore);
+      sim.failNextHtmlPlay = true;
+      leavePage(documentBus, windowBus, "interrupted");
+      returnToPage(documentBus, windowBus, true);
+      audio.playSuccess();
+      await sleep(0);
+      gesture(windowBus);
+      const afterFailure = latestContext();
+      const startsAfter = afterFailure?.nodeStarts || 0;
+      audio.playSuccess();
+      assert(
+        "a failed WAV fallback does not permanently silence later sounds",
+        afterFailure?.state === "running" && afterFailure.nodeStarts > startsAfter && audio.isMuted() === false,
+        JSON.stringify({ htmlPlayFailures: sim.htmlPlayFailures, debug: audio.audioDebugState() }),
+      );
+    }
+  } catch (error) {
+    assert("iOS audio leave-and-return simulation completes", false, error.stack || error.message);
+  } finally {
+    if (saved.window === undefined) delete globalThis.window;
+    else globalThis.window = saved.window;
+    if (saved.document === undefined) delete globalThis.document;
+    else globalThis.document = saved.document;
+    if (saved.localStorage === undefined) delete globalThis.localStorage;
+    else globalThis.localStorage = saved.localStorage;
+    if (saved.Audio === undefined) delete globalThis.Audio;
+    else globalThis.Audio = saved.Audio;
+    if (saved.AudioContext === undefined) delete globalThis.AudioContext;
+    else globalThis.AudioContext = saved.AudioContext;
+    if (saved.webkitAudioContext === undefined) delete globalThis.webkitAudioContext;
+    else globalThis.webkitAudioContext = saved.webkitAudioContext;
+  }
 }
 
 function startStaticServer() {
@@ -760,6 +1228,9 @@ try {
 console.log("\n== iOS audio recovery ==");
 assert("recoverAudio is exported for interrupted context repair", /export function recoverAudio/.test(audioSource) && /ctx\.state !== "running"/.test(audioSource));
 assert("sound triggers recover a non-running context before playback", /function withAudio[\s\S]*recoverAudio\(\)/.test(audioSource) && /htmlFallback\?\.\(\)/.test(audioSource));
+assert("recovery never silently mutes audio after an interruption", !/needsRecovery[\s\S]{0,80}muted\s*=\s*true/.test(audioSource) && /function readMuted[\s\S]*=== "1"/.test(audioSource));
+
+await runIosAudioReturnSimulation();
 
 console.log("\n== Timer expiry browser flow ==");
 const server = await startStaticServer();

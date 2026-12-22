@@ -7,6 +7,10 @@ let muted = readMuted();
 let unlocked = false;
 let htmlUnlock = null;
 let silentWavUrl = null;
+let needsRecovery = false;
+let timeAtHide = -1;
+let hiddenAtMs = 0;
+let lastGestureMs = 0;
 const wavCache = new Map();
 
 function readMuted() {
@@ -279,17 +283,40 @@ function ensureHtmlUnlock() {
 }
 
 function playHtml(url, volume = 1) {
-  if (muted) return;
+  if (muted) return false;
   try {
     const el = new Audio(url);
     el.playsInline = true;
     el.setAttribute("playsinline", "true");
+    el.setAttribute("webkit-playsinline", "true");
+    el.preload = "auto";
     el.volume = Math.max(0, Math.min(1, volume));
     const play = el.play();
-    if (play && typeof play.catch === "function") play.catch(() => {});
+    if (play && typeof play.catch === "function") {
+      play.catch(() => {
+        try {
+          unlockHtmlAudio();
+          const retry = el.play();
+          if (retry && typeof retry.catch === "function") retry.catch(() => {});
+        } catch {
+          // HTML audio fallback is best-effort.
+        }
+      });
+    }
+    return true;
   } catch {
     // HTML audio fallback is best-effort.
+    return false;
   }
+}
+
+function resetHtmlUnlock() {
+  try {
+    htmlUnlock?.pause?.();
+  } catch {
+    // A stuck unlock element is discarded below.
+  }
+  htmlUnlock = null;
 }
 
 function unlockHtmlAudio() {
@@ -300,6 +327,38 @@ function unlockHtmlAudio() {
     if (play && typeof play.catch === "function") play.catch(() => {});
   } catch {
     // Ignore unlock failures; Web Audio may still succeed.
+    resetHtmlUnlock();
+  }
+}
+
+function gestureIsLive() {
+  return Date.now() - lastGestureMs < 1200;
+}
+
+function markNeedsRecovery() {
+  needsRecovery = true;
+  hiddenAtMs = Date.now();
+  if (!ctx) {
+    timeAtHide = -1;
+    return;
+  }
+  try {
+    timeAtHide = ctx.currentTime;
+  } catch {
+    timeAtHide = -1;
+  }
+}
+
+function clockLooksFrozen(ac) {
+  if (!ac) return true;
+  try {
+    const now = ac.currentTime;
+    if (!Number.isFinite(now)) return true;
+    if (!needsRecovery || timeAtHide < 0) return false;
+    const wallMs = Date.now() - hiddenAtMs;
+    return ac.state === "running" && wallMs >= 20 && now <= timeAtHide;
+  } catch {
+    return true;
   }
 }
 
@@ -312,14 +371,15 @@ function destroyContext() {
   ctx = null;
   master = null;
   compressor = null;
+  timeAtHide = -1;
 }
 
 function bindContextRecovery(ac) {
   if (!ac || ac.__plutoniumBound) return;
   ac.__plutoniumBound = true;
   ac.onstatechange = () => {
-    if (document.visibilityState === "visible" && ac.state !== "running") {
-      recoverAudio();
+    if (ac.state === "interrupted" || ac.state === "suspended" || ac.state === "closed") {
+      needsRecovery = true;
     }
   };
 }
@@ -350,16 +410,36 @@ function ensureContext() {
 }
 
 function contextNeedsRebuild(ac) {
-  return !ac || ac.state === "closed" || ac.state === "interrupted";
+  if (!ac) return false;
+  if (ac.state === "closed" || ac.state === "interrupted") return true;
+  if (needsRecovery && ac.state !== "running") return true;
+  if (needsRecovery && clockLooksFrozen(ac)) return true;
+  return false;
 }
 
-export function recoverAudio() {
+function resumeOnReturn() {
   setPlaybackSession();
+  if (!unlocked || !ctx) return ctx;
+  if (ctx.state === "closed" || ctx.state === "interrupted") {
+    needsRecovery = true;
+    return ctx;
+  }
+  if (ctx.state === "suspended" || ctx.state !== "running") {
+    resumeContext(ctx);
+  }
+  needsRecovery = true;
+  return ctx;
+}
+
+function recoverFromGesture() {
+  setPlaybackSession();
+  resetHtmlUnlock();
   unlockHtmlAudio();
-  if (contextNeedsRebuild(ctx)) destroyContext();
+  if (ctx && contextNeedsRebuild(ctx)) destroyContext();
   const ac = ensureContext();
   if (!ac) {
     unlocked = true;
+    needsRecovery = true;
     return null;
   }
   kickSilentBuffer(ac);
@@ -369,21 +449,31 @@ export function recoverAudio() {
       if (resume && typeof resume.then === "function") {
         resume
           .then(() => {
-            if (ctx && ctx.state !== "running") {
-              destroyContext();
-              const rebuilt = ensureContext();
-              if (rebuilt) {
-                kickSilentBuffer(rebuilt);
-                resumeContext(rebuilt);
-              }
+            if (ctx && ctx.state === "running" && !clockLooksFrozen(ctx)) {
+              needsRecovery = false;
+              return;
             }
-          })
-          .catch(() => {
+            if (!gestureIsLive()) {
+              needsRecovery = true;
+              return;
+            }
             destroyContext();
             const rebuilt = ensureContext();
             if (rebuilt) {
               kickSilentBuffer(rebuilt);
               resumeContext(rebuilt);
+              if (rebuilt.state === "running") needsRecovery = false;
+            }
+          })
+          .catch(() => {
+            needsRecovery = true;
+            if (!gestureIsLive()) return;
+            destroyContext();
+            const rebuilt = ensureContext();
+            if (rebuilt) {
+              kickSilentBuffer(rebuilt);
+              resumeContext(rebuilt);
+              if (rebuilt.state === "running") needsRecovery = false;
             }
           });
       }
@@ -396,8 +486,18 @@ export function recoverAudio() {
       }
     }
   }
+  if (ctx && ctx.state === "running" && !clockLooksFrozen(ctx)) {
+    needsRecovery = false;
+  } else {
+    needsRecovery = true;
+  }
   unlocked = true;
   return ctx;
+}
+
+export function recoverAudio() {
+  if (gestureIsLive()) return recoverFromGesture();
+  return resumeOnReturn();
 }
 
 function kickSilentBuffer(ac) {
@@ -450,11 +550,23 @@ function withAudio(webPlay, htmlFallback) {
       htmlFallback?.();
     }
   };
-  if (out.ac.state === "running") {
+  if (out.ac.state === "running" && !clockLooksFrozen(out.ac)) {
     run();
     return;
   }
   htmlFallback?.();
+  if (gestureIsLive() && contextNeedsRebuild(out.ac)) {
+    recoverFromGesture();
+    const rebuilt = output();
+    if (rebuilt && rebuilt.ac.state === "running" && !clockLooksFrozen(rebuilt.ac)) {
+      try {
+        webPlay(rebuilt.ac, rebuilt.dest);
+        return;
+      } catch {
+        htmlFallback?.();
+      }
+    }
+  }
   resumeContext(out.ac);
 }
 
@@ -482,7 +594,9 @@ export function audioDebugState() {
   return {
     muted,
     unlocked,
+    needsRecovery,
     contextState: ctx ? ctx.state : "none",
+    currentTime: ctx ? ctx.currentTime : 0,
     sessionType: navigator.audioSession?.type || null,
     masterGain: master ? master.gain.value : null,
   };
@@ -492,8 +606,8 @@ export function initAudio() {
   muted = readMuted();
   setPlaybackSession();
   const unlock = () => {
-    if (!ctx || ctx.state !== "running") recoverAudio();
-    else unlockAudio();
+    lastGestureMs = Date.now();
+    recoverFromGesture();
   };
   const opts = { capture: true, passive: true };
   window.addEventListener("pointerdown", unlock, opts);
@@ -502,12 +616,21 @@ export function initAudio() {
   window.addEventListener("mousedown", unlock, opts);
   window.addEventListener("click", unlock, opts);
   window.addEventListener("keydown", unlock, opts);
-  const wake = () => {
-    if (document.visibilityState === "visible") recoverAudio();
+  const hide = () => {
+    markNeedsRecovery();
   };
-  document.addEventListener("visibilitychange", wake);
-  window.addEventListener("pageshow", wake);
-  window.addEventListener("focus", wake);
+  const show = () => {
+    needsRecovery = true;
+    resumeOnReturn();
+  };
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden || document.visibilityState === "hidden") hide();
+    else show();
+  });
+  window.addEventListener("pagehide", hide);
+  window.addEventListener("blur", hide);
+  window.addEventListener("pageshow", show);
+  window.addEventListener("focus", show);
 }
 
 function envGain(ac, dest, start, peak, attack, release) {
