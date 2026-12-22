@@ -22,8 +22,7 @@
   --vv-height: var(--vvh);
   --vv-offset-top: var(--vv-top);
   --reel-h: 46px;
-  --app-gap: clamp(8px, 1.6dvh, 18px);
-  --deck-gap: clamp(6px, 1.2dvh, 14px);
+  --app-gap: clamp(8px, 1.8dvh, 16px);
   --deck-h: clamp(116px, 22dvh, 210px);
   --stage-pad-y: clamp(10px, 1.8dvh, 22px);
   --fuel-h: clamp(44px, 7.2dvh, 68px);
@@ -315,15 +314,6 @@ button, input { font: inherit; }
   letter-spacing: 0.04em;
 }
 
-.flight-deck {
-  flex: 0 0 auto;
-  flex-shrink: 0;
-  min-height: auto;
-  display: flex;
-  flex-direction: column;
-  gap: var(--deck-gap);
-}
-
 .hud-well {
   position: relative;
   overflow: hidden;
@@ -424,53 +414,66 @@ button, input { font: inherit; }
   to { transform: translateY(2px); opacity: 1; }
 }
 
-.telemetry {
+.stage-status {
   display: flex;
   align-items: center;
+  justify-content: center;
   flex-wrap: nowrap;
-  gap: 8px;
+  gap: 6px;
   flex: 0 0 auto;
-  flex-shrink: 0;
-  margin-top: 0;
-  padding: 7px 9px;
+  width: 100%;
+  margin: 0 0 8px;
+  padding: 0;
   color: var(--muted);
-  font-family: "Silkscreen", monospace;
-  font-size: 0.62rem;
-  letter-spacing: 0.02em;
+  font-family: var(--hud);
+  font-size: 0.4rem;
+  letter-spacing: 0.03em;
   line-height: 1.35;
-  background: var(--panel);
-  border: 2px solid #fff8e7;
-  box-shadow: 3px 3px 0 var(--shadow);
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  white-space: nowrap;
 }
 
-.telemetry span { white-space: nowrap; }
+.stage-status span { white-space: nowrap; }
 
-.telemetry #round-label,
-.telemetry #score-label {
+.stage-status #round-label,
+.stage-status #score-label,
+.stage-status-dot {
   flex: 0 0 auto;
 }
 
-.telemetry #score-label { color: var(--gold); }
-.telemetry #planet-label {
+.stage-status-dot { color: var(--muted); }
+.stage-status #score-label { color: var(--gold); }
+.stage-status #planet-label {
   color: var(--cyan);
-  flex: 1 1 auto;
+  flex: 0 1 auto;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .hazards {
-  margin-left: auto;
+  margin: 0;
   display: inline-flex;
-  gap: 7px;
+  gap: 6px;
   align-items: center;
   flex: 0 0 auto;
+  flex-wrap: nowrap;
+  padding: 0 4px 0 2px;
+  color: var(--ivory);
+  font-family: var(--hud);
+  font-size: 0.42rem;
+  letter-spacing: 0;
+  line-height: 1;
+  white-space: nowrap;
 }
 
 .hazards span {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 3px;
+  flex: 0 0 auto;
 }
 
 .signal-dot {
@@ -489,6 +492,11 @@ button, input { font: inherit; }
 .reel-bezel {
   width: 100%;
   padding: 4px;
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 6px;
+  min-width: 0;
   background: var(--panel);
   border: 3px solid #fff8e7;
   box-shadow:
@@ -497,7 +505,9 @@ button, input { font: inherit; }
 }
 
 .reel-window {
-  width: 100%;
+  flex: 1 1 auto;
+  min-width: 0;
+  width: auto;
   height: var(--reel-h);
   overflow: hidden;
   background: #120c32;
@@ -594,7 +604,7 @@ button, input { font: inherit; }
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
-  justify-content: center;
+  justify-content: flex-start;
   min-height: 0;
   padding: var(--stage-pad-y) 12px calc(var(--stage-pad-y) + 2px);
   overflow: visible;
@@ -604,6 +614,15 @@ button, input { font: inherit; }
     0 0 0 3px #7c83fd,
     4px 4px 0 var(--shadow);
   transition: opacity 160ms steps(2, end), transform 160ms steps(2, end);
+}
+
+.stage-body {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 0;
+  width: 100%;
 }
 
 .stage.switching {
@@ -633,8 +652,8 @@ button, input { font: inherit; }
   word-break: break-word;
 }
 
-body[data-phase="category"] .stage,
-body[data-phase="spinning"] .stage {
+body[data-phase="category"] .stage-body,
+body[data-phase="spinning"] .stage-body {
   align-items: center;
   text-align: center;
 }
@@ -1057,7 +1076,7 @@ body[data-phase="spinning"] .eyebrow {
   height: 1px;
 }
 
-body.keyboard-up .flight-deck,
+body.keyboard-up .stage-status,
 body.keyboard-up .fuel-tray { display: none; }
 body.keyboard-up { --reel-h: 46px; }
 body.keyboard-up #app {
@@ -1182,7 +1201,6 @@ body.vv-tight[data-phase="question"] .focus-wager {
 }
 
 @media (max-height: 520px) {
-  .flight-deck,
   .fuel-tray { display: none; }
   #app {
     height: auto;
@@ -1192,7 +1210,7 @@ body.vv-tight[data-phase="question"] .focus-wager {
   .stage { flex: 0 0 auto; justify-content: flex-start; }
 }
 
-body[data-phase="results"] .flight-deck,
+body[data-phase="results"] .stage-status,
 body[data-phase="results"] .radar,
 body[data-phase="results"] .fuel-tray { display: none; }
 
@@ -1217,8 +1235,14 @@ body[data-phase="results"] .stage {
   padding: clamp(8px, 1.5dvh, 18px) 12px;
 }
 
+body[data-phase="results"] .stage-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  height: 100%;
+  justify-content: stretch;
+}
+
 body[data-phase="ascent"] .topbar,
-body[data-phase="ascent"] .flight-deck,
 body[data-phase="ascent"] .radar,
 body[data-phase="ascent"] .fuel-tray,
 body[data-phase="ascent"] .stage {
@@ -1558,7 +1582,7 @@ body[data-phase="ascent"] .stage {
   .ascent-sky, .ascent-rocket, .ascent-plume, .ascent, .ascent-planet, .ascent-planet-halo,
   .ascent-continue, .ascent.holding .ascent-sky, .ascent-sparkle, .ascent-detail,
   .stage.focus-exit, .stage.result-enter,
-  body.cockpit-return .topbar, body.cockpit-return .flight-deck, body.cockpit-return .radar, body.cockpit-return .fuel-tray,
+  body.cockpit-return .topbar, body.cockpit-return .radar, body.cockpit-return .fuel-tray, body.cockpit-return .stage-status,
   .reel-window.landed {
     animation: none;
     transition: none;
@@ -1567,8 +1591,7 @@ body[data-phase="ascent"] .stage {
 
 @media (max-height: 700px) {
   :root {
-    --app-gap: 6px;
-    --deck-gap: 6px;
+    --app-gap: 8px;
     --deck-h: auto;
     --stage-pad-y: 8px;
     --fuel-h: 44px;
@@ -1576,11 +1599,10 @@ body[data-phase="ascent"] .stage {
     --app-pad-y: 6px;
     --app-pad-b: 8px;
   }
-  #app { height: auto; min-height: var(--vvh); gap: 6px; padding-top: calc(6px + var(--safe-top)); padding-bottom: calc(8px + var(--safe-bottom)); }
-  .flight-deck { gap: 6px; }
+  #app { height: auto; min-height: var(--vvh); gap: 8px; padding-top: calc(6px + var(--safe-top)); padding-bottom: calc(8px + var(--safe-bottom)); }
   .hud-well { height: auto; min-height: 0; display: block; }
   .finale-map { --deck-h: auto; }
-  .stage { flex: 1 1 auto; justify-content: center; padding: 8px 10px 10px; min-height: 0; }
+  .stage { flex: 1 1 auto; justify-content: flex-start; padding: 8px 10px 10px; min-height: 0; }
   body[data-phase="results"] #app {
     height: var(--vv-height, var(--vvh));
     min-height: var(--vv-height, var(--vvh));
@@ -1589,6 +1611,9 @@ body[data-phase="ascent"] .stage {
   body[data-phase="results"] .stage {
     justify-content: stretch;
     padding: clamp(6px, 1.2dvh, 12px) 10px;
+  }
+  body[data-phase="results"] .stage-body {
+    justify-content: stretch;
   }
   .fuel-tray { margin-top: 0; }
   .prompt { font-size: 0.9rem; }
@@ -1602,7 +1627,8 @@ body[data-phase="ascent"] .stage {
   }
   .chip-btn { padding: 7px 6px; }
   .top-actions .chip-btn { padding: 0 8px; }
-  .telemetry { padding: 5px 7px; }
+  .stage-status { margin-bottom: 6px; font-size: 0.38rem; gap: 5px; }
+  .hazards { gap: 5px; font-size: 0.38rem; }
   .fuel { min-height: 42px; }
   .sector-title { font-size: clamp(1.02rem, 5vw, 1.22rem); }
   body[data-phase="category"] .eyebrow,
@@ -1656,20 +1682,14 @@ body[data-phase="ascent"] .stage {
   }
   .top-actions { gap: 4px; }
   .topbar { gap: 6px; }
-  .telemetry {
-    flex-wrap: wrap;
-    gap: 6px 10px;
-    padding: 8px 10px;
-    font-size: 0.64rem;
-    letter-spacing: 0.03em;
+  .stage-status {
+    gap: 4px;
+    font-size: 0.36rem;
+    letter-spacing: 0.02em;
   }
-  .telemetry #planet-label {
-    flex: 1 1 100%;
-    overflow: visible;
-    text-overflow: clip;
-    white-space: nowrap;
-  }
-  .hazards { gap: 6px; }
+  .reel-bezel { gap: 4px; padding: 3px; }
+  .hazards { gap: 4px; padding: 0 2px 0 0; font-size: 0.36rem; }
+  .hazards span { gap: 2px; }
 }
 
 .answer-field .answer-input {
@@ -1779,7 +1799,7 @@ body[data-phase="ascent"] .stage {
 .focus-wager.hard { background: var(--crimson); }
 
 body[data-phase="question"] .topbar,
-body[data-phase="question"] .flight-deck,
+body[data-phase="question"] .stage-status,
 body[data-phase="question"] .radar,
 body[data-phase="question"] .fuel-tray {
   display: none;
@@ -1789,6 +1809,10 @@ body[data-phase="question"] .stage {
   flex: 0 1 auto;
   width: 100%;
   background: var(--panel);
+}
+
+body[data-phase="question"] .stage-body {
+  justify-content: flex-start;
 }
 
 .stage.focus-exit {
@@ -1807,9 +1831,9 @@ body[data-phase="question"] .stage {
 }
 
 body.cockpit-return .topbar,
-body.cockpit-return .flight-deck,
 body.cockpit-return .radar,
-body.cockpit-return .fuel-tray {
+body.cockpit-return .fuel-tray,
+body.cockpit-return .stage-status {
   animation: cockpit-return 220ms steps(3, end);
 }
 
@@ -2101,6 +2125,7 @@ body.cockpit-return .fuel-tray {
 
 body.ftue-active[data-phase="results"] .radar { display: flex; }
 body.ftue-active[data-phase="results"] .fuel-tray { display: grid; }
+body.ftue-active[data-phase="results"] .stage-status { display: flex; }
 
 @media (max-height: 700px) {
   .rank-title { font-size: 0.58rem; }

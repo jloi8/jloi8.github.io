@@ -85,6 +85,7 @@ const els = {
   scoreLabel: document.getElementById("score-label"),
   planetLabel: document.getElementById("planet-label"),
   stage: document.getElementById("stage"),
+  stageBody: document.getElementById("stage-body"),
   tray: document.getElementById("chip-tray"),
   muteBtn: document.getElementById("mute-btn"),
   practiceBtn: document.getElementById("practice-btn"),
@@ -982,10 +983,14 @@ function updateViewport() {
   if (state.ftueActive) placeFtue();
 }
 
+function setStageHtml(html) {
+  (els.stageBody || els.stage).innerHTML = html;
+}
+
 async function swapStage(html) {
   els.stage.classList.add("switching");
   await wait(120);
-  els.stage.innerHTML = html;
+  setStageHtml(html);
   els.stage.classList.remove("switching");
 }
 
@@ -993,10 +998,10 @@ function renderCategory() {
   const round = currentRound();
   setPhase("category");
   els.stage.classList.remove("switching");
-  els.stage.innerHTML = `
+  setStageHtml(`
     <p class="eyebrow">SECTOR ${state.roundIndex + 1}</p>
     <h1 class="sector-title">${round.category}</h1>
-  `;
+  `);
   renderTray(true);
   renderHeader();
   persistDailyProgress();
