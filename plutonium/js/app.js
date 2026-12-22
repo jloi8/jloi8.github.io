@@ -1234,7 +1234,6 @@ async function renderFeedback({ silent = false } = {}) {
   await swapStage(`
     <div class="result-score ${result.correct ? "hit" : "miss"}">${headline}</div>
     ${result.correct ? "" : `<div class="result-delta">+0 PTS</div>`}
-    ${result.fuzzy ? `<div class="badge">Close spelling accepted</div>` : ""}
     <p class="answer-line"><b>${escapeHtml(result.answer)}</b></p>
     <p class="fact"><b>Did You Know?</b> ${escapeHtml(result.funFact)}</p>
     <button class="primary-btn" id="next-btn" type="button">NEXT SECTOR</button>
