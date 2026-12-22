@@ -480,7 +480,9 @@ assert("voice input uses the browser speech recognizer", /SpeechRecognition \|\|
 assert("unsupported voice falls back cleanly", /Voice input unavailable on this browser/.test(appSource) && /btn\.disabled = true/.test(appSource));
 assert("question screen includes a microphone button", /id="mic-btn"/.test(appSource) && /Listening\.\.\./.test(appSource));
 assert("focus mode hides cockpit chrome during a question", /body\[data-phase="question"\] \.topbar/.test(cssSource) && /body\[data-phase="question"\] \.flight-deck/.test(cssSource) && /body\[data-phase="question"\] \.radar/.test(cssSource) && /body\[data-phase="question"\] \.fuel-tray/.test(cssSource));
-assert("question card omits the difficulty badge", !/signalDot\(round\.difficulty/.test(appSource) && /focus-timer/.test(appSource));
+assert("question card omits the old signal-dot difficulty badge", !/signalDot\(round\.difficulty/.test(appSource) && /focus-timer/.test(appSource));
+assert("focus question card renders a compact difficulty and wager badge", /id="focus-wager"/.test(appSource) && /class="focus-wager \$\{escapeHtml\(difficultyKey\)\}"/.test(appSource) && /PTS<\/span>/.test(appSource) && /focus-head/.test(appSource) && /\.focus-wager\.easy/.test(cssSource) && /\.focus-wager\.medium/.test(cssSource) && /\.focus-wager\.hard/.test(cssSource));
+assert("focus wager badge uses Plutonium easy medium and hard colors", /\.focus-wager\.easy \{ background: var\(--mint\); \}/.test(cssSource) && /\.focus-wager\.medium \{ background: var\(--gold\); \}/.test(cssSource) && /\.focus-wager\.hard \{ background: var\(--crimson\); \}/.test(cssSource));
 assert("flight log shows a portrait, rank, and journey strip", /flightPortrait/.test(appSource) && /rank-title/.test(appSource) && /class="journey"/.test(appSource) && /Orbital Stargazer/.test(boardSource));
 assert("finale rank title sits without the blue kicker eyebrow", !/rank-kicker/.test(appSource) && !/rank-kicker/.test(cssSource) && !/Red dust trail/.test(appSource));
 assert("finale portrait pulls the astronaut and planet closer", /viewBox="0 0 148 80"/.test(planetsSource) && /transform="translate\(28 22\)"/.test(planetsSource) && /class="portrait-astro"/.test(planetsSource) && /planetArt\(planet, 96, 42, true\)/.test(planetsSource));
@@ -1513,11 +1515,13 @@ try {
           skip: Boolean(document.getElementById("skip-btn")),
           submit: Boolean(document.querySelector("#answer-form .primary-btn")),
           badge: Boolean(document.querySelector("#stage .signal-dot")),
+          wagerBadge: document.getElementById("focus-wager")?.textContent || "",
         };
       })()
     `);
     assert("active question enters focus mode", question.phase === "question" && question.headerHidden && question.mapHidden && question.radarHidden && question.fuelHidden, JSON.stringify(question));
     assert("focus card keeps timer, question, input, mic, skip, and submit", question.prompt && question.input && question.mic && question.skip && question.submit && !question.badge && /s$/.test(question.timer), JSON.stringify(question));
+    assert("focus card shows the difficulty and 80-point wager badge", /^(EASY|MEDIUM|HARD) · 80 PTS$/.test(question.wagerBadge), JSON.stringify(question));
     assert(
       "voice button falls back when speech recognition is missing",
       question.speech || (question.micDisabled && question.micTitle === "Voice input unavailable on this browser"),
@@ -2394,6 +2398,193 @@ try {
   assert("wager screen category and radar browser flow completes", false, error.message);
 } finally {
   wagerUiServer.close();
+}
+
+console.log("\n== Focus difficulty and wager badge ==");
+const badgeServer = await startStaticServer();
+const { port: badgeHttpPort } = badgeServer.address();
+const badgeUrl = `http://127.0.0.1:${badgeHttpPort}/plutonium/`;
+try {
+  await withChrome(async (debugPort) => {
+    const page = await openPage(debugPort, badgeUrl, 20000);
+    await page.send("Emulation.setDeviceMetricsOverride", {
+      width: 390,
+      height: 844,
+      deviceScaleFactor: 2,
+      mobile: true,
+    });
+    await page.evaluate(`localStorage.clear()`);
+    await page.send("Page.reload", { ignoreCache: true });
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    await page.evaluate(`
+      (async () => {
+        const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+        document.getElementById("liftoff-btn")?.click();
+        const start = Date.now();
+        while (document.body.dataset.phase !== "category" && Date.now() - start < 4000) await wait(40);
+        document.getElementById("ftue-skip")?.click();
+      })()
+    `);
+
+    const seen = { easy: false, medium: false, hard: false };
+    const wagers = [10, 20, 30, 40, 50, 60, 70, 80];
+    for (let round = 0; round < 8; round += 1) {
+      const snapshot = await page.evaluate(`
+        (async () => {
+          const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+          const catStart = Date.now();
+          while (document.body.dataset.phase !== "category" && Date.now() - catStart < 4000) await wait(40);
+          const fuel = document.querySelector('.fuel[data-value="${wagers[round]}"]');
+          fuel?.click();
+          const qStart = Date.now();
+          while (document.body.dataset.phase !== "question" && Date.now() - qStart < 5000) await wait(40);
+          const badge = document.getElementById("focus-wager");
+          const timer = document.getElementById("timer");
+          const prompt = document.querySelector(".prompt");
+          const skip = document.getElementById("skip-btn");
+          const submit = document.querySelector("#answer-form .primary-btn");
+          const stage = document.getElementById("stage");
+          const box = (node) => node?.getBoundingClientRect();
+          const overlap = (a, b) => Boolean(a && b && a.left < b.right - 0.5 && a.right > b.left + 0.5 && a.top < b.bottom - 0.5 && a.bottom > b.top + 0.5);
+          const badgeBox = box(badge);
+          const timerBox = box(timer);
+          const promptBox = box(prompt);
+          const skipBox = box(skip);
+          const submitBox = box(submit);
+          const stageBox = box(stage);
+          const headBox = box(document.querySelector(".focus-head"));
+          return {
+            phase: document.body.dataset.phase,
+            prompt: prompt?.textContent || "",
+            text: badge?.textContent || "",
+            difficulty: badge?.dataset.difficulty || "",
+            wager: Number(badge?.dataset.wager || 0),
+            className: badge?.className || "",
+            visible: Boolean(badgeBox && badgeBox.width > 8 && badgeBox.height > 8),
+            inTopRight: Boolean(badgeBox && stageBox && badgeBox.right <= stageBox.right + 1 && badgeBox.top >= stageBox.top - 1 && badgeBox.left > stageBox.left + stageBox.width * 0.45),
+            sameRow: Boolean(badgeBox && timerBox && Math.abs((badgeBox.top + badgeBox.bottom) / 2 - (timerBox.top + timerBox.bottom) / 2) <= 8),
+            headHeight: headBox?.height || 0,
+            timerHeight: timerBox?.height || 0,
+            overlapTimer: overlap(badgeBox, timerBox),
+            overlapPrompt: overlap(badgeBox, promptBox),
+            overlapSkip: overlap(badgeBox, skipBox),
+            overlapSubmit: overlap(badgeBox, submitBox),
+            skipInside: Boolean(skipBox && skipBox.bottom <= (window.visualViewport?.height || window.innerHeight) + 0.5),
+            submitInside: Boolean(submitBox && submitBox.bottom <= (window.visualViewport?.height || window.innerHeight) + 0.5),
+          };
+        })()
+      `);
+      const live = QUESTIONS.find((row) => row.prompt === snapshot.prompt);
+      const expectedDifficulty = live?.difficulty || "";
+      const expectedText = `${String(expectedDifficulty).toUpperCase()} · ${wagers[round]} PTS`;
+      assert(
+        `round ${round + 1} focus badge shows ${expectedText}`,
+        snapshot.phase === "question" && snapshot.text === expectedText && snapshot.difficulty === expectedDifficulty && snapshot.wager === wagers[round] && snapshot.className.includes(expectedDifficulty),
+        JSON.stringify({ snapshot, expectedDifficulty, expectedText }),
+      );
+      assert(
+        `round ${round + 1} focus badge stays visible with zero overlap`,
+        snapshot.visible && snapshot.inTopRight && snapshot.sameRow && !snapshot.overlapTimer && !snapshot.overlapPrompt && !snapshot.overlapSkip && !snapshot.overlapSubmit && snapshot.skipInside && snapshot.submitInside && snapshot.headHeight <= snapshot.timerHeight + 10,
+        JSON.stringify(snapshot),
+      );
+      if (expectedDifficulty === "easy" || expectedDifficulty === "medium" || expectedDifficulty === "hard") {
+        seen[expectedDifficulty] = true;
+      }
+      await page.evaluate(`
+        (async () => {
+          const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+          document.getElementById("skip-btn")?.click();
+          const start = Date.now();
+          while (document.body.dataset.phase !== "feedback" && Date.now() - start < 4000) await wait(40);
+          document.getElementById("next-btn")?.click();
+        })()
+      `);
+    }
+    assert("focus badge appears for Easy, Medium, and Hard questions", seen.easy && seen.medium && seen.hard, JSON.stringify(seen));
+    await page.close();
+
+    const viewports = [
+      { width: 390, height: 380, mobile: true },
+      { width: 390, height: 400, mobile: true },
+      { width: 390, height: 664, mobile: true },
+      { width: 390, height: 844, mobile: true },
+      { width: 1280, height: 800, mobile: false },
+    ];
+    for (const viewport of viewports) {
+      const layoutPage = await openPage(debugPort, badgeUrl, 20000);
+      await layoutPage.send("Emulation.setDeviceMetricsOverride", {
+        width: viewport.width,
+        height: viewport.height,
+        deviceScaleFactor: viewport.mobile ? 2 : 1,
+        mobile: viewport.mobile,
+      });
+      await layoutPage.evaluate(`localStorage.clear()`);
+      await layoutPage.send("Page.reload", { ignoreCache: true });
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      const layout = await layoutPage.evaluate(`
+        (async () => {
+          const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+          document.getElementById("liftoff-btn")?.click();
+          const start = Date.now();
+          while (document.body.dataset.phase !== "category" && Date.now() - start < 4000) await wait(40);
+          document.getElementById("ftue-skip")?.click();
+          document.querySelector('.fuel[data-value="60"]')?.click();
+          const qStart = Date.now();
+          while (document.body.dataset.phase !== "question" && Date.now() - qStart < 5000) await wait(40);
+          document.getElementById("answer-input")?.focus();
+          await wait(80);
+          const badge = document.getElementById("focus-wager");
+          const timer = document.getElementById("timer");
+          const prompt = document.querySelector(".prompt");
+          const skip = document.getElementById("skip-btn");
+          const submit = document.querySelector("#answer-form .primary-btn");
+          const stage = document.getElementById("stage");
+          const box = (node) => node?.getBoundingClientRect();
+          const overlap = (a, b) => Boolean(a && b && a.left < b.right - 0.5 && a.right > b.left + 0.5 && a.top < b.bottom - 0.5 && a.bottom > b.top + 0.5);
+          const badgeBox = box(badge);
+          const timerBox = box(timer);
+          const promptBox = box(prompt);
+          const skipBox = box(skip);
+          const submitBox = box(submit);
+          const stageBox = box(stage);
+          const vh = window.visualViewport?.height || window.innerHeight;
+          const inside = (rect) => Boolean(rect && rect.top >= -0.5 && rect.bottom <= vh + 0.5 && rect.left >= -0.5 && rect.right <= window.innerWidth + 0.5);
+          return {
+            phase: document.body.dataset.phase,
+            text: badge?.textContent || "",
+            difficulty: badge?.dataset.difficulty || "",
+            wager: Number(badge?.dataset.wager || 0),
+            badgeInside: inside(badgeBox),
+            timerInside: inside(timerBox),
+            promptInside: inside(promptBox),
+            skipInside: inside(skipBox),
+            submitInside: inside(submitBox),
+            stageInside: inside(stageBox),
+            inTopRight: Boolean(badgeBox && stageBox && badgeBox.right <= stageBox.right + 1 && badgeBox.left > stageBox.left + stageBox.width * 0.42),
+            sameRow: Boolean(badgeBox && timerBox && Math.abs((badgeBox.top + badgeBox.bottom) / 2 - (timerBox.top + timerBox.bottom) / 2) <= 8),
+            overlapTimer: overlap(badgeBox, timerBox),
+            overlapPrompt: overlap(badgeBox, promptBox),
+            overlapSkip: overlap(badgeBox, skipBox),
+            overlapSubmit: overlap(badgeBox, submitBox),
+            badgeClipped: Boolean(badge && (badge.scrollWidth > badge.clientWidth + 1 || badge.scrollHeight > badge.clientHeight + 1)),
+            bottomRoom: vh - Math.max(stageBox?.bottom || 0, skipBox?.bottom || 0, submitBox?.bottom || 0),
+            vh,
+          };
+        })()
+      `);
+      const label = `${viewport.width}x${viewport.height}`;
+      assert(
+        `focus difficulty badge stays compact and unclipped at ${label}`,
+        layout.phase === "question" && /^(EASY|MEDIUM|HARD) · 60 PTS$/.test(layout.text) && layout.wager === 60 && layout.badgeInside && layout.timerInside && layout.promptInside && layout.skipInside && layout.submitInside && layout.stageInside && layout.inTopRight && layout.sameRow && !layout.overlapTimer && !layout.overlapPrompt && !layout.overlapSkip && !layout.overlapSubmit && !layout.badgeClipped && layout.bottomRoom >= 6,
+        JSON.stringify(layout),
+      );
+      await layoutPage.close();
+    }
+  });
+} catch (error) {
+  assert("focus difficulty and wager badge flow completes", false, error.message);
+} finally {
+  badgeServer.close();
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);
