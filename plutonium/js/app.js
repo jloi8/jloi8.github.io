@@ -51,6 +51,7 @@ const STORAGE_KEY = "make-it-to-pluto-v1";
 const PLAYER_KEY = "make-it-to-pluto-player";
 const FTUE_KEY = "plutonium_ftue_seen_v1";
 const SPIN_MS = 2000;
+const LAND_HOLD_MS = 750;
 const VOICE_UNAVAILABLE = "Voice input unavailable on this browser";
 const MIC_MARKUP = `<svg viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><rect x="6" y="1" width="4" height="7" fill="currentColor"/><rect x="5" y="2" width="1" height="5" fill="currentColor"/><rect x="10" y="2" width="1" height="5" fill="currentColor"/><rect x="4" y="6" width="1" height="3" fill="currentColor"/><rect x="11" y="6" width="1" height="3" fill="currentColor"/><rect x="5" y="9" width="6" height="1" fill="currentColor"/><rect x="7" y="10" width="2" height="2" fill="currentColor"/><rect x="5" y="12" width="6" height="1" fill="currentColor"/></svg>`;
 const FTUE_STEPS = [
@@ -659,6 +660,7 @@ function setReelLocked(locked) {
 function buildReelIdle() {
   state.lockedDifficulty = null;
   setReelLocked(true);
+  els.reelWindow.classList.remove("landed");
   els.reelStrip.style.transition = "none";
   els.reelStrip.style.transform = "translateY(0px)";
   els.reelStrip.innerHTML = `<div class="reel-symbol idle">${radarMarkup(null)}</div>`;
@@ -808,6 +810,9 @@ async function spinReel() {
   lockReel(target);
   reelLock();
   hapticLock();
+  els.reelWindow.classList.add("landed");
+  await wait(LAND_HOLD_MS);
+  els.reelWindow.classList.remove("landed");
 
   state.spinning = false;
   state.spunCount += 1;

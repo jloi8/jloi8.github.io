@@ -11,7 +11,7 @@ export function signalDot(kind, size = 8) {
 
 export function radarMarkup(kind) {
   if (!kind) {
-    return `<div class="radar-face idle"><span>RADAR</span><strong>READY</strong></div>`;
+    return `<div class="radar-face idle" aria-label="Difficulty unknown"><strong>???</strong></div>`;
   }
   const signal = SIGNALS[kind];
   return `<div class="radar-face ${kind}"><span class="radar-badge">${signal.short}</span></div>`;
