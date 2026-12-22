@@ -780,17 +780,6 @@ body[data-phase="spinning"] .eyebrow {
 
 .answer-line b, .fact b { color: var(--text); font-weight: 700; }
 
-.badge {
-  display: inline-block;
-  margin-bottom: 8px;
-  padding: 4px 6px;
-  color: var(--ink);
-  background: var(--gold);
-  border: 2px solid #fff8e7;
-  font-family: var(--hud);
-  font-size: 0.42rem;
-}
-
 .fuel-tray {
   display: grid;
   grid-template-columns: repeat(4, 1fr);

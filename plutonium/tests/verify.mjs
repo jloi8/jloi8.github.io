@@ -318,6 +318,7 @@ assert("fuel cells omit checkmarks and X marks", !/result\.correct \? " ✓"/.te
 assert("Landed among the stars lives on the intermediate miss screen", /function showAscentMiss/.test(appSource) && /Landed among the stars/.test(appSource) && /async function playMissDrift/.test(appSource));
 assert("miss result card uses a concise header instead of Landed among the stars", /function missResultHeadline/.test(appSource) && /TIME'S UP/.test(appSource) && /SKIPPED/.test(appSource) && /OUT OF RANGE/.test(appSource) && /result-delta/.test(appSource) && !/headline = result\.correct \? `\+\$\{result\.delta\}` : "Landed among the stars"/.test(appSource));
 assert("miss headline drops SIGNAL LOST and +0", !/SIGNAL LOST/.test(appSource) && !/SIGNAL LOST · \+0/.test(appSource) && !/Signal lost \+0/i.test(appSource));
+assert("feedback omits close-spelling messaging", !/close[\s·—-]*spelling[\s·—-]*accepted/i.test(appSource + htmlSource + cssSource) && !/class="badge"/.test(appSource) && !/\.badge \{/.test(cssSource));
 assert("start status is Ready for lift off", appSource.includes("Ready for lift off") && htmlSource.includes("Ready for lift off"));
 assert("score HUD uses integer state.score", /function renderScoreHud[\s\S]*state\.score/.test(appSource) && !/scoreLabel\.textContent = .*displayScore/.test(appSource));
 assert("logo returns to today's round", /id="home-logo"/.test(htmlSource) && /function goHome/.test(appSource) && /homeLogo\.addEventListener\("click", goHome\)/.test(appSource));
@@ -1261,7 +1262,9 @@ async function waitForFeedback(page, typed = null) {
       const score = document.getElementById("score-label")?.textContent || "";
       const headline = document.querySelector(".result-score")?.textContent || "";
       const answerLine = document.querySelector(".answer-line")?.textContent || "";
-      return { phase: document.body.dataset.phase, score, headline, answerLine };
+      const stageText = document.getElementById("stage")?.textContent || "";
+      const badge = Boolean(document.querySelector("#stage .badge"));
+      return { phase: document.body.dataset.phase, score, headline, answerLine, stageText, badge };
     })()
   `);
 }
@@ -1480,6 +1483,7 @@ try {
     const fuzzyFlow = await waitForFeedback(page, fuzzyGuess);
     const fuzzyScore = Number(String(fuzzyFlow.score).split("/")[0].trim());
     assert("timer expiry with a fuzzy typed answer auto-submits and scores points in the game", fuzzyFlow.phase === "feedback" && fuzzyScore === 40 && /^\+40/.test(fuzzyFlow.headline), JSON.stringify({ fuzzyGuess, fuzzyFlow }));
+    assert("fuzzy feedback omits close-spelling messaging", !/close[\s·—-]*spelling[\s·—-]*accepted/i.test(fuzzyFlow.stageText) && !fuzzyFlow.badge, JSON.stringify({ fuzzyGuess, fuzzyFlow }));
 
     await page.evaluate(`document.getElementById("next-btn")?.click()`);
     await new Promise((resolve) => setTimeout(resolve, 200));
