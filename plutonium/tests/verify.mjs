@@ -34,8 +34,18 @@ import {
   sharePlanetTrack,
   shareRoundRow,
   shareSquareCount,
+  shareTopPercentLine,
   shareWagerGrid,
 } from "../js/share.js";
+import {
+  apiBase,
+  groupBucketsByPlanet,
+  percentileHeadline,
+  percentileMeta,
+  PLANET_TIERS,
+  playerTierIndex,
+  shareTopLine,
+} from "../js/api.js";
 import {
   SHARE_CARD_FILENAME,
   SHARE_CARD_FOOTER,
@@ -58,6 +68,7 @@ const ascentSkySource = readFileSync(join(root, "js/ascent-sky.js"), "utf8");
 const hapticsSource = readFileSync(join(root, "js/haptics.js"), "utf8");
 const gradeSource = readFileSync(join(root, "js/grade.js"), "utf8");
 const iconsSource = readFileSync(join(root, "js/icons.js"), "utf8");
+const apiSource = readFileSync(join(root, "js/api.js"), "utf8");
 
 let failed = 0;
 let passed = 0;
@@ -267,7 +278,7 @@ const shareTextFn = shareSource.match(/export function buildShareText\([\s\S]*?\
 const shareHeaderLine = shareTextFn.match(/`🔭 Plutonium[^`]*`/)?.[0] || "";
 assert("share text builder uses the telescope emoji", /🔭/.test(shareTextFn) && /🔭 Plutonium/.test(shareTextFn), shareTextFn);
 assert("share header starts with the telescope and has no rocket", Boolean(shareHeaderLine) && shareHeaderLine.startsWith("`🔭") && !/🚀/.test(shareHeaderLine), shareHeaderLine);
-assert("share text builder places the planet trajectory under the rank title", /rankTitle,\s*sharePlanetTrack\(sharePlanetIndex\(score\)\),\s*\.\.\.shareWagerGrid\(results\),\s*SHARE_URL/.test(shareTextFn), shareTextFn);
+assert("share text builder places the planet trajectory under the rank title", /rankTitle,/.test(shareTextFn) && /sharePlanetTrack\(sharePlanetIndex\(score\)\),\s*\.\.\.shareWagerGrid\(results\),\s*SHARE_URL/.test(shareTextFn), shareTextFn);
 assert("plutonium page chrome has no rocket emoji", !/🚀/.test(appSource) && !/🚀/.test(htmlSource) && !/🚀/.test(cssSource));
 assert("share planet scores match the coded checkpoints", SHARE_PLANET_SCORES.join(",") === PLANETS.map((planet) => planet.score).join(","));
 const planetTracks = [
@@ -297,6 +308,32 @@ assert("daily text share includes the Plutonium puzzle number", /🔭 Plutonium 
 assert("share text builder omits Reached planet copy", Boolean(shareTextFn) && !/Reached/.test(shareTextFn), shareTextFn);
 assert("share text builder omits locks counts", Boolean(shareTextFn) && !/\/8 lock/.test(shareTextFn) && !/hits\}\/8/.test(shareTextFn) && !/locks/.test(shareTextFn), shareTextFn);
 assert("share URL constant is the live Plutonium custom domain", SHARE_URL === "https://plutonium.day" && /export const SHARE_URL = "https:\/\/plutonium\.day"/.test(shareSource));
+assert("share text can add a Top X% today line when enough players have launched", /Top \$\{Math\.round\(top\)\}% today/.test(shareSource) && /players >= 5/.test(shareSource));
+assert(
+  "copied share text includes Top X% today only with at least 5 launches",
+  buildShareText({
+    number: "#12",
+    score: 280,
+    rankTitle: "Neptune Navigator",
+    results: sampleShareRows.map((row, index) => ({
+      wager: [80, 20, 10, 70, 40, 60, 30, 50][index],
+      correct: row.startsWith(SHARE_HIT),
+      delta: row.startsWith(SHARE_HIT) ? [80, 20, 10, 70, 40, 60, 30, 50][index] : 0,
+    })),
+    topPercent: 12,
+    totalPlayers: 42,
+  }).includes("Top 12% today") &&
+    !buildShareText({
+      number: "#12",
+      score: 280,
+      rankTitle: "Neptune Navigator",
+      results: [],
+      topPercent: 12,
+      totalPlayers: 4,
+    }).includes("Top 12% today") &&
+    shareTopPercentLine(12, 42) === "Top 12% today" &&
+    shareTopPercentLine(12, 4) === "",
+);
 const sampleShareText = buildShareText({
   number: "#12",
   score: 280,
@@ -319,6 +356,21 @@ assert(
     !/locks/.test(sampleShareText),
   sampleShareText,
 );
+
+console.log("\n== Daily percentile API helpers ==");
+assert("API base is same-origin on plutonium.day and absolute elsewhere", apiBase("plutonium.day") === "" && apiBase("jloi8.github.io") === "https://plutonium.day" && apiBase("127.0.0.1", "http://127.0.0.1:9") === "http://127.0.0.1:9");
+assert("live score client posts daily scores and refreshes with GET stats", /\/api\/score/.test(apiSource) && /\/api\/stats\?date=/.test(apiSource) && /submittedScoreDate|submitted: true/.test(apiSource) && /PLUTONIUM_API_BASE/.test(apiSource) && /hostname === "plutonium.day"/.test(apiSource));
+assert("practice results never request daily percentiles", /async function revealDailyPercentile\(\) \{\s*if \(state\.mode !== "daily"\) return;/.test(appSource) && /function trackDailyEvent\(event\) \{\s*if \(state\.mode !== "daily"/.test(appSource));
+assert("Journey Log percentile UI is daily-only and omits itself on API failure", /daily-rank/.test(appSource) && /FIRST LAUNCH TODAY/.test(apiSource) && /TOP 1% TODAY/.test(apiSource) && /if \(!stats\)/.test(appSource) && /daily-rank/.test(cssSource) && /TOP \$\{Math\.round\(topPercent\)\}% TODAY/.test(shareCardSource));
+assert("funnel events cover liftoff, round 4, finish, share click, and share card", /"liftoff"/.test(apiSource) && /"round_4"/.test(apiSource) && /"finish"/.test(apiSource) && /"share_click"/.test(apiSource) && /"share_card"/.test(apiSource) && /trackDailyEvent\("liftoff"\)/.test(appSource) && /trackDailyEvent\("round_4"\)/.test(appSource) && /trackDailyEvent\("finish"\)/.test(appSource) && /trackDailyEvent\("share_click"\)/.test(appSource) && /trackDailyEvent\("share_card"\)/.test(appSource));
+assert("planet-tier bars group Earth through Pluto/Deep Space", PLANET_TIERS.length === 7 && PLANET_TIERS[0].min === 0 && PLANET_TIERS[6].min === 320 && PLANET_TIERS[6].max === 360 && playerTierIndex(0) === 0 && playerTierIndex(80) === 2 && playerTierIndex(320) === 6 && playerTierIndex(360) === 6);
+assert(
+  "bucket maps collapse into planet-tier counts",
+  groupBucketsByPlanet({ "0-20": 2, "30-69": 3, "80": 4, "180-249": 1, "320-360": 5 }).join(",") === "2,3,4,0,1,0,5",
+  groupBucketsByPlanet({ "0-20": 2, "30-69": 3, "80": 4, "180-249": 1, "320-360": 5 }).join(","),
+);
+assert("low-volume percentile copy stays readable", percentileHeadline({ totalPlayers: 1 }) === "FIRST LAUNCH TODAY" && percentileHeadline({ totalPlayers: 3, topPercent: 33 }) === "TOP 33% TODAY · 3 LAUNCHES" && percentileHeadline({ totalPlayers: 3 }) === "EARLY LAUNCHER · 3 LAUNCHES TODAY" && percentileHeadline({ totalPlayers: 42, topPercent: 1 }) === "TOP 1% TODAY" && percentileMeta({ totalPlayers: 42, averageScore: 215 }) === "42 LAUNCHES TODAY · AVG 215" && shareTopLine({ totalPlayers: 42, topPercent: 12 }) === "Top 12% today" && shareTopLine({ totalPlayers: 4, topPercent: 12 }) === "");
+assert("static kill-switch no longer blocks the live daily API", !/PLUTONIUM_STATIC/.test(htmlSource) && !/PLUTONIUM_STATIC/.test(appSource) && !/\/api\/runs/.test(appSource));
 
 assert("max possible is 360", maxPossible() === BASE_MAX && BASE_MAX === 360);
 assert("fuel efficiency helper is removed", !/wagerEfficiency/.test(boardSource) && !/wagerEfficiency/.test(appSource));
@@ -1192,6 +1244,67 @@ async function runIosAudioReturnSimulation() {
   }
 }
 
+function startMockApiServer({ fail = false, delayMs = 0, stats } = {}) {
+  const calls = [];
+  const payload = stats || {
+    ok: true,
+    date: nyToday(),
+    score: 0,
+    totalPlayers: 42,
+    percentile: 88,
+    topPercent: 12,
+    averageScore: 215,
+    buckets: { "0-29": 4, "30-69": 8, "70-119": 11, "120-179": 7, "180-249": 6, "250-319": 4, "320-360": 2 },
+  };
+  const server = createServer(async (req, res) => {
+    const url = new URL(req.url || "/", "http://127.0.0.1");
+    const cors = {
+      "access-control-allow-origin": "*",
+      "access-control-allow-headers": "Content-Type",
+      "access-control-allow-methods": "GET, POST, OPTIONS",
+      "content-type": "application/json; charset=utf-8",
+    };
+    if (req.method === "OPTIONS") {
+      res.writeHead(204, cors);
+      res.end();
+      return;
+    }
+    const chunks = [];
+    for await (const chunk of req) chunks.push(chunk);
+    const raw = Buffer.concat(chunks).toString("utf8");
+    let body = null;
+    try {
+      body = raw ? JSON.parse(raw) : null;
+    } catch {
+      body = raw;
+    }
+    calls.push({ method: req.method, path: url.pathname, search: url.search, body });
+    if (delayMs) await new Promise((resolve) => setTimeout(resolve, delayMs));
+    if (fail) {
+      res.writeHead(500, cors);
+      res.end(JSON.stringify({ ok: false, error: "offline" }));
+      return;
+    }
+    if (req.method === "POST" && url.pathname === "/api/event") {
+      res.writeHead(200, cors);
+      res.end(JSON.stringify({ ok: true }));
+      return;
+    }
+    if ((req.method === "POST" && url.pathname === "/api/score") || (req.method === "GET" && url.pathname === "/api/stats")) {
+      const score = req.method === "POST" ? Number(body?.score) || 0 : Number(url.searchParams.get("score")) || 0;
+      const date = req.method === "POST" ? body?.date : url.searchParams.get("date");
+      res.writeHead(200, cors);
+      res.end(JSON.stringify({ ...payload, date: date || payload.date, score }));
+      return;
+    }
+    res.writeHead(404, cors);
+    res.end(JSON.stringify({ error: "not_found" }));
+  });
+  return new Promise((resolve) => {
+    server.listen(0, "127.0.0.1", () => resolve({ server, calls, port: server.address().port }));
+  });
+}
+
 function startStaticServer() {
   const siteRoot = join(root, "..");
   const server = createServer((req, res) => {
@@ -1243,7 +1356,7 @@ async function withChrome(run) {
   }
 }
 
-async function openPage(port, url, questionMs) {
+async function openPage(port, url, questionMs, apiBase = "http://127.0.0.1:1") {
   const target = await fetch(`http://127.0.0.1:${port}/json/new?${encodeURIComponent(url)}`, { method: "PUT" }).then((res) => res.json());
   const ws = new WebSocket(target.webSocketDebuggerUrl);
   await new Promise((resolve, reject) => {
@@ -1269,7 +1382,7 @@ async function openPage(port, url, questionMs) {
   await send("Page.enable");
   await send("Runtime.enable");
   await send("Page.addScriptToEvaluateOnNewDocument", {
-    source: `window.PLUTONIUM_QUESTION_MS = ${Number(questionMs)};`,
+    source: `window.PLUTONIUM_QUESTION_MS = ${Number(questionMs)}; window.PLUTONIUM_API_BASE = ${JSON.stringify(apiBase)};`,
   });
   await send("Page.navigate", { url });
   await send("Page.loadEventFired").catch(() => {});
@@ -3985,6 +4098,249 @@ try {
   assert("share card canvas flow completes", false, error.message);
 } finally {
   cardServer.close();
+}
+
+console.log("\n== Daily percentile API and Journey Log ==");
+const percentileServer = await startStaticServer();
+const { port: percentileHttpPort } = percentileServer.address();
+const percentileUrl = `http://127.0.0.1:${percentileHttpPort}/plutonium/`;
+const percentileDate = nyToday();
+const percentileBoard = buildBoard({ date: percentileDate, bank: QUESTIONS });
+const priorMisses = percentileBoard.rounds.slice(0, 7).map((round, index) => ({
+  round: index + 1,
+  category: round.category,
+  difficulty: round.difficulty,
+  wager: [10, 20, 30, 40, 50, 60, 70][index],
+  typed: "(skipped)",
+  answer: round.question.answer,
+  correct: false,
+  fuzzy: false,
+  delta: 0,
+  skipped: true,
+  timedOut: false,
+  funFact: round.question.funFact,
+}));
+
+async function seedFinalDailyRound(page) {
+  await page.evaluate(`
+    (() => {
+      localStorage.clear();
+      localStorage.setItem("plutonium_ftue_seen_v1", "1");
+      localStorage.setItem("make-it-to-pluto-v1", JSON.stringify({
+        dailyDate: ${JSON.stringify(percentileDate)},
+        dailyStarted: true,
+        dailyProgress: {
+          date: ${JSON.stringify(percentileDate)},
+          roundIndex: 7,
+          phase: "category",
+          selectedChip: null,
+          usedChips: [10, 20, 30, 40, 50, 60, 70],
+          score: 0,
+          displayScore: 0,
+          hits: 0,
+          results: ${JSON.stringify(priorMisses)},
+          spunCount: 7,
+        },
+      }));
+    })()
+  `);
+  await page.send("Page.reload", { ignoreCache: true });
+  await new Promise((resolve) => setTimeout(resolve, 350));
+}
+
+async function finishSeededDaily(page) {
+  return page.evaluate(`
+    (async () => {
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      document.getElementById("ftue-skip")?.click();
+      const catStart = Date.now();
+      while (document.body.dataset.phase !== "category" && Date.now() - catStart < 4000) await wait(40);
+      document.querySelector('.fuel[data-value="80"]')?.click();
+      const qStart = Date.now();
+      while (document.body.dataset.phase !== "question" && Date.now() - qStart < 5000) await wait(40);
+      document.getElementById("skip-btn")?.click();
+      const endStart = Date.now();
+      while (!document.querySelector(".flight-log .eyebrow") && Date.now() - endStart < 6000) await wait(40);
+      const rankStart = Date.now();
+      while (!document.getElementById("daily-rank") && Date.now() - rankStart < 5000) await wait(40);
+      await wait(1100);
+      const card = document.getElementById("daily-rank");
+      const log = document.querySelector(".flight-log");
+      const box = log?.getBoundingClientRect();
+      let shared = "";
+      const originalShare = navigator.share;
+      const originalWrite = navigator.clipboard?.writeText?.bind(navigator.clipboard);
+      try {
+        navigator.share = async (payload) => { shared = String(payload?.text || ""); };
+        if (navigator.clipboard) navigator.clipboard.writeText = async (text) => { shared = String(text || ""); };
+        document.getElementById("share-btn")?.click();
+        const shareStart = Date.now();
+        while (!shared && Date.now() - shareStart < 1500) await wait(40);
+      } finally {
+        navigator.share = originalShare;
+        if (navigator.clipboard && originalWrite) navigator.clipboard.writeText = originalWrite;
+      }
+      return {
+        phase: document.body.dataset.phase,
+        log: document.querySelector(".flight-log .eyebrow")?.textContent || "",
+        kicker: document.getElementById("daily-rank-headline")?.textContent || "",
+        meta: document.getElementById("daily-rank-meta")?.textContent || "",
+        bars: document.querySelectorAll(".daily-rank-bar").length,
+        you: document.querySelectorAll(".daily-rank-bar.you").length,
+        marker: Boolean(document.querySelector(".daily-rank-marker")),
+        error: /error|failed|offline|unavailable/i.test(card?.textContent || ""),
+        placeholder: Boolean(document.querySelector(".daily-rank-placeholder, .daily-rank-error")),
+        fits: box ? box.bottom <= window.innerHeight + 2 && box.top >= -1 : false,
+        overflow: document.documentElement.scrollHeight > window.innerHeight + 2,
+        shared,
+        scorePosted: JSON.parse(localStorage.getItem("plutonium_daily_score_v1") || "{}"),
+      };
+    })()
+  `);
+}
+
+try {
+  const mock = await startMockApiServer();
+  const apiBaseUrl = `http://127.0.0.1:${mock.port}`;
+  try {
+    await withChrome(async (debugPort) => {
+      const page = await openPage(debugPort, percentileUrl, 20000, apiBaseUrl);
+      await page.send("Emulation.setDeviceMetricsOverride", {
+        width: 390,
+        height: 844,
+        mobile: true,
+        deviceScaleFactor: 2,
+      });
+      await seedFinalDailyRound(page);
+      const first = await finishSeededDaily(page);
+      const scorePosts = mock.calls.filter((row) => row.method === "POST" && row.path === "/api/score");
+      const statsGets = mock.calls.filter((row) => row.method === "GET" && row.path === "/api/stats");
+      assert(
+        "daily run completion posts POST /api/score once and shows TOP X% TODAY with launch count and bars",
+        first.phase === "results" &&
+          first.log === "JOURNEY LOG" &&
+          scorePosts.length === 1 &&
+          statsGets.length === 0 &&
+          /TOP 12% TODAY/.test(first.kicker) &&
+          /42 LAUNCHES TODAY/.test(first.meta) &&
+          /AVG 215/.test(first.meta) &&
+          first.bars === 7 &&
+          first.you === 1 &&
+          first.marker &&
+          !first.error &&
+          first.fits &&
+          /Top 12% today/.test(first.shared),
+        JSON.stringify({ first, scorePosts, statsGets, calls: mock.calls }),
+      );
+
+      await page.send("Page.reload", { ignoreCache: true });
+      await new Promise((resolve) => setTimeout(resolve, 400));
+      const refreshed = await page.evaluate(`
+        (async () => {
+          const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+          const start = Date.now();
+          while (!document.getElementById("daily-rank") && Date.now() - start < 5000) await wait(40);
+          await wait(900);
+          return {
+            phase: document.body.dataset.phase,
+            log: document.querySelector(".flight-log .eyebrow")?.textContent || "",
+            kicker: document.getElementById("daily-rank-headline")?.textContent || "",
+            bars: document.querySelectorAll(".daily-rank-bar").length,
+          };
+        })()
+      `);
+      const scorePostsAfter = mock.calls.filter((row) => row.method === "POST" && row.path === "/api/score");
+      const statsGetsAfter = mock.calls.filter((row) => row.method === "GET" && row.path === "/api/stats");
+      assert(
+        "refreshing the finished Journey Log calls GET /api/stats instead of posting the score again",
+        refreshed.phase === "results" &&
+          refreshed.log === "JOURNEY LOG" &&
+          /TOP 12% TODAY/.test(refreshed.kicker) &&
+          refreshed.bars === 7 &&
+          scorePostsAfter.length === 1 &&
+          statsGetsAfter.length >= 1,
+        JSON.stringify({ refreshed, scorePostsAfter, statsGetsAfter, calls: mock.calls }),
+      );
+      await page.close();
+
+      const practicePage = await openPage(debugPort, percentileUrl, 20000, apiBaseUrl);
+      await practicePage.evaluate(`
+        (async () => {
+          const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+          localStorage.clear();
+          localStorage.setItem("plutonium_ftue_seen_v1", "1");
+          document.getElementById("practice-btn")?.click();
+          document.querySelector('#day-grid button[data-day="1"]')?.click();
+          const start = Date.now();
+          while (document.body.dataset.phase !== "category" && Date.now() - start < 4000) await wait(40);
+          for (let i = 0; i < 8; i += 1) {
+            document.getElementById("ftue-skip")?.click();
+            const fuel = [...document.querySelectorAll(".fuel")].find((btn) => !btn.disabled);
+            fuel?.click();
+            const qStart = Date.now();
+            while (document.body.dataset.phase !== "question" && Date.now() - qStart < 5000) await wait(40);
+            document.getElementById("skip-btn")?.click();
+            const last = i === 7;
+            const nextStart = Date.now();
+            while (document.body.dataset.phase !== (last ? "results" : "feedback") && Date.now() - nextStart < 7000) await wait(40);
+            if (!last) document.getElementById("next-btn")?.click();
+            const catStart = Date.now();
+            if (!last) while (document.body.dataset.phase !== "category" && Date.now() - catStart < 4000) await wait(40);
+          }
+          await wait(1600);
+        })()
+      `);
+      const practice = await practicePage.evaluate(`
+        (() => ({
+          phase: document.body.dataset.phase,
+          log: document.querySelector(".flight-log .eyebrow")?.textContent || "",
+          rank: Boolean(document.getElementById("daily-rank")),
+          kicker: document.getElementById("daily-rank-headline")?.textContent || "",
+        }))()
+      `);
+      const practiceScorePosts = mock.calls.filter((row) => row.method === "POST" && row.path === "/api/score");
+      assert(
+        "practice mode never calls /api/score and hides the daily percentile block",
+        practice.phase === "results" &&
+          practice.log === "PRACTICE LOG" &&
+          !practice.rank &&
+          !practice.kicker &&
+          practiceScorePosts.length === 1,
+        JSON.stringify({ practice, practiceScorePosts: practiceScorePosts.length, calls: mock.calls }),
+      );
+      await practicePage.close();
+    });
+  } finally {
+    mock.server.close();
+  }
+
+  const failing = await startMockApiServer({ fail: true });
+  try {
+    await withChrome(async (debugPort) => {
+      const page = await openPage(debugPort, percentileUrl, 20000, `http://127.0.0.1:${failing.port}`);
+      await seedFinalDailyRound(page);
+      const failedUi = await finishSeededDaily(page);
+      assert(
+        "API failure degrades cleanly with no broken percentile UI",
+        failedUi.phase === "results" &&
+          failedUi.log === "JOURNEY LOG" &&
+          !failedUi.kicker &&
+          failedUi.bars === 0 &&
+          !failedUi.error &&
+          !failedUi.placeholder &&
+          !/Top \d+% today/.test(failedUi.shared) &&
+          failedUi.fits,
+        JSON.stringify({ failedUi, calls: failing.calls }),
+      );
+      await page.close();
+    });
+  } finally {
+    failing.server.close();
+  }
+} catch (error) {
+  assert("daily percentile browser flow completes", false, error.message);
+} finally {
+  percentileServer.close();
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

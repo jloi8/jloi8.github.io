@@ -3,6 +3,15 @@ import { resolveAnswer, timeoutAnswer } from "./grade.js";
 import { buildShareText } from "./share.js";
 import { downloadShareCard, renderShareCardBlob, shareJourneyCard } from "./share-card.js";
 import {
+  groupBucketsByPlanet,
+  loadDailyStats,
+  percentileHeadline,
+  percentileMeta,
+  PLANET_TIERS,
+  playerTierIndex,
+  postDailyEvent,
+} from "./api.js";
+import {
   CHIPS,
   DEEP_SPACE_SCORE,
   RAMPS,
@@ -52,7 +61,6 @@ import {
 } from "./haptics.js";
 
 const STORAGE_KEY = "make-it-to-pluto-v1";
-const PLAYER_KEY = "make-it-to-pluto-player";
 const FTUE_KEY = "plutonium_ftue_seen_v1";
 const SPIN_MS = 2000;
 const LAND_HOLD_MS = 750;
@@ -165,16 +173,10 @@ const state = {
   ascentFrameResolve: null,
   ascentContinue: null,
   finaleAnim: null,
+  dailyStats: null,
+  percentileAnim: null,
+  percentileToken: 0,
 };
-
-function playerId() {
-  let id = localStorage.getItem(PLAYER_KEY);
-  if (!id) {
-    id = `p_${Math.random().toString(36).slice(2)}_${Date.now().toString(36)}`;
-    localStorage.setItem(PLAYER_KEY, id);
-  }
-  return id;
-}
 
 function isPlainObject(value) {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value);
@@ -603,6 +605,33 @@ function stopAscent() {
 function stopFinaleFlight() {
   if (state.finaleAnim) cancelAnimationFrame(state.finaleAnim);
   state.finaleAnim = null;
+}
+
+function stopPercentileAnim() {
+  if (state.percentileAnim) cancelAnimationFrame(state.percentileAnim);
+  state.percentileAnim = null;
+}
+
+function waitForFinaleFlight() {
+  if (!state.finaleAnim) return Promise.resolve();
+  return new Promise((resolve) => {
+    const started = Date.now();
+    const tick = () => {
+      if (!state.finaleAnim || Date.now() - started > 2600) resolve();
+      else requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  });
+}
+
+function trackDailyEvent(event) {
+  if (state.mode !== "daily" || !state.date) return;
+  postDailyEvent(state.date, event);
+}
+
+function dailyShareStats() {
+  if (state.mode !== "daily") return null;
+  return state.dailyStats;
 }
 
 function setFinaleTicker(score) {
@@ -1336,46 +1365,21 @@ async function nextRound() {
   await swapStage("");
   renderCategory();
   persistDailyProgress();
+  if (state.mode === "daily" && state.roundIndex >= 3) trackDailyEvent("round_4");
 }
 
 async function finishGame() {
   setPhase("results");
-  let stats = { players: 0, percentile: null, histogram: [] };
-
-  if (state.mode === "daily" && !window.PLUTONIUM_STATIC) {
-    try {
-      const res = await fetch("/api/runs", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          date: state.date,
-          playerId: playerId(),
-          score: state.score,
-          hits: state.hits,
-        }),
-      });
-      if (!res.ok) throw new Error("Run submit failed");
-      stats = await res.json();
-    } catch {
-      try {
-        const res = await fetch(`/api/stats?date=${state.date}&score=${state.score}`);
-        if (!res.ok) throw new Error("Stats fetch failed");
-        stats = await res.json();
-      } catch {
-        stats = { players: 1, percentile: 100, histogram: [] };
-      }
-    }
-  } else if (state.mode === "daily") {
-    stats = { players: 0, percentile: null, histogram: [] };
+  if (state.mode === "daily") {
+    trackDailyEvent("finish");
     saveStore({
       dailyDate: state.date,
       dailyStarted: true,
       dailyProgress: null,
-      dailyResult: snapshotResult(stats),
+      dailyResult: snapshotResult(state.dailyStats),
     });
   }
-
-  renderResults(stats);
+  await renderResults();
 }
 
 function snapshotResult(stats) {
@@ -1391,7 +1395,116 @@ function snapshotResult(stats) {
   };
 }
 
-async function renderResults(_stats) {
+function percentileBarsMarkup(stats) {
+  const counts = groupBucketsByPlanet(stats?.buckets);
+  const peak = Math.max(1, ...counts);
+  const you = playerTierIndex(stats?.score ?? state.score);
+  return PLANET_TIERS.map((tier, index) => {
+    const height = Math.max(8, Math.round((counts[index] / peak) * 100));
+    const mine = index === you;
+    return `<i class="daily-rank-bar${mine ? " you" : ""}" data-tier="${tier.id}" title="${tier.name}" style="--bar:${height}%;--tier:${tier.color}"><b></b>${mine ? `<em class="daily-rank-marker" aria-hidden="true"></em>` : ""}<span>${tier.short}</span></i>`;
+  }).join("");
+}
+
+function mountPercentileCard(stats) {
+  const log = document.querySelector(".flight-log");
+  if (!log || state.mode !== "daily" || !stats) return null;
+  log.querySelector(".daily-rank")?.remove();
+  const card = document.createElement("aside");
+  card.className = "daily-rank";
+  card.id = "daily-rank";
+  card.setAttribute("aria-live", "polite");
+  const first = stats.totalPlayers === 1;
+  card.innerHTML = `
+    <div class="daily-rank-copy">
+      <p class="daily-rank-headline" id="daily-rank-headline">${escapeHtml(first ? "FIRST LAUNCH TODAY" : "TOP 99% TODAY")}</p>
+      <p class="daily-rank-meta" id="daily-rank-meta">${escapeHtml(percentileMeta(stats))}</p>
+    </div>
+    <div class="daily-rank-bars" id="daily-rank-bars" aria-hidden="true">${percentileBarsMarkup(stats)}</div>
+  `;
+  const metrics = log.querySelector(".metric-row");
+  if (metrics) metrics.after(card);
+  else log.appendChild(card);
+  log.classList.add("has-percentile");
+  return card;
+}
+
+function animatePercentileCard(card, stats) {
+  if (!card || !stats) return;
+  stopPercentileAnim();
+  const kicker = card.querySelector("#daily-rank-headline");
+  const reduce = prefersReducedMotion();
+  const celebrate = Number(stats.topPercent) <= 25 && stats.totalPlayers > 1;
+  card.classList.add("ready");
+  if (stats.totalPlayers === 1) {
+    card.classList.add("first-launch");
+    if (kicker) kicker.textContent = "FIRST LAUNCH TODAY";
+    return;
+  }
+  const target = Number.isFinite(Number(stats.topPercent)) ? Math.max(1, Math.round(Number(stats.topPercent))) : null;
+  if (target == null) {
+    if (kicker) kicker.textContent = percentileHeadline(stats);
+    if (celebrate) card.classList.add("celebrate");
+    return;
+  }
+  if (reduce) {
+    if (kicker) kicker.textContent = percentileHeadline(stats, target);
+    if (celebrate) card.classList.add("celebrate");
+    return;
+  }
+  const startValue = 99;
+  const duration = 900;
+  const started = performance.now();
+  const step = (now) => {
+    const t = Math.min(1, (now - started) / duration);
+    const eased = easeOutCubic(t);
+    const shown = Math.round(startValue + (target - startValue) * eased);
+    if (kicker) kicker.textContent = percentileHeadline(stats, shown);
+    if (t < 1) state.percentileAnim = requestAnimationFrame(step);
+    else {
+      state.percentileAnim = null;
+      if (kicker) kicker.textContent = percentileHeadline(stats, target);
+      if (celebrate) card.classList.add("celebrate");
+    }
+  };
+  state.percentileAnim = requestAnimationFrame(step);
+}
+
+async function revealDailyPercentile() {
+  if (state.mode !== "daily") return;
+  const token = (state.percentileToken += 1);
+  const date = state.date;
+  const score = state.score;
+  let stats = null;
+  try {
+    stats = await loadDailyStats(date, score);
+  } catch {
+    stats = null;
+  }
+  if (token !== state.percentileToken || state.mode !== "daily" || state.phase !== "results") return;
+  if (!stats) {
+    state.dailyStats = null;
+    document.querySelector(".flight-log")?.classList.remove("has-percentile");
+    document.getElementById("daily-rank")?.remove();
+    return;
+  }
+  state.dailyStats = stats;
+  if (state.mode === "daily") {
+    saveStore({
+      dailyDate: state.date,
+      dailyStarted: true,
+      dailyProgress: null,
+      dailyResult: snapshotResult(stats),
+    });
+  }
+  await waitForFinaleFlight();
+  if (token !== state.percentileToken || state.phase !== "results") return;
+  const card = mountPercentileCard(stats);
+  requestAnimationFrame(() => animatePercentileCard(card, stats));
+}
+
+async function renderResults() {
+  stopPercentileAnim();
   const rank = flightRank(state.score);
   const reached = rank.planet;
   const planetLine = reached === "Earth" ? "Earth Orbit" : reached === "Deep Space" ? "Deep Space" : reached;
@@ -1436,6 +1549,7 @@ async function renderResults(_stats) {
   els.tray.innerHTML = "";
   renderHeader();
   playFinaleFlight(state.score);
+  revealDailyPercentile();
 }
 
 function shareNumber() {
@@ -1444,25 +1558,32 @@ function shareNumber() {
 
 function shareText() {
   const rank = flightRank(state.score);
+  const stats = dailyShareStats();
   return buildShareText({
     number: shareNumber(),
     score: state.score,
     rankTitle: rank.title,
     results: state.results,
+    topPercent: stats?.topPercent,
+    totalPlayers: stats?.totalPlayers,
   });
 }
 
 function shareCardData() {
   const rank = flightRank(state.score);
+  const stats = dailyShareStats();
   return {
     score: state.score,
     rankTitle: rank.title,
     dateLabel: formatDisplayDate(state.date),
     results: state.results,
+    topPercent: stats?.topPercent,
+    totalPlayers: stats?.totalPlayers,
   };
 }
 
 async function shareResult() {
+  trackDailyEvent("share_click");
   const text = shareText();
   try {
     if (navigator.share) {
@@ -1481,6 +1602,7 @@ async function shareResult() {
 }
 
 async function shareCardResult() {
+  trackDailyEvent("share_card");
   const btn = document.getElementById("share-card-btn");
   try {
     const outcome = await shareJourneyCard(shareCardData());
@@ -1617,6 +1739,7 @@ async function beginLiftoff() {
   rocketLiftoff();
   hapticLiftoff();
   markDailyStarted();
+  if (state.mode === "daily") trackDailyEvent("liftoff");
   setPhase("liftoff");
   document.body.classList.add("liftoff-active");
   els.liftoffBtn.disabled = true;
@@ -1691,6 +1814,7 @@ function startDaily() {
     hideLaunchpad();
     persistDailyProgress();
     maybeStartFtue();
+    trackDailyEvent("liftoff");
   } else showLaunchpad();
 }
 
@@ -1702,6 +1826,7 @@ async function restoreDailyProgress(saved) {
     return;
   }
   state.roundIndex = Math.max(0, Math.min(7, Number(progress.roundIndex) || 0));
+  if (state.mode === "daily" && state.roundIndex >= 3) trackDailyEvent("round_4");
   state.selectedChip = progress.selectedChip ?? null;
   state.usedChips = Array.isArray(progress.usedChips) ? progress.usedChips : [];
   state.score = Number(progress.score) || 0;
@@ -1781,13 +1906,18 @@ function restoreFinished(saved) {
   state.roundIndex = 7;
   state.spunCount = 8;
   state.solarLitScore = null;
-  renderResults(saved.stats || {});
+  state.dailyStats = saved.stats && saved.stats.totalPlayers ? saved.stats : null;
+  trackDailyEvent("finish");
+  renderResults();
 }
 
 function resetRun() {
   if (state.shipAnim) cancelAnimationFrame(state.shipAnim);
   stopAscent();
   stopFinaleFlight();
+  stopPercentileAnim();
+  state.percentileToken += 1;
+  state.dailyStats = null;
   stopTimer();
   state.roundIndex = 0;
   setPhase("category");
