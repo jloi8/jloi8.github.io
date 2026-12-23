@@ -210,7 +210,14 @@ export function renderShareCard(canvas, data = {}) {
   if (dateLabel) drawPixelText(ctx, dateLabel, SHARE_CARD_WIDTH / 2, 178, 18, PALETTE.muted);
   drawPixelText(ctx, rankTitle.toUpperCase(), SHARE_CARD_WIDTH / 2, 246, 26, PALETTE.mint);
   drawPixelText(ctx, `${score} / 360`, SHARE_CARD_WIDTH / 2, 332, 64, PALETTE.ivory);
-  drawPixelText(ctx, "JOURNEY PATH", SHARE_CARD_WIDTH / 2, 418, 20, PALETTE.muted);
+  const topPercent = Number(data.topPercent);
+  const totalPlayers = Number(data.totalPlayers) || 0;
+  if (totalPlayers >= 5 && Number.isFinite(topPercent)) {
+    drawPixelText(ctx, `TOP ${Math.round(topPercent)}% TODAY`, SHARE_CARD_WIDTH / 2, 392, 20, PALETTE.gold);
+    drawPixelText(ctx, "JOURNEY PATH", SHARE_CARD_WIDTH / 2, 438, 20, PALETTE.muted);
+  } else {
+    drawPixelText(ctx, "JOURNEY PATH", SHARE_CARD_WIDTH / 2, 418, 20, PALETTE.muted);
+  }
 
   drawPath(ctx, score);
   drawWagers(ctx, data.results || []);

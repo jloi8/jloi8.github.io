@@ -50,10 +50,19 @@ export function shareWagerGrid(results) {
   return Array.from({ length: SHARE_ROUNDS }, (_, index) => shareRoundRow(results?.[index]));
 }
 
-export function buildShareText({ number, score, rankTitle, results }) {
+export function shareTopPercentLine(topPercent, totalPlayers) {
+  const players = Number(totalPlayers) || 0;
+  const top = Number(topPercent);
+  if (players >= 5 && Number.isFinite(top)) return `Top ${Math.round(top)}% today`;
+  return "";
+}
+
+export function buildShareText({ number, score, rankTitle, results, topPercent, totalPlayers }) {
+  const topLine = shareTopPercentLine(topPercent, totalPlayers);
   return [
     `🔭 Plutonium ${number} · ${score}/360`,
     rankTitle,
+    ...(topLine ? [topLine] : []),
     sharePlanetTrack(sharePlanetIndex(score)),
     ...shareWagerGrid(results),
     SHARE_URL,
