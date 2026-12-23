@@ -411,7 +411,9 @@ assert("iOS audio recovers from interrupted and suspended states", /interrupted/
 assert("audio unlock hooks stay persistent and recreate a stuck context", /addEventListener\("touchstart"/.test(audioSource) && /addEventListener\("pointerdown"/.test(audioSource) && /addEventListener\("click"/.test(audioSource) && /destroyContext/.test(audioSource) && !/once:\s*true/.test(audioSource));
 assert("leave and return mark audio for gesture recovery", /needsRecovery/.test(audioSource) && /pagehide/.test(audioSource) && /addEventListener\("blur"/.test(audioSource) && /pageshow/.test(audioSource));
 assert("gesture recovery primes a silent one-sample buffer", /createBuffer\(1, 1, 22050\)/.test(audioSource) && /touchend/.test(audioSource) && /keydown/.test(audioSource));
-assert("full-screen sky matches the planet deck stepped space bands", /#312682 0 33%/.test(cssSource) && /#261d68 33% 67%/.test(cssSource) && /#1b1448 67% 100%/.test(cssSource) && /background:\s*transparent/.test(cssSource));
+assert("full-screen sky uses one seamless deep-space gradient", /--space-sky:\s*linear-gradient\(180deg, #312682 0%, #261d68 50%, #1b1448 100%\)/.test(cssSource) && /\.starfield \{[\s\S]*background:\s*var\(--space-sky\)/.test(cssSource) && /\.launchpad \{[\s\S]*background:\s*var\(--space-sky\)/.test(cssSource) && /background:\s*transparent/.test(cssSource));
+const appShellCss = cssSource.slice(cssSource.indexOf("#app {"), cssSource.indexOf(".topbar {"));
+assert("desktop app shell has no outer frame border", /box-shadow:\s*none/.test(appShellCss) && /border:\s*0/.test(appShellCss) && !/0 0 0 3px #fff8e7/.test(appShellCss));
 assert("planet deck border blends into the full-screen sky", /\.hud-well \{[\s\S]*border:\s*0/.test(cssSource) && /\.hud-well \{[\s\S]*background:\s*transparent/.test(cssSource));
 assert("reduced motion freezes the background stars", /prefers-reduced-motion/.test(cssSource) && /starfield \.twinkle-plus/.test(cssSource));
 
@@ -546,6 +548,9 @@ assert("how-to modal closes from Got it and the backdrop", /id="help-close"/.tes
 assert("replay tour button is present", /id="replay-tour"/.test(htmlSource) && /Replay Tour/.test(htmlSource));
 assert("first-time tour uses the versioned storage key", /plutonium_ftue_seen_v1/.test(appSource) && /function maybeStartFtue/.test(appSource));
 assert("tour covers category, wager, and radar", /Category Card/.test(appSource) && /Fuel Wager/.test(appSource) && /Radar Bar/.test(appSource) && /getBoundingClientRect/.test(appSource));
+assert("tour launcher refuses every phase except the category wager screen", /function canStartFtue/.test(appSource) && /function startFtue\(\) \{\s*if \(!canStartFtue\(\)\) return;/.test(appSource) && /state\.phase !== "category"/.test(appSource));
+assert("replay tour stays hidden unless the category wager screen is active", /function syncReplayTourButton/.test(appSource) && /replayTour\.hidden = !allowed/.test(appSource) && /id="replay-tour"[^>]*hidden/.test(htmlSource));
+assert("FTUE overlay sits outside the centered app shell", /<\/div>\s*<div class="ftue hidden" id="ftue">/.test(htmlSource) && /els\.ftue\.getBoundingClientRect/.test(appSource));
 assert("tour no longer targets a gameplay planet map", !/target: "#solar-svg"/.test(appSource) && !/title: "Planet Map"/.test(appSource) && /Step \$\{state\.ftueIndex \+ 1\} of 3/.test(appSource));
 assert("tour mentions the finale planet journey replay", /full planet journey replay plays on the final summary screen/.test(appSource));
 function withoutInternalFlightTokens(source) {
@@ -3574,6 +3579,319 @@ try {
   assert("final question Journey Log shortcut completes", false, error.message);
 } finally {
   finaleSkipServer.close();
+}
+
+console.log("\n== Desktop layout, FTUE alignment, and tour gating ==");
+const layoutServer = await startStaticServer();
+const { port: layoutHttpPort } = layoutServer.address();
+const layoutUrl = `http://127.0.0.1:${layoutHttpPort}/plutonium/`;
+try {
+  await withChrome(async (debugPort) => {
+    const viewports = [
+      { width: 1280, height: 800, mobile: false },
+      { width: 390, height: 664, mobile: true },
+    ];
+    for (const viewport of viewports) {
+      const page = await openPage(debugPort, layoutUrl, 80);
+      await page.send("Emulation.setDeviceMetricsOverride", {
+        width: viewport.width,
+        height: viewport.height,
+        deviceScaleFactor: viewport.mobile ? 2 : 1,
+        mobile: viewport.mobile,
+      });
+      await page.evaluate(`localStorage.clear()`);
+      await page.send("Page.reload", { ignoreCache: true });
+      await new Promise((resolve) => setTimeout(resolve, 350));
+
+      const launch = await page.evaluate(`
+        (() => {
+          const app = document.getElementById("app");
+          const pad = document.getElementById("launchpad");
+          const star = document.querySelector(".starfield");
+          const appStyle = getComputedStyle(app);
+          const padStyle = getComputedStyle(pad);
+          const starStyle = getComputedStyle(star);
+          const bodyStyle = getComputedStyle(document.body);
+          const padBox = pad.getBoundingClientRect();
+          const appBox = app.getBoundingClientRect();
+          return {
+            phase: document.body.dataset.phase,
+            appShadow: appStyle.boxShadow,
+            appBorderLeft: appStyle.borderLeftWidth,
+            appBorderRight: appStyle.borderRightWidth,
+            padShadow: padStyle.boxShadow,
+            padBorderLeft: padStyle.borderLeftWidth,
+            padBorderRight: padStyle.borderRightWidth,
+            padWidth: padBox.width,
+            padLeft: padBox.left,
+            appWidth: appBox.width,
+            appLeft: appBox.left,
+            vw: window.innerWidth,
+            starBg: starStyle.backgroundImage,
+            padBg: padStyle.backgroundImage,
+            bodyBg: bodyStyle.backgroundImage,
+            appBg: appStyle.backgroundColor,
+          };
+        })()
+      `);
+      const noFrame = (shadow) => !shadow || shadow === "none";
+      assert(
+        `launchpad shell has no outer side borders at ${viewport.width}x${viewport.height}`,
+        launch.phase === "launchpad"
+          && noFrame(launch.appShadow)
+          && noFrame(launch.padShadow)
+          && launch.appBorderLeft === "0px"
+          && launch.appBorderRight === "0px"
+          && launch.padBorderLeft === "0px"
+          && launch.padBorderRight === "0px",
+        JSON.stringify(launch),
+      );
+      if (!viewport.mobile) {
+        assert(
+          "desktop launchpad keeps a centered gameplay column with open gutters",
+          launch.appWidth <= 430.5 && launch.appLeft > 80 && launch.vw - (launch.appLeft + launch.appWidth) > 80,
+          JSON.stringify(launch),
+        );
+        assert(
+          "desktop launchpad background covers the full viewport",
+          launch.padWidth >= launch.vw - 1 && launch.padLeft <= 0.5,
+          JSON.stringify(launch),
+        );
+      }
+      assert(
+        `launchpad sky matches the full-viewport starfield at ${viewport.width}x${viewport.height}`,
+        /linear-gradient/.test(launch.starBg)
+          && launch.starBg === launch.padBg
+          && launch.starBg === launch.bodyBg
+          && /rgba\(0, 0, 0, 0\)|transparent/.test(launch.appBg),
+        JSON.stringify(launch),
+      );
+
+      const helpOnLaunch = await page.evaluate(`
+        (() => {
+          document.getElementById("info-btn")?.click();
+          const replay = document.getElementById("replay-tour");
+          const style = replay ? getComputedStyle(replay) : null;
+          return {
+            hidden: Boolean(replay?.hidden || replay?.classList.contains("hidden") || style?.display === "none"),
+          };
+        })()
+      `);
+      assert(
+        `Replay Tour stays unavailable on the launchpad at ${viewport.width}x${viewport.height}`,
+        helpOnLaunch.hidden,
+        JSON.stringify(helpOnLaunch),
+      );
+      await page.evaluate(`document.getElementById("help-close")?.click()`);
+
+      const tour = await page.evaluate(`
+        (async () => {
+          const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+          document.getElementById("liftoff-btn")?.click();
+          const start = Date.now();
+          while (document.body.dataset.phase !== "category" && Date.now() - start < 4000) await wait(40);
+          await wait(120);
+          const box = (node) => {
+            const rect = node.getBoundingClientRect();
+            return { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom, width: rect.width, height: rect.height };
+          };
+          const aligned = (ring, target) => {
+            const pad = 5;
+            const tol = 12;
+            return Math.abs(ring.left - Math.max(8, target.left - pad)) <= tol
+              && Math.abs(ring.top - Math.max(8, target.top - pad)) <= tol
+              && Math.abs(ring.right - Math.min(window.innerWidth - 8, target.right + pad)) <= tol
+              && Math.abs(ring.bottom - Math.min(window.innerHeight - 8, target.bottom + pad)) <= tol
+              && ring.left <= target.left + 1
+              && ring.top <= target.top + 1
+              && ring.right >= target.right - 1
+              && ring.bottom >= target.bottom - 1;
+          };
+          const steps = [];
+          const targets = ["#stage", "#chip-tray", "#radar"];
+          for (let i = 0; i < 3; i += 1) {
+            await wait(80);
+            const ring = box(document.getElementById("ftue-ring"));
+            const target = box(document.querySelector(targets[i]));
+            const tooltip = box(document.getElementById("ftue-box"));
+            steps.push({
+              step: document.getElementById("ftue-step")?.textContent || "",
+              title: document.getElementById("ftue-title")?.textContent || "",
+              ring,
+              target,
+              tooltip,
+              aligned: aligned(ring, target),
+              tooltipNear: tooltip.left < target.right + 40 && tooltip.right > target.left - 40,
+              ftueParent: document.getElementById("ftue")?.parentElement?.tagName || "",
+            });
+            if (i < 2) document.getElementById("ftue-next")?.click();
+          }
+          document.getElementById("ftue-skip")?.click();
+          return {
+            phase: document.body.dataset.phase,
+            steps,
+          };
+        })()
+      `);
+      assert(
+        `FTUE steps spotlight the category, wager, and radar targets at ${viewport.width}x${viewport.height}`,
+        tour.phase === "category"
+          && tour.steps.length === 3
+          && tour.steps.every((step) => step.aligned && step.ftueParent === "BODY")
+          && tour.steps[0].title === "Category Card"
+          && tour.steps[1].title === "Fuel Wager"
+          && tour.steps[2].title === "Radar Bar",
+        JSON.stringify(tour),
+      );
+
+      if (!viewport.mobile) {
+        await page.send("Emulation.setDeviceMetricsOverride", {
+          width: 1100,
+          height: 760,
+          deviceScaleFactor: 1,
+          mobile: false,
+        });
+        const resized = await page.evaluate(`
+          (async () => {
+            const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+            document.getElementById("info-btn")?.click();
+            const replay = document.getElementById("replay-tour");
+            const visible = Boolean(replay && !replay.hidden && !replay.classList.contains("hidden") && getComputedStyle(replay).display !== "none");
+            replay?.click();
+            await wait(120);
+            const ring = document.getElementById("ftue-ring")?.getBoundingClientRect();
+            const stage = document.getElementById("stage")?.getBoundingClientRect();
+            document.getElementById("ftue-skip")?.click();
+            return {
+              visible,
+              open: !document.getElementById("ftue")?.classList.contains("hidden"),
+              aligned: Boolean(ring && stage && ring.left <= stage.left + 1 && ring.right >= stage.right - 1 && Math.abs(ring.left - Math.max(8, stage.left - 5)) <= 12),
+            };
+          })()
+        `);
+        assert("Replay Tour is available on the category screen and stays aligned after resize", resized.visible && resized.aligned, JSON.stringify(resized));
+        await page.send("Emulation.setDeviceMetricsOverride", {
+          width: viewport.width,
+          height: viewport.height,
+          deviceScaleFactor: 1,
+          mobile: false,
+        });
+      } else {
+        const categoryHelp = await page.evaluate(`
+          (() => {
+            document.getElementById("info-btn")?.click();
+            const replay = document.getElementById("replay-tour");
+            return {
+              visible: Boolean(replay && !replay.hidden && !replay.classList.contains("hidden") && getComputedStyle(replay).display !== "none"),
+            };
+          })()
+        `);
+        assert("Replay Tour is available on the mobile category screen", categoryHelp.visible, JSON.stringify(categoryHelp));
+        await page.evaluate(`document.getElementById("help-close")?.click()`);
+      }
+
+      const gameplay = await page.evaluate(`
+        (() => {
+          const app = document.getElementById("app");
+          const star = document.querySelector(".starfield");
+          const appStyle = getComputedStyle(app);
+          return {
+            phase: document.body.dataset.phase,
+            appShadow: appStyle.boxShadow,
+            appBorderLeft: appStyle.borderLeftWidth,
+            appBorderRight: appStyle.borderRightWidth,
+            starBg: getComputedStyle(star).backgroundImage,
+            bodyBg: getComputedStyle(document.body).backgroundImage,
+            appBg: appStyle.backgroundColor,
+            starWidth: star.getBoundingClientRect().width,
+            vw: window.innerWidth,
+          };
+        })()
+      `);
+      assert(
+        `gameplay shell has no outer side borders and a full-viewport sky at ${viewport.width}x${viewport.height}`,
+        gameplay.phase === "category"
+          && (!gameplay.appShadow || gameplay.appShadow === "none")
+          && gameplay.appBorderLeft === "0px"
+          && gameplay.appBorderRight === "0px"
+          && gameplay.starBg === gameplay.bodyBg
+          && gameplay.starWidth >= gameplay.vw - 1
+          && /rgba\(0, 0, 0, 0\)|transparent/.test(gameplay.appBg),
+        JSON.stringify(gameplay),
+      );
+
+      const summary = await page.evaluate(`
+        (async () => {
+          const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+          for (let round = 0; round < 8; round += 1) {
+            const fuelStart = Date.now();
+            let fuel = document.querySelector(".fuel:not(.used)");
+            while ((!fuel || fuel.disabled) && Date.now() - fuelStart < 4000) {
+              await wait(40);
+              fuel = document.querySelector(".fuel:not(.used)");
+            }
+            fuel?.click();
+            const qStart = Date.now();
+            while (document.body.dataset.phase !== "question" && Date.now() - qStart < 5000) await wait(40);
+            document.getElementById("skip-btn")?.click();
+            const nextStart = Date.now();
+            while (
+              document.body.dataset.phase !== "category"
+              && document.body.dataset.phase !== "results"
+              && Date.now() - nextStart < 8000
+            ) {
+              document.getElementById("ascent-continue")?.click();
+              document.getElementById("next-btn")?.click();
+              await wait(40);
+            }
+          }
+          const logStart = Date.now();
+          while (document.body.dataset.phase !== "results" && Date.now() - logStart < 5000) await wait(40);
+          document.getElementById("info-btn")?.click();
+          const replay = document.getElementById("replay-tour");
+          const hidden = Boolean(replay?.hidden || replay?.classList.contains("hidden") || getComputedStyle(replay).display === "none");
+          replay?.removeAttribute("hidden");
+          replay?.classList.remove("hidden");
+          replay?.click();
+          await wait(80);
+          const app = document.getElementById("app");
+          const star = document.querySelector(".starfield");
+          return {
+            phase: document.body.dataset.phase,
+            hidden,
+            ftueOpen: !document.getElementById("ftue")?.classList.contains("hidden"),
+            appShadow: getComputedStyle(app).boxShadow,
+            appBorderLeft: getComputedStyle(app).borderLeftWidth,
+            appBorderRight: getComputedStyle(app).borderRightWidth,
+            starBg: getComputedStyle(star).backgroundImage,
+            bodyBg: getComputedStyle(document.body).backgroundImage,
+            starWidth: star.getBoundingClientRect().width,
+            vw: window.innerWidth,
+            log: document.querySelector(".flight-log .eyebrow")?.textContent || "",
+          };
+        })()
+      `);
+      assert(
+        `Replay Tour is hidden and blocked on the Journey Log at ${viewport.width}x${viewport.height}`,
+        summary.phase === "results" && summary.log === "JOURNEY LOG" && summary.hidden && !summary.ftueOpen,
+        JSON.stringify(summary),
+      );
+      assert(
+        `Journey Log keeps a borderless shell and full-viewport sky at ${viewport.width}x${viewport.height}`,
+        (!summary.appShadow || summary.appShadow === "none")
+          && summary.appBorderLeft === "0px"
+          && summary.appBorderRight === "0px"
+          && summary.starBg === summary.bodyBg
+          && summary.starWidth >= summary.vw - 1,
+        JSON.stringify(summary),
+      );
+      await page.close();
+    }
+  });
+} catch (error) {
+  assert("desktop layout and FTUE gating flow completes", false, error.message);
+} finally {
+  layoutServer.close();
 }
 
 console.log("\n== 9:16 share card canvas ==");

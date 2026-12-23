@@ -43,6 +43,12 @@
       <i class="pixel-plus plus-b" style="left:368px;top:156px"></i>
       <i class="pixel-plus plus-c twinkle-plus" style="left:22px;top:612px"></i>
       <i class="pixel-plus plus-b" style="left:356px;top:704px"></i>
+      <i class="pixel-plus twinkle-plus" style="left:18%;top:22%"></i>
+      <i class="pixel-plus plus-b" style="left:78%;top:18%"></i>
+      <i class="pixel-plus plus-c twinkle-plus" style="left:12%;top:68%"></i>
+      <i class="pixel-plus plus-b" style="left:86%;top:74%"></i>
+      <i class="pixel-plus twinkle-plus" style="left:48%;top:12%"></i>
+      <i class="pixel-plus plus-c" style="left:62%;top:84%"></i>
     </div>
     <div id="app">
       <header class="topbar">
@@ -137,24 +143,10 @@
             </li>
           </ol>
           <button class="primary-btn" id="help-close" type="button">Got it</button>
-          <button class="text-btn replay-tour" id="replay-tour" type="button">Replay Tour</button>
+          <button class="text-btn replay-tour hidden" id="replay-tour" type="button" hidden>Replay Tour</button>
         </div>
       </div>
 
-      <div class="ftue hidden" id="ftue">
-        <div class="ftue-shield" id="ftue-shield"></div>
-        <div class="ftue-ring" id="ftue-ring" aria-hidden="true"></div>
-        <div class="ftue-arrow" id="ftue-arrow" aria-hidden="true"></div>
-        <div class="ftue-box" id="ftue-box" role="dialog" aria-modal="true" aria-labelledby="ftue-step">
-          <p class="ftue-step" id="ftue-step">Step 1 of 3</p>
-          <p class="ftue-title" id="ftue-title">Category Card</p>
-          <p class="ftue-copy" id="ftue-copy"></p>
-          <div class="ftue-actions">
-            <button class="text-btn" id="ftue-skip" type="button">Skip</button>
-            <button class="primary-btn" id="ftue-next" type="button">Next</button>
-          </div>
-        </div>
-      </div>
       <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
 
       <section class="launchpad hidden" id="launchpad" aria-label="Launchpad">
@@ -183,6 +175,21 @@
         </div>
         <div class="ascent-milestone hidden" id="ascent-milestone"></div>
         <button class="ascent-continue hidden" id="ascent-continue" type="button" aria-hidden="true">CONTINUE</button>
+      </div>
+    </div>
+
+    <div class="ftue hidden" id="ftue">
+      <div class="ftue-shield" id="ftue-shield"></div>
+      <div class="ftue-ring" id="ftue-ring" aria-hidden="true"></div>
+      <div class="ftue-arrow" id="ftue-arrow" aria-hidden="true"></div>
+      <div class="ftue-box" id="ftue-box" role="dialog" aria-modal="true" aria-labelledby="ftue-step">
+        <p class="ftue-step" id="ftue-step">Step 1 of 3</p>
+        <p class="ftue-title" id="ftue-title">Category Card</p>
+        <p class="ftue-copy" id="ftue-copy"></p>
+        <div class="ftue-actions">
+          <button class="text-btn" id="ftue-skip" type="button">Skip</button>
+          <button class="primary-btn" id="ftue-next" type="button">Next</button>
+        </div>
       </div>
     </div>
 
