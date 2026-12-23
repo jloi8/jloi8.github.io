@@ -4201,6 +4201,12 @@ async function finishSeededDaily(page) {
         cardText: card?.textContent || "",
         bars: document.querySelectorAll(".daily-rank-bar").length,
         you: document.querySelectorAll(".daily-rank-bar.you").length,
+        youGold: (() => {
+          const bar = document.querySelector(".daily-rank-bar.you b");
+          if (!bar) return false;
+          const color = getComputedStyle(bar).backgroundColor;
+          return color === "rgb(255, 217, 74)";
+        })(),
         marker: Boolean(document.querySelector(".daily-rank-marker")),
         error: /error|failed|offline|unavailable/i.test(card?.textContent || ""),
         placeholder: Boolean(document.querySelector(".daily-rank-placeholder, .daily-rank-error")),
@@ -4248,6 +4254,7 @@ try {
           !/FIRST LAUNCH TODAY/.test(first.cardText) &&
           first.bars === 7 &&
           first.you === 1 &&
+          first.youGold &&
           first.marker &&
           !first.error &&
           first.fits &&
@@ -4420,6 +4427,7 @@ try {
             !/LAUNCHES/.test(first.cardText) &&
             first.bars === 7 &&
             first.you === 1 &&
+            first.youGold &&
             first.marker &&
             !first.error &&
             first.fits &&

@@ -1108,7 +1108,8 @@ body[data-phase="spinning"] .eyebrow {
   transition: height 520ms steps(5, end);
 }
 
-.daily-rank-bar.you b {
+.daily-rank-bar.you b,
+.daily-rank.ready .daily-rank-bar.you b {
   background: var(--gold);
   border-color: #fff8e7;
   box-shadow: 0 0 0 1px #fff8e7, 0 0 8px rgba(255, 217, 74, 0.55);
