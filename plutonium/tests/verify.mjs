@@ -7,7 +7,9 @@ import { matchAnswer } from "../js/matcher.js";
 import { resolveAnswer, timeoutAnswer } from "../js/grade.js";
 import {
   BASE_MAX,
+  BEFORE_AFTER_CATEGORY,
   CATEGORIES,
+  REGULAR_CATEGORIES,
   DEEP_SPACE_SCORE,
   PLANETS,
   PLUTO_SCORE,
@@ -517,11 +519,33 @@ assert("submit path locks against double submission", /state\.answerLocked/.test
 assert("grading helper uses the same matcher and scoring path", /matchAnswer/.test(gradeSource) && /scoreRound/.test(gradeSource));
 
 console.log("\n== Unique daily categories ==");
-assert("bank has 8 categories", CATEGORIES.length === 8);
+assert("bank has 15 categories", CATEGORIES.length === 15);
+assert("bank has 14 regular categories", REGULAR_CATEGORIES.length === 14);
+assert("question bank has 540 questions", QUESTIONS.length === 540, `count=${QUESTIONS.length}`);
+const questionIds = QUESTIONS.map((question) => question.id);
+assert("all question IDs are unique", new Set(questionIds).size === questionIds.length);
+for (const question of QUESTIONS) {
+  assert(
+    `${question.id} has prompt, answer, and acceptedAliases`,
+    Boolean(question.prompt?.trim()) &&
+      Boolean(question.answer?.trim()) &&
+      Array.isArray(question.acceptedAliases),
+  );
+}
+const regularAnswers = QUESTIONS.filter((question) => question.category !== BEFORE_AFTER_CATEGORY).map((question) =>
+  question.answer.trim().toLowerCase(),
+);
+assert(
+  "regular categories have no duplicate canonical answers",
+  new Set(regularAnswers).size === regularAnswers.length,
+  regularAnswers.filter((answer, index) => regularAnswers.indexOf(answer) !== index).join(", "),
+);
 for (const category of CATEGORIES) {
+  const categoryQuestions = QUESTIONS.filter((question) => question.category === category);
+  assert(`${category} has 36 questions`, categoryQuestions.length === 36, `count=${categoryQuestions.length}`);
   for (const difficulty of ["easy", "medium", "hard"]) {
-    const count = QUESTIONS.filter((question) => question.category === category && question.difficulty === difficulty).length;
-    assert(`${category} has ${difficulty} questions`, count >= 1, `count=${count}`);
+    const count = categoryQuestions.filter((question) => question.difficulty === difficulty).length;
+    assert(`${category} has 12 ${difficulty} questions`, count === 12, `count=${count}`);
   }
 }
 
@@ -531,16 +555,30 @@ function shiftIso(iso, days) {
   return date.toISOString().slice(0, 10);
 }
 
-for (let i = 0; i < 30; i += 1) {
+let beforeAfterDays = 0;
+for (let i = 0; i < 365; i += 1) {
   const date = shiftIso("2026-01-01", i);
   const board = buildBoard({ date, bank: QUESTIONS });
   const categories = board.rounds.map((round) => round.category);
+  const beforeAfterRound = board.rounds.find((round) => round.category === BEFORE_AFTER_CATEGORY);
+  if (beforeAfterRound) beforeAfterDays += 1;
   assert(
     `daily ${date} uses 8 unique categories`,
     categories.length === 8 && new Set(categories).size === 8,
     categories.join(", "),
   );
+  assert(
+    `daily ${date} never assigns Before & After to easy`,
+    !beforeAfterRound || beforeAfterRound.difficulty !== "easy",
+    beforeAfterRound ? beforeAfterRound.difficulty : "absent",
+  );
 }
+const beforeAfterRate = beforeAfterDays / 365;
+assert(
+  "Before & After appears on roughly 15-35% of 365 simulated days",
+  beforeAfterRate >= 0.15 && beforeAfterRate <= 0.35,
+  `rate=${beforeAfterRate.toFixed(3)} days=${beforeAfterDays}`,
+);
 
 for (let weekday = 0; weekday < 7; weekday += 1) {
   for (let nonce = 0; nonce < 4; nonce += 1) {
@@ -551,10 +589,16 @@ for (let weekday = 0; weekday < 7; weekday += 1) {
       seedKey: practiceSeed(weekday, `verify-${nonce}`),
     });
     const categories = board.rounds.map((round) => round.category);
+    const beforeAfterRound = board.rounds.find((round) => round.category === BEFORE_AFTER_CATEGORY);
     assert(
       `practice weekday ${weekday} nonce ${nonce} uses 8 unique categories`,
       categories.length === 8 && new Set(categories).size === 8,
       categories.join(", "),
+    );
+    assert(
+      `practice weekday ${weekday} nonce ${nonce} never assigns Before & After to easy`,
+      !beforeAfterRound || beforeAfterRound.difficulty !== "easy",
+      beforeAfterRound ? beforeAfterRound.difficulty : "absent",
     );
   }
 }
