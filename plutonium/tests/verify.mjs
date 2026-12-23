@@ -804,6 +804,21 @@ assert("planet svg uses a compact full-width viewBox", /viewBox="0 0 360 128"/.t
 const stageRule = cssSource.match(/\.stage \{[^}]*\}/)?.[0] || "";
 assert("question card is not a clipped inner scroller", /overflow:\s*visible/.test(stageRule) && !/overflow:\s*auto/.test(stageRule), stageRule);
 assert("short viewports can use normal document scrolling", /overflow-y:\s*auto/.test(cssSource) && /min-height:\s*var\(--vvh\)/.test(cssSource));
+assert(
+  "in-round stage card grows to fill the mobile viewport",
+  /body\[data-phase="category"\] \.stage,[\s\S]*body\[data-phase="spinning"\] \.stage,[\s\S]*body\[data-phase="feedback"\] \.stage \{[\s\S]*flex:\s*1 1 auto/.test(cssSource)
+    && !/body\[data-phase="category"\] \.stage,\s*body\[data-phase="spinning"\] \.stage \{\s*flex:\s*0 0 auto/.test(cssSource),
+);
+assert(
+  "wager, spinning, and feedback keep category then spinner then tray order",
+  /id="stage-body"[\s\S]*id="radar"[\s\S]*id="chip-tray"/.test(htmlSource)
+    && !/body\[data-phase="feedback"\] \.radar \{[^}]*order:\s*1/.test(cssSource)
+    && !/body\[data-phase="feedback"\] \.stage-body \{[^}]*order:\s*2/.test(cssSource),
+);
+assert(
+  "in-round main zone flexes above the spinner and wager tray",
+  /body\[data-phase="category"\] \.stage-body,[\s\S]*body\[data-phase="spinning"\] \.stage-body,[\s\S]*body\[data-phase="feedback"\] \.stage-body \{[\s\S]*flex:\s*1 1 auto[\s\S]*justify-content:\s*center/.test(cssSource),
+);
 
 const MIME = {
   ".html": "text/html; charset=utf-8",
@@ -3374,9 +3389,22 @@ try {
           const progress = document.getElementById("run-progress");
           const progressBox = progress ? box(progress) : null;
           const stackedBoxes = [...document.querySelectorAll("#app > .run-progress, #app > .stage")];
+          const bodyBox = box(document.getElementById("stage-body"));
+          const fuelHeights = [...document.querySelectorAll(".fuel")].map((node) => box(node).height);
+          const availableBelowHeader = Math.max(1, vh - (progressBox ? progressBox.bottom : 0));
           return {
             phase: document.body.dataset.phase,
             category: originalTitle,
+            stageTop: stageBox.top,
+            stageBottom: stageBox.bottom,
+            stageHeight: stageBox.height,
+            fillBelowHeader: stageBox.height / availableBelowHeader,
+            bottomGap: vh - stageBox.bottom,
+            trayTop: trayBox.top,
+            trayInLowerHalf: trayBox.top >= vh * 0.52,
+            minFuelHeight: fuelHeights.length ? Math.min(...fuelHeights) : 0,
+            bodyAboveRadar: bodyBox.bottom <= radarBox.top + 1,
+            spinnerBelowContent: bodyBox.bottom <= radarBox.top + 1 && radarBox.bottom <= trayBox.top + 1,
             eyebrow: eyebrow?.textContent || "",
             titleAlign: titleStyle.textAlign,
             eyebrowAlign: eyebrowStyle.textAlign,
@@ -3421,7 +3449,96 @@ try {
       assert(`run progress line stays lightweight and live at ${label}`, layout.statusBorderless && /RUN [1-8]\/8/.test(layout.statusText) && /\/ 360/.test(layout.statusText), JSON.stringify(layout));
       if (viewport.width === 390 && viewport.height === 664) {
         assert("390x664 wager buttons stay above the fold without scrolling", layout.trayInside && layout.stageInside && layout.noVerticalScroll && layout.reelHeight <= 42, JSON.stringify(layout));
+        assert("390x664 wager stage fills the compact viewport without clipping", layout.fillBelowHeader >= 0.8 && layout.bottomGap <= 16 && layout.spinnerBelowContent && layout.minFuelHeight >= 40, JSON.stringify(layout));
       }
+      if (viewport.width === 390 && viewport.height === 844) {
+        assert("390x844 wager stage fills the tall mobile viewport", layout.fillBelowHeader >= 0.8 && layout.stageHeight / layout.vh >= 0.75 && layout.bottomGap <= 20 && layout.bottomGap >= 0, JSON.stringify(layout));
+        assert("390x844 wager buttons sit in the lower thumb zone without overflow", layout.trayInside && layout.trayInLowerHalf && layout.noVerticalScroll && layout.minFuelHeight >= 48 && layout.spinnerBelowContent, JSON.stringify(layout));
+      }
+      if (viewport.width === 1280 && viewport.height === 800) {
+        assert("1280x800 wager stage stays a full-height centered column", layout.fillBelowHeader >= 0.75 && layout.bottomGap <= 20 && layout.spinnerBelowContent && layout.stageInside, JSON.stringify(layout));
+      }
+      await page.close();
+    }
+
+    for (const viewport of [
+      { width: 390, height: 664, mobile: true },
+      { width: 390, height: 844, mobile: true },
+      { width: 1280, height: 800, mobile: false },
+    ]) {
+      const page = await openPage(debugPort, wagerUiUrl, 20000);
+      await page.send("Emulation.setDeviceMetricsOverride", {
+        width: viewport.width,
+        height: viewport.height,
+        deviceScaleFactor: viewport.mobile ? 2 : 1,
+        mobile: viewport.mobile,
+      });
+      await page.evaluate(`localStorage.clear()`);
+      await page.send("Page.reload", { ignoreCache: true });
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      const feedback = await page.evaluate(`
+        (async () => {
+          const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+          document.getElementById("liftoff-btn")?.click();
+          const start = Date.now();
+          while (document.body.dataset.phase !== "category" && Date.now() - start < 4000) await wait(40);
+          document.getElementById("ftue-skip")?.click();
+          const wagerStage = document.getElementById("stage").getBoundingClientRect();
+          document.querySelector('.fuel[data-value="40"]').click();
+          const qStart = Date.now();
+          while (document.body.dataset.phase !== "question" && Date.now() - qStart < 5000) await wait(40);
+          document.getElementById("skip-btn")?.click();
+          const fStart = Date.now();
+          while (Date.now() - fStart < 9000) {
+            const ascent = document.getElementById("ascent");
+            const cont = document.getElementById("ascent-continue");
+            if (cont && !cont.classList.contains("hidden") && !cont.disabled) cont.click();
+            if (document.body.dataset.phase === "feedback" && (ascent?.classList.contains("hidden") ?? true) && document.getElementById("next-btn")) break;
+            await wait(40);
+          }
+          await wait(180);
+          const box = (node) => node.getBoundingClientRect();
+          const stage = document.getElementById("stage");
+          const body = document.getElementById("stage-body");
+          const radar = document.getElementById("radar");
+          const tray = document.getElementById("chip-tray");
+          const stageBox = box(stage);
+          const bodyBox = box(body);
+          const radarBox = box(radar);
+          const trayBox = box(tray);
+          const vh = window.visualViewport?.height || window.innerHeight;
+          return {
+            phase: document.body.dataset.phase,
+            headline: document.querySelector(".result-score")?.textContent || "",
+            wagerStageTop: wagerStage.top,
+            wagerStageBottom: wagerStage.bottom,
+            wagerStageHeight: wagerStage.height,
+            stageTop: stageBox.top,
+            stageBottom: stageBox.bottom,
+            stageHeight: stageBox.height,
+            sameCardHeight: Math.abs(stageBox.height - wagerStage.height) <= 2 && Math.abs(stageBox.top - wagerStage.top) <= 2 && Math.abs(stageBox.bottom - wagerStage.bottom) <= 2,
+            bodyAboveRadar: bodyBox.bottom <= radarBox.top + 1,
+            radarAboveTray: radarBox.bottom <= trayBox.top + 1,
+            spinnerBelowContent: bodyBox.bottom <= radarBox.top + 1 && radarBox.bottom <= trayBox.top + 1,
+            fillRatio: stageBox.height / vh,
+            bottomGap: vh - stageBox.bottom,
+            trayInside: trayBox.bottom <= vh + 1 && trayBox.top >= 0,
+            noVerticalScroll: document.documentElement.scrollHeight <= vh + 1,
+            vh,
+          };
+        })()
+      `);
+      const label = `${viewport.width}x${viewport.height}`;
+      assert(
+        `feedback stage matches the wager card geometry at ${label}`,
+        feedback.phase === "feedback" && /SKIPPED/.test(feedback.headline) && feedback.sameCardHeight && feedback.fillRatio >= 0.75 && feedback.bottomGap <= 20,
+        JSON.stringify(feedback),
+      );
+      assert(
+        `feedback spinner stays below the result and above the wager tray at ${label}`,
+        feedback.spinnerBelowContent && feedback.bodyAboveRadar && feedback.radarAboveTray && feedback.trayInside && feedback.noVerticalScroll,
+        JSON.stringify(feedback),
+      );
       await page.close();
     }
 
@@ -3470,6 +3587,7 @@ try {
     const spinViewports = [
       { width: 1280, height: 800, mobile: false, reducedMotion: false },
       { width: 390, height: 664, mobile: true, reducedMotion: false },
+      { width: 390, height: 844, mobile: true, reducedMotion: false },
       { width: 1280, height: 800, mobile: false, reducedMotion: true },
     ];
     for (const viewport of spinViewports) {

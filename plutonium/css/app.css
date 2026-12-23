@@ -708,20 +708,45 @@ button, input { font: inherit; }
   width: 100%;
 }
 
-body[data-phase="category"] .stage,
-body[data-phase="spinning"] .stage {
-  flex: 0 0 auto;
+body[data-phase="category"] #app,
+body[data-phase="spinning"] #app,
+body[data-phase="feedback"] #app {
+  height: var(--vv-height, var(--vvh));
+  min-height: var(--vv-height, var(--vvh));
+  max-height: var(--vv-height, var(--vvh));
+  overflow: hidden;
 }
 
-body[data-phase="category"] .stage-body,
-body[data-phase="spinning"] .stage-body {
-  flex: 0 0 auto;
+body[data-phase="category"] .stage,
+body[data-phase="spinning"] .stage,
+body[data-phase="feedback"] .stage {
+  flex: 1 1 auto;
+  min-height: 0;
   justify-content: flex-start;
 }
 
-body[data-phase="feedback"] .stage-body { order: 2; }
-body[data-phase="feedback"] .radar { order: 1; margin-top: 0; }
-body[data-phase="feedback"] .fuel-tray { order: 3; }
+body[data-phase="category"] .stage-body,
+body[data-phase="spinning"] .stage-body,
+body[data-phase="feedback"] .stage-body {
+  flex: 1 1 auto;
+  justify-content: center;
+  min-height: 0;
+}
+
+body[data-phase="category"] .radar,
+body[data-phase="spinning"] .radar,
+body[data-phase="feedback"] .radar {
+  order: 0;
+  margin-top: clamp(8px, 1.6dvh, 16px);
+  margin-bottom: clamp(10px, 1.8dvh, 16px);
+}
+
+body[data-phase="category"] .fuel-tray,
+body[data-phase="spinning"] .fuel-tray,
+body[data-phase="feedback"] .fuel-tray {
+  order: 0;
+  margin-top: 0;
+}
 
 .stage.switching {
   opacity: 0;
@@ -1409,6 +1434,14 @@ body.vv-tight[data-phase="question"] .focus-wager {
     gap: 6px;
   }
   .stage { flex: 0 0 auto; justify-content: flex-start; }
+  body[data-phase="category"] #app,
+  body[data-phase="spinning"] #app,
+  body[data-phase="feedback"] #app {
+    height: auto;
+    min-height: var(--vvh);
+    max-height: none;
+    overflow: visible;
+  }
 }
 
 body[data-phase="results"] .run-progress,
@@ -1943,6 +1976,20 @@ body[data-phase="ascent"] .stage {
   .hud-well { height: auto; min-height: 0; display: block; }
   .finale-map { --deck-h: auto; }
   .stage { flex: 1 1 auto; justify-content: flex-start; padding: 8px 10px 10px; min-height: 0; }
+  body[data-phase="category"] #app,
+  body[data-phase="spinning"] #app,
+  body[data-phase="feedback"] #app {
+    height: var(--vv-height, var(--vvh));
+    min-height: var(--vv-height, var(--vvh));
+    max-height: var(--vv-height, var(--vvh));
+    overflow: hidden;
+  }
+  body[data-phase="category"] .stage,
+  body[data-phase="spinning"] .stage,
+  body[data-phase="feedback"] .stage {
+    flex: 1 1 auto;
+    min-height: 0;
+  }
   body[data-phase="results"] #app {
     height: var(--vv-height, var(--vvh));
     min-height: var(--vv-height, var(--vvh));
@@ -1974,7 +2021,8 @@ body[data-phase="ascent"] .stage {
   body[data-phase="category"] .eyebrow,
   body[data-phase="spinning"] .eyebrow { margin-bottom: 8px; }
   body[data-phase="category"] .stage,
-  body[data-phase="spinning"] .stage { padding: 10px 10px 12px; }
+  body[data-phase="spinning"] .stage,
+  body[data-phase="feedback"] .stage { padding: 10px 10px 12px; }
   .radar { margin: 8px 0 10px; }
   :root { --reel-h: 40px; }
   .radar-badge { padding: 5px 8px; font-size: 0.54rem; }
