@@ -68,7 +68,7 @@ const VOICE_UNAVAILABLE = "Voice input unavailable on this browser";
 const MIC_MARKUP = `<svg viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true"><rect x="6" y="1" width="4" height="7" fill="currentColor"/><rect x="5" y="2" width="1" height="5" fill="currentColor"/><rect x="10" y="2" width="1" height="5" fill="currentColor"/><rect x="4" y="6" width="1" height="3" fill="currentColor"/><rect x="11" y="6" width="1" height="3" fill="currentColor"/><rect x="5" y="9" width="6" height="1" fill="currentColor"/><rect x="7" y="10" width="2" height="2" fill="currentColor"/><rect x="5" y="12" width="6" height="1" fill="currentColor"/></svg>`;
 const FTUE_STEPS = [
   {
-    target: ".stage",
+    target: "#stage-body",
     title: "Category Card",
     body: "Every round shows a fresh category. A category never repeats on the same day. The full planet journey replay plays on the final summary screen.",
   },
@@ -1008,7 +1008,7 @@ function updateViewport() {
   document.body.classList.toggle("vv-compact", compactQuestion);
   document.body.classList.toggle("vv-tight", tightQuestion);
   setKeyboardMode((keyboardDelta || compactQuestion) && state.phase === "question");
-  if (state.lockedDifficulty) lockReel(state.lockedDifficulty);
+  if (state.lockedDifficulty && !state.spinning) lockReel(state.lockedDifficulty);
   placeLaunchRocket();
   if (state.ftueActive) placeFtue();
 }
@@ -1069,7 +1069,6 @@ async function spinReel() {
   if (!state.selectedChip || state.spinning) return;
   state.spinning = true;
   setPhase("spinning");
-  state.lockedDifficulty = currentRound().difficulty;
   persistDailyProgress();
   setReelLocked(false);
   renderTray(false);
@@ -1081,6 +1080,7 @@ async function spinReel() {
 
   const target = round.difficulty;
   fillReelStrip();
+  setReelLocked(false);
   const h = symbolHeight();
   const order = { easy: 0, medium: 1, hard: 2 };
   const end = (18 + order[target]) * h;

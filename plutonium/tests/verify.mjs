@@ -404,6 +404,8 @@ assert("logo returns to today's round", /id="home-logo"/.test(htmlSource) && /fu
 assert("difficulty spin lasts about 2 seconds", /SPIN_MS\s*=\s*2000/.test(appSource));
 assert("landed difficulty holds for about 750ms before the question", /LAND_HOLD_MS\s*=\s*750/.test(appSource) && /await wait\(LAND_HOLD_MS\)/.test(appSource) && /function spinReel[\s\S]*lockReel\(target\)[\s\S]*await wait\(LAND_HOLD_MS\)[\s\S]*startQuestion\(\)/.test(appSource));
 assert("wager buttons stay disabled through the spin and landed hold", /state\.spinning = true/.test(appSource) && /btn\.disabled = !enabled \|\| used \|\| state\.spinning/.test(appSource) && /function spinReel[\s\S]*await wait\(LAND_HOLD_MS\)[\s\S]*state\.spinning = false/.test(appSource));
+assert("viewport updates leave the reel unlocked while it is spinning", /if \(state\.lockedDifficulty && !state\.spinning\) lockReel\(state\.lockedDifficulty\)/.test(appSource) && /function spinReel[\s\S]*fillReelStrip\(\);\s*setReelLocked\(false\)/.test(appSource) && !/function spinReel[\s\S]*state\.lockedDifficulty = currentRound\(\)\.difficulty/.test(appSource));
+assert("reduced motion does not freeze the difficulty reel transform", !/prefers-reduced-motion: reduce[\s\S]{0,800}\.reel-strip/.test(cssSource) && !/prefers-reduced-motion: reduce[\s\S]{0,800}\.reel-window:not\(\.landed\)/.test(cssSource));
 assert("idle radar shows unknown difficulty as ???", /radar-face idle[\s\S]*\?\?\?/.test(iconsSource) && !/RADAR/.test(iconsSource) && !/<strong>READY<\/strong>/.test(iconsSource) && !/RADAR READY/i.test(appSource + htmlSource + cssSource + iconsSource));
 assert("locked radar still shows EASY MEDIUM HARD", /short: "EASY"/.test(iconsSource) && /short: "MEDIUM"/.test(iconsSource) && /short: "HARD"/.test(iconsSource));
 assert("wager category header is centered and enlarged", /body\[data-phase="category"\] \.stage-body[\s\S]*text-align:\s*center/.test(cssSource) && /body\[data-phase="category"\] \.eyebrow[\s\S]*text-align:\s*center/.test(cssSource) && /\.sector-title \{[\s\S]*text-align:\s*center/.test(cssSource) && /\.sector-title \{[\s\S]*font-size:\s*clamp\(1\.08rem/.test(cssSource));
@@ -734,9 +736,10 @@ console.log("\n== Compact mobile layout guards ==");
 assert("stacked sections refuse to shrink", /\.radar \{[\s\S]*flex-shrink:\s*0/.test(cssSource) && /\.stage \{[\s\S]*flex-shrink:\s*0/.test(cssSource) && /\.fuel-tray \{[\s\S]*flex-shrink:\s*0/.test(cssSource));
 assert("gameplay markup omits the solar-system planet map", !/id="solar-svg"/.test(htmlSource) && !/class="hud-well"/.test(htmlSource));
 assert("gameplay markup drops the separate bordered telemetry HUD", !/class="telemetry"/.test(htmlSource) && !/class="flight-deck"/.test(htmlSource) && !/id="flight-deck"/.test(htmlSource));
-assert("remaining difficulty counters sit in the spinner bar", /id="radar"[\s\S]*id="counts"/.test(htmlSource) && /class="hazards" id="counts"/.test(htmlSource) && /id="reel-window"[\s\S]*id="counts"/.test(htmlSource));
-assert("stage card keeps a borderless live status line", /id="stage"[\s\S]*id="stage-status"[\s\S]*id="round-label"[\s\S]*id="score-label"[\s\S]*id="planet-label"/.test(htmlSource) && /\.stage-status \{[\s\S]*border:\s*0/.test(cssSource) && /\.stage-status \{[\s\S]*background:\s*transparent/.test(cssSource) && /0 \/ 360/.test(htmlSource));
-assert("spinner bar keeps counters on one unwrapped row", /\.reel-bezel \{[\s\S]*flex-wrap:\s*nowrap/.test(cssSource) && /\.hazards \{[\s\S]*flex-wrap:\s*nowrap/.test(cssSource) && /\.hazards \{[\s\S]*white-space:\s*nowrap/.test(cssSource));
+assert("remaining difficulty counters sit in the top run progress row", /id="run-progress"[\s\S]*id="counts"/.test(htmlSource) && /class="hazards" id="counts"/.test(htmlSource) && /id="stage-status"[\s\S]*id="counts"/.test(htmlSource) && !/id="radar"[\s\S]*id="counts"/.test(htmlSource));
+assert("stage card owns the category, spinner, and wager buttons", /id="stage"[\s\S]*id="stage-body"[\s\S]*id="radar"[\s\S]*id="chip-tray"/.test(htmlSource) && /id="reel-window"/.test(htmlSource));
+assert("run progress keeps a borderless live status line", /id="run-progress"[\s\S]*id="stage-status"[\s\S]*id="round-label"[\s\S]*id="score-label"[\s\S]*id="planet-label"/.test(htmlSource) && /\.stage-status \{[\s\S]*border:\s*0/.test(cssSource) && /\.stage-status \{[\s\S]*background:\s*transparent/.test(cssSource) && /0 \/ 360/.test(htmlSource));
+assert("run progress keeps counters on one unwrapped row", /\.run-progress \{[\s\S]*display:\s*flex/.test(cssSource) && /\.hazards \{[\s\S]*flex-wrap:\s*nowrap/.test(cssSource) && /\.hazards \{[\s\S]*white-space:\s*nowrap/.test(cssSource));
 assert("live HUD ids still update round score and next planet", /roundLabel\.textContent = `RUN \$\{Math\.min\(state\.roundIndex \+ 1, 8\)\}\/8`/.test(appSource) && /scoreLabel\.textContent = shown > 360 \? String\(shown\) : `\$\{shown\} \/ 360`/.test(appSource) && /planetLabel\.textContent = flightStatus\(\)/.test(appSource) && /function setStageHtml/.test(appSource) && /stageBody/.test(appSource));
 assert("mobile layout still pins to dynamic viewport height", /--vvh:\s*100dvh/.test(cssSource) && /height:\s*var\(--vv-height, var\(--vvh\)\)/.test(cssSource));
 assert("finale flight log injects the solar-system planet map", /id="solar-svg"/.test(appSource) && /finale-map/.test(appSource) && /viewBox="0 0 360 128"/.test(appSource));
@@ -2193,10 +2196,10 @@ try {
           phase: document.body.dataset.phase,
           scores,
           solar: Boolean(document.getElementById("solar-svg")),
-          hud: Boolean(status) && Boolean(document.getElementById("stage")?.contains(status)),
+          hud: Boolean(status) && Boolean(document.getElementById("run-progress")?.contains(status)),
           hudVisible: Boolean(status && statusStyle && statusStyle.display !== "none" && statusStyle.visibility !== "hidden" && status.getBoundingClientRect().height > 0),
           telemetryGone: !document.querySelector(".telemetry") && !document.querySelector(".flight-deck"),
-          countsInRadar: Boolean(counts && document.getElementById("radar")?.contains(counts)),
+          countsInProgress: Boolean(counts && document.getElementById("run-progress")?.contains(counts)),
           roundLabel: document.getElementById("round-label")?.textContent || "",
           scoreLabel: document.getElementById("score-label")?.textContent || "",
           radar: Boolean(document.getElementById("radar")),
@@ -2215,7 +2218,7 @@ try {
     assert("tour speech box stays on a 390x664 screen", wager.boxInside, JSON.stringify(wager));
     assert("tour mentions the finale planet journey replay", /final summary screen/.test(wager.copy) && /journey/.test(wager.copy) && !/flight/i.test(wager.copy), wager.copy);
     assert("wager screen stays free of the planet map", wager.scores.length === 0 && !wager.solar && wager.hud && wager.radar && wager.fuels === 8, JSON.stringify(wager));
-    assert("gameplay keeps the run score HUD visible", wager.hudVisible && wager.telemetryGone && wager.countsInRadar && /^RUN [1-8]\/8$/.test(wager.roundLabel) && /\/ 360$/.test(wager.scoreLabel), JSON.stringify(wager));
+    assert("gameplay keeps the run score HUD visible", wager.hudVisible && wager.telemetryGone && wager.countsInProgress && /^RUN [1-8]\/8$/.test(wager.roundLabel) && /\/ 360$/.test(wager.scoreLabel), JSON.stringify(wager));
     assert("top bar keeps the info button without wrapping", wager.info && !wager.topbarWrap, JSON.stringify(wager));
 
     await page.evaluate(`document.getElementById("ftue-skip").click()`);
@@ -3311,7 +3314,9 @@ try {
           const statusStyle = status ? getComputedStyle(status) : null;
           const countsStyle = counts ? getComputedStyle(counts) : null;
           const bezelStyle = bezel ? getComputedStyle(bezel) : null;
-          const stackedBoxes = [...document.querySelectorAll("#app > .radar, #app > .stage")];
+          const progress = document.getElementById("run-progress");
+          const progressBox = progress ? box(progress) : null;
+          const stackedBoxes = [...document.querySelectorAll("#app > .run-progress, #app > .stage")];
           return {
             phase: document.body.dataset.phase,
             category: originalTitle,
@@ -3327,19 +3332,21 @@ try {
             badgeSize: parseFloat(getComputedStyle(document.querySelector(".radar-badge") || idle).fontSize) || 0,
             idleSize: idle ? parseFloat(getComputedStyle(idle).fontSize) : 0,
             stageInside: inside(stage),
-            radarInside: inside(radar),
-            trayInside: inside(tray),
+            radarInside: inside(radar) && stage.contains(radar),
+            trayInside: inside(tray) && stage.contains(tray),
             titleInside: inside(title),
             noHorizontalOverflow: document.documentElement.scrollWidth <= vw + 1 && document.body.scrollWidth <= vw + 1,
+            noVerticalScroll: document.documentElement.scrollHeight <= vh + 1,
+            categoryAboveRadar: titleBox.bottom <= radarBox.top + 1,
             radarAboveTray: radarBox.bottom <= trayBox.top + 1,
             telemetryGone: !document.querySelector(".telemetry") && !document.querySelector(".flight-deck"),
-            twoStackedBoxes: stackedBoxes.length === 2 && radarBox.bottom <= stageBox.top + 1,
-            countsInRadar: Boolean(counts && radar?.contains(counts)),
-            countsSingleRow: Boolean(countsBox && bezelBox && Math.abs(countsBox.top + countsBox.height / 2 - (reelBox.top + reelBox.height / 2)) <= 6 && countsBox.bottom <= bezelBox.bottom + 1 && countsBox.top >= bezelBox.top - 1),
+            oneStageCard: stackedBoxes.length === 2 && progressBox && progressBox.bottom <= stageBox.top + 1,
+            countsInProgress: Boolean(counts && progress?.contains(counts)),
+            countsSingleRow: Boolean(countsBox && progressBox && Math.abs(countsBox.top + countsBox.height / 2 - (progressBox.top + progressBox.height / 2)) <= 8 && countsBox.bottom <= progressBox.bottom + 1 && countsBox.top >= progressBox.top - 1),
             spinnerNoWrap: bezelStyle?.flexWrap === "nowrap" && countsStyle?.flexWrap === "nowrap",
-            spinnerUnclipped: Boolean(bezel && counts && bezel.scrollWidth <= bezel.clientWidth + 1 && counts.scrollWidth <= counts.clientWidth + 1 && countsBox.right <= bezelBox.right + 1 && countsBox.left >= reelBox.right - 1),
-            statusInStage: Boolean(status && stage?.contains(status)),
-            statusBorderless: Boolean(statusStyle && statusStyle.borderTopWidth === "0px" && statusStyle.backgroundColor === "rgba(0, 0, 0, 0)" && statusBox && statusBox.top >= stageBox.top - 1 && statusBox.bottom <= titleBox.top + 1),
+            progressUnclipped: Boolean(progress && counts && progress.scrollWidth <= progress.clientWidth + 1 && counts.scrollWidth <= counts.clientWidth + 1 && countsBox.right <= progressBox.right + 1),
+            statusInProgress: Boolean(status && progress?.contains(status)),
+            statusBorderless: Boolean(statusStyle && statusStyle.borderTopWidth === "0px" && statusStyle.backgroundColor === "rgba(0, 0, 0, 0)" && statusBox && progressBox && statusBox.top >= progressBox.top - 1 && statusBox.bottom <= stageBox.top + 1),
             statusText: status?.textContent.replace(/\\s+/g, " ").trim() || "",
             longFits,
             vh,
@@ -3350,11 +3357,14 @@ try {
       const label = `${viewport.width}x${viewport.height}`;
       assert(`wager category is centered and prominent at ${label}`, layout.phase === "category" && layout.titleAlign === "center" && layout.eyebrowAlign === "center" && layout.titleCentered && layout.titleSize >= 16, JSON.stringify(layout));
       assert(`idle radar shows ??? instead of RADAR READY at ${label}`, layout.idleText === "???" && layout.idleCentered && layout.radarReadyGone && layout.idleSize >= 12, JSON.stringify(layout));
-      assert(`larger difficulty spinner fits above the wager grid at ${label}`, layout.reelHeight >= 40 && layout.radarAboveTray && layout.radarInside && layout.trayInside, JSON.stringify(layout));
+      assert(`difficulty spinner sits below the category and above the wager grid at ${label}`, layout.reelHeight >= 40 && layout.categoryAboveRadar && layout.radarAboveTray && layout.radarInside && layout.trayInside, JSON.stringify(layout));
       assert(`wager layout stays unclipped without overflow at ${label}`, layout.stageInside && layout.titleInside && layout.noHorizontalOverflow && layout.longFits.every((row) => row.fits), JSON.stringify(layout));
-      assert(`gameplay uses two stacked boxes without the old HUD at ${label}`, layout.telemetryGone && layout.twoStackedBoxes && layout.statusInStage, JSON.stringify(layout));
-      assert(`spinner bar keeps remaining counters on one crisp row at ${label}`, layout.countsInRadar && layout.countsSingleRow && layout.spinnerNoWrap && layout.spinnerUnclipped, JSON.stringify(layout));
-      assert(`stage status line stays lightweight and live at ${label}`, layout.statusBorderless && /RUN [1-8]\/8/.test(layout.statusText) && /\/ 360/.test(layout.statusText), JSON.stringify(layout));
+      assert(`gameplay keeps run progress above one stage card at ${label}`, layout.telemetryGone && layout.oneStageCard && layout.statusInProgress, JSON.stringify(layout));
+      assert(`run progress keeps remaining counters on one crisp row at ${label}`, layout.countsInProgress && layout.countsSingleRow && layout.spinnerNoWrap && layout.progressUnclipped, JSON.stringify(layout));
+      assert(`run progress line stays lightweight and live at ${label}`, layout.statusBorderless && /RUN [1-8]\/8/.test(layout.statusText) && /\/ 360/.test(layout.statusText), JSON.stringify(layout));
+      if (viewport.width === 390 && viewport.height === 664) {
+        assert("390x664 wager buttons stay above the fold without scrolling", layout.trayInside && layout.stageInside && layout.noVerticalScroll && layout.reelHeight <= 42, JSON.stringify(layout));
+      }
       await page.close();
     }
 
@@ -3399,6 +3409,139 @@ try {
     assert("landed difficulty holds about 750ms before the question", hold.questionPhase === "question" && hold.holdMs >= 650 && hold.holdMs <= 1100, JSON.stringify(hold));
     assert("wager buttons stay disabled during the landed hold", hold.fuelsDisabled, JSON.stringify(hold));
     await holdPage.close();
+
+    const spinViewports = [
+      { width: 1280, height: 800, mobile: false, reducedMotion: false },
+      { width: 390, height: 664, mobile: true, reducedMotion: false },
+      { width: 1280, height: 800, mobile: false, reducedMotion: true },
+    ];
+    for (const viewport of spinViewports) {
+      const spinPage = await openPage(debugPort, wagerUiUrl, 20000);
+      await spinPage.send("Emulation.setDeviceMetricsOverride", {
+        width: viewport.width,
+        height: viewport.height,
+        deviceScaleFactor: viewport.mobile ? 2 : 1,
+        mobile: viewport.mobile,
+      });
+      if (viewport.reducedMotion) {
+        await spinPage.send("Emulation.setEmulatedMedia", {
+          features: [{ name: "prefers-reduced-motion", value: "reduce" }],
+        });
+      }
+      await spinPage.evaluate(`localStorage.clear()`);
+      await spinPage.send("Page.reload", { ignoreCache: true });
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      await spinPage.evaluate(`
+        (async () => {
+          const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+          document.getElementById("liftoff-btn")?.click();
+          const start = Date.now();
+          while (document.body.dataset.phase !== "category" && Date.now() - start < 4000) await wait(40);
+          document.getElementById("ftue-skip")?.click();
+          await wait(80);
+        })()
+      `);
+      const fuelBox = await spinPage.evaluate(`
+        (() => {
+          const btn = document.querySelector('.fuel[data-value="40"]');
+          const box = btn.getBoundingClientRect();
+          return { x: box.left + box.width / 2, y: box.top + box.height / 2 };
+        })()
+      `);
+      await spinPage.send("Input.dispatchMouseEvent", {
+        type: "mousePressed",
+        x: fuelBox.x,
+        y: fuelBox.y,
+        button: "left",
+        clickCount: 1,
+      });
+      await spinPage.send("Input.dispatchMouseEvent", {
+        type: "mouseReleased",
+        x: fuelBox.x,
+        y: fuelBox.y,
+        button: "left",
+        clickCount: 1,
+      });
+      const spin = await spinPage.evaluate(`
+        (async () => {
+          const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+          const read = () => {
+            const strip = document.getElementById("reel-strip");
+            const win = document.getElementById("reel-window");
+            const style = strip ? getComputedStyle(strip) : null;
+            const winBox = win?.getBoundingClientRect();
+            const symbols = [...(strip?.querySelectorAll(".reel-symbol") || [])];
+            let visible = "";
+            let offset = 0;
+            const matrix = style?.transform || "none";
+            const match = /matrix\\(([^)]+)\\)/.exec(matrix);
+            if (match) offset = Number(match[1].split(",")[5]) || 0;
+            if (winBox) {
+              for (const symbol of symbols) {
+                const box = symbol.getBoundingClientRect();
+                const overlap = Math.min(box.bottom, winBox.bottom) - Math.max(box.top, winBox.top);
+                if (overlap > winBox.height * 0.45) {
+                  visible = symbol.querySelector(".radar-badge, strong")?.textContent || "";
+                  break;
+                }
+              }
+            }
+            return {
+              phase: document.body.dataset.phase,
+              locked: Boolean(win?.classList.contains("locked")),
+              landed: Boolean(win?.classList.contains("landed")),
+              symbolCount: symbols.length,
+              offset,
+              computed: matrix,
+              visible,
+              reduced: window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+            };
+          };
+          const samples = [];
+          const start = Date.now();
+          while (Date.now() - start < 3800) {
+            samples.push({ t: Date.now() - start, ...read() });
+            if (document.body.dataset.phase === "question" && samples.length > 10) break;
+            await wait(50);
+          }
+          const mid = samples.filter((row) => row.phase === "spinning" && !row.landed && row.symbolCount >= 20 && row.t >= 180 && row.t <= 1600);
+          const offsets = [...new Set(mid.map((row) => Math.round(row.offset)))];
+          const visibles = [...new Set(mid.map((row) => row.visible).filter(Boolean))];
+          const unlocked = mid.length > 0 && mid.every((row) => !row.locked && row.computed !== "none");
+          const landed = samples.find((row) => row.landed);
+          const question = samples.find((row) => row.phase === "question");
+          return {
+            reduced: samples[0]?.reduced || false,
+            midCount: mid.length,
+            offsets,
+            visibles,
+            unlocked,
+            landedBadge: landed?.visible || "",
+            landedPhase: landed?.phase || "",
+            questionPhase: question?.phase || document.body.dataset.phase,
+            firstMid: mid[0] || null,
+            laterMid: mid[Math.min(4, mid.length - 1)] || null,
+          };
+        })()
+      `);
+      const label = `${viewport.width}x${viewport.height}${viewport.reducedMotion ? " reduced-motion" : ""}`;
+      assert(
+        `difficulty reel visibly cycles through multiple positions at ${label}`,
+        spin.midCount >= 6 && spin.unlocked && spin.offsets.length >= 4 && spin.visibles.length >= 2 && spin.visibles.every((value) => /^(EASY|MEDIUM|HARD)$/.test(value)),
+        JSON.stringify(spin),
+      );
+      assert(
+        `difficulty reel lands and starts the question at ${label}`,
+        /^(EASY|MEDIUM|HARD)$/.test(spin.landedBadge) && spin.landedPhase === "spinning" && spin.questionPhase === "question",
+        JSON.stringify(spin),
+      );
+      if (viewport.reducedMotion) {
+        assert(`reduced-motion users still see the difficulty reel spin at ${label}`, spin.reduced && spin.unlocked && spin.visibles.length >= 2, JSON.stringify(spin));
+      } else {
+        assert(`normal motion stays enabled for the difficulty reel at ${label}`, spin.reduced === false, JSON.stringify(spin));
+      }
+      await spinPage.close();
+    }
   });
 } catch (error) {
   assert("wager screen category and radar browser flow completes", false, error.message);
@@ -3821,7 +3964,7 @@ try {
               && ring.bottom >= target.bottom - 1;
           };
           const steps = [];
-          const targets = ["#stage", "#chip-tray", "#radar"];
+          const targets = ["#stage-body", "#chip-tray", "#radar"];
           for (let i = 0; i < 3; i += 1) {
             await wait(80);
             const ring = box(document.getElementById("ftue-ring"));
@@ -3873,7 +4016,7 @@ try {
             replay?.click();
             await wait(120);
             const ring = document.getElementById("ftue-ring")?.getBoundingClientRect();
-            const stage = document.getElementById("stage")?.getBoundingClientRect();
+            const stage = document.getElementById("stage-body")?.getBoundingClientRect();
             document.getElementById("ftue-skip")?.click();
             return {
               visible,
