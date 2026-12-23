@@ -135,33 +135,48 @@ function bucketCount(item) {
   return Math.max(0, Number(item.count ?? item.players ?? item.total ?? item.n ?? item.value) || 0);
 }
 
+function isPlanetCountArray(buckets) {
+  return Array.isArray(buckets)
+    && buckets.length === PLANET_TIERS.length
+    && buckets.every((item) => typeof item === "number" || (item && typeof item === "object" && item.count != null && item.min == null && item.score == null));
+}
+
+function forEachBucketScore(buckets, visit) {
+  if (!buckets) return;
+
+  if (Array.isArray(buckets)) {
+    if (isPlanetCountArray(buckets)) {
+      buckets.forEach((item, index) => {
+        const tier = PLANET_TIERS[index];
+        visit((tier.min + tier.max) / 2, bucketCount(item), index);
+      });
+      return;
+    }
+    buckets.forEach((item, index) => {
+      if (typeof item === "number") {
+        visit(buckets.length === 361 ? index : index * (360 / Math.max(1, buckets.length - 1)), item, null);
+        return;
+      }
+      visit(parseBucketScore(index, item), bucketCount(item), null);
+    });
+    return;
+  }
+
+  Object.entries(buckets).forEach(([key, item]) => {
+    visit(parseBucketScore(key, item), bucketCount(item), null);
+  });
+}
+
 export function groupBucketsByPlanet(buckets) {
   const counts = PLANET_TIERS.map(() => 0);
   if (!buckets) return counts;
+  if (isPlanetCountArray(buckets)) return buckets.map((item) => bucketCount(item));
 
-  const add = (score, count) => {
+  forEachBucketScore(buckets, (score, count) => {
     if (!Number.isFinite(score) || count <= 0) return;
     const clamped = Math.max(0, Math.min(360, score));
     const index = PLANET_TIERS.findIndex((tier) => clamped >= tier.min && clamped <= tier.max);
     if (index >= 0) counts[index] += count;
-  };
-
-  if (Array.isArray(buckets)) {
-    if (buckets.length === PLANET_TIERS.length && buckets.every((item) => typeof item === "number" || (item && typeof item === "object" && item.count != null && item.min == null && item.score == null))) {
-      return buckets.map((item) => bucketCount(item));
-    }
-    buckets.forEach((item, index) => {
-      if (typeof item === "number") {
-        add(buckets.length === 361 ? index : index * (360 / Math.max(1, buckets.length - 1)), item);
-        return;
-      }
-      add(parseBucketScore(index, item), bucketCount(item));
-    });
-    return counts;
-  }
-
-  Object.entries(buckets).forEach(([key, item]) => {
-    add(parseBucketScore(key, item), bucketCount(item));
   });
   return counts;
 }
@@ -172,27 +187,51 @@ export function playerTierIndex(score) {
   return index < 0 ? 0 : index;
 }
 
-export function percentileHeadline(stats, shownTop = null) {
-  const total = Number(stats?.totalPlayers) || 0;
-  if (total === 1) return "FIRST LAUNCH TODAY";
-  const top = shownTop == null ? stats?.topPercent : shownTop;
-  if (total >= 2 && total <= 4) {
-    if (Number.isFinite(Number(top))) return `TOP ${Math.round(Number(top))}% TODAY · ${total} LAUNCHES`;
-    return `EARLY LAUNCHER · ${total} LAUNCHES TODAY`;
-  }
-  if (Number(top) === 1) return "TOP 1% TODAY";
-  if (Number.isFinite(Number(top))) return `TOP ${Math.round(Number(top))}% TODAY`;
-  return `${total} LAUNCHES TODAY`;
+export function clampPercent(value) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return null;
+  return Math.max(0, Math.min(100, Math.round(n)));
 }
 
-export function percentileMeta(stats) {
+export function betterThanFromBuckets(stats) {
   const total = Number(stats?.totalPlayers) || 0;
-  if (total === 1) return "1 LAUNCH TODAY";
-  const avg = stats?.averageScore;
-  if (total >= 5 && Number.isFinite(Number(avg))) {
-    return `${total} LAUNCHES TODAY · AVG ${Math.round(Number(avg))}`;
-  }
-  return `${total} LAUNCHES TODAY`;
+  const others = total - 1;
+  if (others <= 0) return 100;
+  const score = Number(stats?.score);
+  if (!Number.isFinite(score)) return null;
+
+  let below = 0;
+  let seen = 0;
+  const you = playerTierIndex(score);
+  forEachBucketScore(stats?.buckets, (bucketScore, count, planetIndex) => {
+    if (!Number.isFinite(bucketScore) || count <= 0) return;
+    seen += count;
+    if (planetIndex != null) {
+      if (planetIndex < you) below += count;
+      return;
+    }
+    if (bucketScore < score) below += count;
+  });
+  if (seen <= 0) return null;
+  return clampPercent((below / others) * 100);
+}
+
+export function betterThanPercent(stats) {
+  const total = Number(stats?.totalPlayers) || 0;
+  if (total <= 1) return 100;
+  const fromPercentile = clampPercent(stats?.percentile);
+  if (fromPercentile != null) return fromPercentile;
+  const fromBuckets = betterThanFromBuckets(stats);
+  if (fromBuckets != null) return fromBuckets;
+  const top = Number(stats?.topPercent);
+  if (Number.isFinite(top)) return clampPercent(100 - top);
+  return 0;
+}
+
+export function percentileHeadline(stats, shownBetter = null) {
+  const value = shownBetter == null ? betterThanPercent(stats) : clampPercent(shownBetter);
+  const n = value == null ? 0 : value;
+  return `BETTER THAN ${n}% OF JOURNEYS TODAY`;
 }
 
 export function shareTopLine(stats) {

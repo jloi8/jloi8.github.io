@@ -41,9 +41,10 @@ import {
 } from "../js/share.js";
 import {
   apiBase,
+  betterThanFromBuckets,
+  betterThanPercent,
   groupBucketsByPlanet,
   percentileHeadline,
-  percentileMeta,
   PLANET_TIERS,
   playerTierIndex,
   shareTopLine,
@@ -363,7 +364,7 @@ console.log("\n== Daily percentile API helpers ==");
 assert("API base is same-origin on plutonium.day and absolute elsewhere", apiBase("plutonium.day") === "" && apiBase("jloi8.github.io") === "https://plutonium.day" && apiBase("127.0.0.1", "http://127.0.0.1:9") === "http://127.0.0.1:9");
 assert("live score client posts daily scores and refreshes with GET stats", /\/api\/score/.test(apiSource) && /\/api\/stats\?date=/.test(apiSource) && /submittedScoreDate|submitted: true/.test(apiSource) && /PLUTONIUM_API_BASE/.test(apiSource) && /hostname === "plutonium.day"/.test(apiSource));
 assert("practice results never request daily percentiles", /async function revealDailyPercentile\(\) \{\s*if \(state\.mode !== "daily"\) return;/.test(appSource) && /function trackDailyEvent\(event\) \{\s*if \(state\.mode !== "daily"/.test(appSource));
-assert("Journey Log percentile UI is daily-only and omits itself on API failure", /daily-rank/.test(appSource) && /FIRST LAUNCH TODAY/.test(apiSource) && /TOP 1% TODAY/.test(apiSource) && /if \(!stats\)/.test(appSource) && /daily-rank/.test(cssSource) && /TOP \$\{Math\.round\(topPercent\)\}% TODAY/.test(shareCardSource));
+assert("Journey Log percentile UI is daily-only and omits itself on API failure", /daily-rank/.test(appSource) && /BETTER THAN \$\{n\}% OF JOURNEYS TODAY/.test(apiSource) && /if \(!stats\)/.test(appSource) && /daily-rank/.test(cssSource) && /TOP \$\{Math\.round\(topPercent\)\}% TODAY/.test(shareCardSource) && !/FIRST LAUNCH TODAY/.test(apiSource) && !/LAUNCHES TODAY/.test(apiSource) && !/daily-rank-meta/.test(appSource));
 assert("funnel events cover liftoff, round 4, finish, share click, and share card", /"liftoff"/.test(apiSource) && /"round_4"/.test(apiSource) && /"finish"/.test(apiSource) && /"share_click"/.test(apiSource) && /"share_card"/.test(apiSource) && /trackDailyEvent\("liftoff"\)/.test(appSource) && /trackDailyEvent\("round_4"\)/.test(appSource) && /trackDailyEvent\("finish"\)/.test(appSource) && /trackDailyEvent\("share_click"\)/.test(appSource) && /trackDailyEvent\("share_card"\)/.test(appSource));
 assert("planet-tier bars group Earth through Pluto/Deep Space", PLANET_TIERS.length === 7 && PLANET_TIERS[0].min === 0 && PLANET_TIERS[6].min === 320 && PLANET_TIERS[6].max === 360 && playerTierIndex(0) === 0 && playerTierIndex(80) === 2 && playerTierIndex(320) === 6 && playerTierIndex(360) === 6);
 assert(
@@ -371,7 +372,19 @@ assert(
   groupBucketsByPlanet({ "0-20": 2, "30-69": 3, "80": 4, "180-249": 1, "320-360": 5 }).join(",") === "2,3,4,0,1,0,5",
   groupBucketsByPlanet({ "0-20": 2, "30-69": 3, "80": 4, "180-249": 1, "320-360": 5 }).join(","),
 );
-assert("low-volume percentile copy stays readable", percentileHeadline({ totalPlayers: 1 }) === "FIRST LAUNCH TODAY" && percentileHeadline({ totalPlayers: 3, topPercent: 33 }) === "TOP 33% TODAY · 3 LAUNCHES" && percentileHeadline({ totalPlayers: 3 }) === "EARLY LAUNCHER · 3 LAUNCHES TODAY" && percentileHeadline({ totalPlayers: 42, topPercent: 1 }) === "TOP 1% TODAY" && percentileMeta({ totalPlayers: 42, averageScore: 215 }) === "42 LAUNCHES TODAY · AVG 215" && shareTopLine({ totalPlayers: 42, topPercent: 12 }) === "Top 12% today" && shareTopLine({ totalPlayers: 4, topPercent: 12 }) === "");
+assert(
+  "better-than copy uses percentile, first-player 100%, and bucket fallback",
+  betterThanPercent({ totalPlayers: 1, percentile: 40 }) === 100 &&
+    betterThanPercent({ totalPlayers: 0 }) === 100 &&
+    betterThanPercent({ totalPlayers: 42, percentile: 88, topPercent: 12 }) === 88 &&
+    betterThanPercent({ totalPlayers: 5, score: 200, buckets: { "0": 1, "50": 1, "100": 1, "200": 1, "300": 1 } }) === 75 &&
+    betterThanFromBuckets({ totalPlayers: 5, score: 200, buckets: { "0": 1, "50": 1, "100": 1, "200": 1, "300": 1 } }) === 75 &&
+    percentileHeadline({ totalPlayers: 1 }) === "BETTER THAN 100% OF JOURNEYS TODAY" &&
+    percentileHeadline({ totalPlayers: 42, percentile: 88 }) === "BETTER THAN 88% OF JOURNEYS TODAY" &&
+    percentileHeadline({ totalPlayers: 42, percentile: 88 }, 12) === "BETTER THAN 12% OF JOURNEYS TODAY" &&
+    shareTopLine({ totalPlayers: 42, topPercent: 12 }) === "Top 12% today" &&
+    shareTopLine({ totalPlayers: 4, topPercent: 12 }) === "",
+);
 assert("static kill-switch no longer blocks the live daily API", !/PLUTONIUM_STATIC/.test(htmlSource) && !/PLUTONIUM_STATIC/.test(appSource) && !/\/api\/runs/.test(appSource));
 
 assert("max possible is 360", maxPossible() === BASE_MAX && BASE_MAX === 360);
@@ -4372,13 +4385,28 @@ async function finishSeededDaily(page) {
         log: document.querySelector(".flight-log .eyebrow")?.textContent || "",
         kicker: document.getElementById("daily-rank-headline")?.textContent || "",
         meta: document.getElementById("daily-rank-meta")?.textContent || "",
+        cardText: card?.textContent || "",
         bars: document.querySelectorAll(".daily-rank-bar").length,
         you: document.querySelectorAll(".daily-rank-bar.you").length,
+        youGold: (() => {
+          const bar = document.querySelector(".daily-rank-bar.you b");
+          if (!bar) return false;
+          const color = getComputedStyle(bar).backgroundColor;
+          return color === "rgb(255, 217, 74)";
+        })(),
         marker: Boolean(document.querySelector(".daily-rank-marker")),
         error: /error|failed|offline|unavailable/i.test(card?.textContent || ""),
         placeholder: Boolean(document.querySelector(".daily-rank-placeholder, .daily-rank-error")),
         fits: box ? box.bottom <= window.innerHeight + 2 && box.top >= -1 : false,
         overflow: document.documentElement.scrollHeight > window.innerHeight + 2,
+        headlineFits: (() => {
+          const headline = document.getElementById("daily-rank-headline");
+          const rank = document.getElementById("daily-rank");
+          if (!headline || !rank) return false;
+          const h = headline.getBoundingClientRect();
+          const r = rank.getBoundingClientRect();
+          return h.left >= r.left - 1 && h.right <= r.right + 1 && h.width > 0 && headline.scrollWidth <= headline.clientWidth + 2;
+        })(),
         shared,
         scorePosted: JSON.parse(localStorage.getItem("plutonium_daily_score_v1") || "{}"),
       };
@@ -4403,19 +4431,21 @@ try {
       const scorePosts = mock.calls.filter((row) => row.method === "POST" && row.path === "/api/score");
       const statsGets = mock.calls.filter((row) => row.method === "GET" && row.path === "/api/stats");
       assert(
-        "daily run completion posts POST /api/score once and shows TOP X% TODAY with launch count and bars",
+        "daily run completion posts POST /api/score once and shows BETTER THAN N% with a highlighted histogram",
         first.phase === "results" &&
           first.log === "JOURNEY LOG" &&
           scorePosts.length === 1 &&
           statsGets.length === 0 &&
-          /TOP 12% TODAY/.test(first.kicker) &&
-          /42 LAUNCHES TODAY/.test(first.meta) &&
-          /AVG 215/.test(first.meta) &&
+          first.kicker === "BETTER THAN 88% OF JOURNEYS TODAY" &&
+          !/LAUNCHES/.test(first.cardText) &&
+          !/FIRST LAUNCH TODAY/.test(first.cardText) &&
           first.bars === 7 &&
           first.you === 1 &&
+          first.youGold &&
           first.marker &&
           !first.error &&
           first.fits &&
+          first.headlineFits &&
           /Top 12% today/.test(first.shared),
         JSON.stringify({ first, scorePosts, statsGets, calls: mock.calls }),
       );
@@ -4433,6 +4463,7 @@ try {
             log: document.querySelector(".flight-log .eyebrow")?.textContent || "",
             kicker: document.getElementById("daily-rank-headline")?.textContent || "",
             bars: document.querySelectorAll(".daily-rank-bar").length,
+            you: document.querySelectorAll(".daily-rank-bar.you").length,
           };
         })()
       `);
@@ -4442,12 +4473,57 @@ try {
         "refreshing the finished Journey Log calls GET /api/stats instead of posting the score again",
         refreshed.phase === "results" &&
           refreshed.log === "JOURNEY LOG" &&
-          /TOP 12% TODAY/.test(refreshed.kicker) &&
+          refreshed.kicker === "BETTER THAN 88% OF JOURNEYS TODAY" &&
           refreshed.bars === 7 &&
+          refreshed.you === 1 &&
           scorePostsAfter.length === 1 &&
           statsGetsAfter.length >= 1,
         JSON.stringify({ refreshed, scorePostsAfter, statsGetsAfter, calls: mock.calls }),
       );
+
+      const viewports = [
+        { width: 390, height: 664, mobile: true },
+        { width: 1280, height: 800, mobile: false },
+      ];
+      for (const viewport of viewports) {
+        await page.send("Emulation.setDeviceMetricsOverride", {
+          width: viewport.width,
+          height: viewport.height,
+          mobile: viewport.mobile,
+          deviceScaleFactor: viewport.mobile ? 2 : 1,
+        });
+        await new Promise((resolve) => setTimeout(resolve, 200));
+        const fitted = await page.evaluate(`
+          (() => {
+            const log = document.querySelector(".flight-log");
+            const box = log?.getBoundingClientRect();
+            const headline = document.getElementById("daily-rank-headline");
+            const rank = document.getElementById("daily-rank");
+            const h = headline?.getBoundingClientRect();
+            const r = rank?.getBoundingClientRect();
+            return {
+              kicker: headline?.textContent || "",
+              bars: document.querySelectorAll(".daily-rank-bar").length,
+              you: document.querySelectorAll(".daily-rank-bar.you").length,
+              fits: box ? box.bottom <= window.innerHeight + 2 && box.top >= -1 : false,
+              overflow: document.documentElement.scrollHeight > window.innerHeight + 2,
+              headlineFits: Boolean(h && r && h.left >= r.left - 1 && h.right <= r.right + 1 && headline.scrollWidth <= headline.clientWidth + 2),
+              rankFits: Boolean(r && r.left >= -1 && r.right <= window.innerWidth + 1 && r.bottom <= window.innerHeight + 2),
+            };
+          })()
+        `);
+        assert(
+          `Journey Log histogram fits ${viewport.width}x${viewport.height}`,
+          fitted.kicker === "BETTER THAN 88% OF JOURNEYS TODAY" &&
+            fitted.bars === 7 &&
+            fitted.you === 1 &&
+            fitted.fits &&
+            fitted.headlineFits &&
+            fitted.rankFits &&
+            !fitted.overflow,
+          JSON.stringify({ viewport, fitted }),
+        );
+      }
       await page.close();
 
       const practicePage = await openPage(debugPort, percentileUrl, 20000, apiBaseUrl);
@@ -4499,6 +4575,58 @@ try {
     });
   } finally {
     mock.server.close();
+  }
+
+  const firstPlayer = await startMockApiServer({
+    stats: {
+      ok: true,
+      date: nyToday(),
+      score: 0,
+      totalPlayers: 1,
+      percentile: 100,
+      topPercent: 1,
+      averageScore: 0,
+      buckets: { "0": 1 },
+    },
+  });
+  try {
+    await withChrome(async (debugPort) => {
+      const viewports = [
+        { width: 390, height: 664, mobile: true },
+        { width: 1280, height: 800, mobile: false },
+      ];
+      for (const viewport of viewports) {
+        const page = await openPage(debugPort, percentileUrl, 20000, `http://127.0.0.1:${firstPlayer.port}`);
+        await page.send("Emulation.setDeviceMetricsOverride", {
+          width: viewport.width,
+          height: viewport.height,
+          mobile: viewport.mobile,
+          deviceScaleFactor: viewport.mobile ? 2 : 1,
+        });
+        await seedFinalDailyRound(page);
+        const first = await finishSeededDaily(page);
+        assert(
+          `first player of the day shows a highlighted histogram and BETTER THAN 100% at ${viewport.width}x${viewport.height}`,
+          first.phase === "results" &&
+            first.log === "JOURNEY LOG" &&
+            first.kicker === "BETTER THAN 100% OF JOURNEYS TODAY" &&
+            !/FIRST LAUNCH TODAY/.test(first.cardText) &&
+            !/LAUNCHES/.test(first.cardText) &&
+            first.bars === 7 &&
+            first.you === 1 &&
+            first.youGold &&
+            first.marker &&
+            !first.error &&
+            first.fits &&
+            first.headlineFits &&
+            !first.overflow,
+          JSON.stringify({ viewport, first, calls: firstPlayer.calls }),
+        );
+        await page.close();
+      }
+    });
+  } finally {
+    firstPlayer.server.close();
   }
 
   const failing = await startMockApiServer({ fail: true });
