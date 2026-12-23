@@ -5,7 +5,7 @@ import { roundWasHit } from "./share.js";
 export const SHARE_CARD_WIDTH = 1080;
 export const SHARE_CARD_HEIGHT = 1920;
 export const SHARE_CARD_FILENAME = "plutonium-journey.png";
-export const SHARE_CARD_FOOTER = "jloi8.github.io/plutonium";
+export const SHARE_CARD_FOOTER = "plutonium.day";
 
 const PALETTE = {
   ink: "#0e0929",
