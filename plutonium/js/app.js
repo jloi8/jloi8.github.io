@@ -3,10 +3,10 @@ import { resolveAnswer, timeoutAnswer } from "./grade.js";
 import { buildShareText } from "./share.js";
 import { downloadShareCard, renderShareCardBlob, shareJourneyCard } from "./share-card.js";
 import {
+  betterThanPercent,
   groupBucketsByPlanet,
   loadDailyStats,
   percentileHeadline,
-  percentileMeta,
   PLANET_TIERS,
   playerTierIndex,
   postDailyEvent,
@@ -1397,8 +1397,9 @@ function snapshotResult(stats) {
 
 function percentileBarsMarkup(stats) {
   const counts = groupBucketsByPlanet(stats?.buckets);
-  const peak = Math.max(1, ...counts);
   const you = playerTierIndex(stats?.score ?? state.score);
+  if (counts.every((count) => count <= 0)) counts[you] = 1;
+  const peak = Math.max(1, ...counts);
   return PLANET_TIERS.map((tier, index) => {
     const height = Math.max(8, Math.round((counts[index] / peak) * 100));
     const mine = index === you;
@@ -1414,13 +1415,11 @@ function mountPercentileCard(stats) {
   card.className = "daily-rank";
   card.id = "daily-rank";
   card.setAttribute("aria-live", "polite");
-  const first = stats.totalPlayers === 1;
   card.innerHTML = `
     <div class="daily-rank-copy">
-      <p class="daily-rank-headline" id="daily-rank-headline">${escapeHtml(first ? "FIRST LAUNCH TODAY" : "TOP 99% TODAY")}</p>
-      <p class="daily-rank-meta" id="daily-rank-meta">${escapeHtml(percentileMeta(stats))}</p>
+      <p class="daily-rank-headline" id="daily-rank-headline">${escapeHtml(percentileHeadline(stats, 0))}</p>
     </div>
-    <div class="daily-rank-bars" id="daily-rank-bars" aria-hidden="true">${percentileBarsMarkup(stats)}</div>
+    <div class="daily-rank-bars" id="daily-rank-bars" role="img" aria-label="Today's score histogram">${percentileBarsMarkup(stats)}</div>
   `;
   const metrics = log.querySelector(".metric-row");
   if (metrics) metrics.after(card);
@@ -1434,25 +1433,15 @@ function animatePercentileCard(card, stats) {
   stopPercentileAnim();
   const kicker = card.querySelector("#daily-rank-headline");
   const reduce = prefersReducedMotion();
-  const celebrate = Number(stats.topPercent) <= 25 && stats.totalPlayers > 1;
+  const target = betterThanPercent(stats);
+  const celebrate = target >= 75;
   card.classList.add("ready");
-  if (stats.totalPlayers === 1) {
-    card.classList.add("first-launch");
-    if (kicker) kicker.textContent = "FIRST LAUNCH TODAY";
-    return;
-  }
-  const target = Number.isFinite(Number(stats.topPercent)) ? Math.max(1, Math.round(Number(stats.topPercent))) : null;
-  if (target == null) {
-    if (kicker) kicker.textContent = percentileHeadline(stats);
-    if (celebrate) card.classList.add("celebrate");
-    return;
-  }
   if (reduce) {
     if (kicker) kicker.textContent = percentileHeadline(stats, target);
     if (celebrate) card.classList.add("celebrate");
     return;
   }
-  const startValue = 99;
+  const startValue = 0;
   const duration = 900;
   const started = performance.now();
   const step = (now) => {
