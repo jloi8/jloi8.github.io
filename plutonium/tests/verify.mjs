@@ -72,6 +72,31 @@ function assert(name, condition, detail = "") {
   console.error(`FAIL  ${name}${detail ? ` — ${detail}` : ""}`);
 }
 
+function pngInfo(filePath) {
+  if (!existsSync(filePath) || !statSync(filePath).isFile()) {
+    return { exists: false, png: false, width: 0, height: 0, bytes: 0 };
+  }
+  const buf = readFileSync(filePath);
+  const png =
+    buf.length >= 24 &&
+    buf[0] === 0x89 &&
+    buf[1] === 0x50 &&
+    buf[2] === 0x4e &&
+    buf[3] === 0x47 &&
+    buf[4] === 0x0d &&
+    buf[5] === 0x0a &&
+    buf[6] === 0x1a &&
+    buf[7] === 0x0a &&
+    buf.toString("ascii", 12, 16) === "IHDR";
+  return {
+    exists: true,
+    png,
+    width: png ? buf.readUInt32BE(16) : 0,
+    height: png ? buf.readUInt32BE(20) : 0,
+    bytes: buf.length,
+  };
+}
+
 function expectMatch(question, guess, correct, label) {
   const result = matchAnswer(guess, question);
   assert(
@@ -271,7 +296,7 @@ assert("share text builder shows the score out of 360 and the rank title", /\$\{
 assert("daily text share includes the Plutonium puzzle number", /🔭 Plutonium \$\{number\}/.test(shareTextFn) && /#\$\{puzzleNumber\(state\.date\)\}/.test(appSource));
 assert("share text builder omits Reached planet copy", Boolean(shareTextFn) && !/Reached/.test(shareTextFn), shareTextFn);
 assert("share text builder omits locks counts", Boolean(shareTextFn) && !/\/8 lock/.test(shareTextFn) && !/hits\}\/8/.test(shareTextFn) && !/locks/.test(shareTextFn), shareTextFn);
-assert("share URL constant is the GitHub Pages Plutonium path", SHARE_URL === "https://jloi8.github.io/plutonium/" && /export const SHARE_URL = "https:\/\/jloi8\.github\.io\/plutonium\/"/.test(shareSource));
+assert("share URL constant is the live Plutonium custom domain", SHARE_URL === "https://plutonium.day" && /export const SHARE_URL = "https:\/\/plutonium\.day"/.test(shareSource));
 const sampleShareText = buildShareText({
   number: "#12",
   score: 280,
@@ -288,6 +313,8 @@ assert(
     sampleShareText.startsWith("🔭 Plutonium #12 · 280/360\nNeptune Navigator\n") &&
     sampleShareText.includes("🌍✨✨✨✨🚀🌑") &&
     sampleShareText.trim().endsWith(SHARE_URL) &&
+    sampleShareText.trim().endsWith("https://plutonium.day") &&
+    !/jloi8\.github\.io\/plutonium/.test(sampleShareText) &&
     !/Reached/.test(sampleShareText) &&
     !/locks/.test(sampleShareText),
   sampleShareText,
@@ -550,7 +577,38 @@ assert(
     !/\bflights?\b/i.test(withoutInternalFlightTokens(questionCopy)),
 );
 assert("final card uses journey wording", /Practice another journey/.test(appSource) && /Share Journey Log/.test(appSource) && /Share Card/.test(appSource) && /JOURNEY LOG/.test(appSource) && /Today's journey/.test(htmlSource) && /Practice journeys/.test(htmlSource));
-assert("share card is a 9:16 1080x1920 PNG with the site footer", SHARE_CARD_WIDTH === 1080 && SHARE_CARD_HEIGHT === 1920 && SHARE_CARD_WIDTH / SHARE_CARD_HEIGHT === 9 / 16 && SHARE_CARD_FILENAME === "plutonium-journey.png" && SHARE_CARD_FOOTER === "jloi8.github.io/plutonium");
+assert("share card is a 9:16 1080x1920 PNG with the site footer", SHARE_CARD_WIDTH === 1080 && SHARE_CARD_HEIGHT === 1920 && SHARE_CARD_WIDTH / SHARE_CARD_HEIGHT === 9 / 16 && SHARE_CARD_FILENAME === "plutonium-journey.png" && SHARE_CARD_FOOTER === "plutonium.day");
+assert(
+  "share card footer displays plutonium.day cleanly",
+  SHARE_CARD_FOOTER === "plutonium.day" && /export const SHARE_CARD_FOOTER = "plutonium\.day"/.test(shareCardSource) && !/jloi8\.github\.io\/plutonium/.test(shareCardSource),
+);
+const ogImage = pngInfo(join(root, "og-image.png"));
+assert(
+  "Plutonium page has canonical, Open Graph, and Twitter Card metadata for plutonium.day",
+  /<link rel="canonical" href="https:\/\/plutonium\.day\/" \/>/.test(htmlSource) &&
+    /<meta name="description" content="Daily space-themed wagering trivia\. Wager your fuel across 8 categories and make it to Pluto\." \/>/.test(htmlSource) &&
+    /<meta property="og:type" content="website" \/>/.test(htmlSource) &&
+    /<meta property="og:site_name" content="Plutonium" \/>/.test(htmlSource) &&
+    /<meta property="og:url" content="https:\/\/plutonium\.day\/" \/>/.test(htmlSource) &&
+    /<meta property="og:title" content="Plutonium — Make it to Pluto" \/>/.test(htmlSource) &&
+    /<meta property="og:description" content="Daily space-themed wagering trivia\. Wager your fuel across 8 categories and make it to Pluto\." \/>/.test(htmlSource) &&
+    /<meta property="og:image" content="https:\/\/plutonium\.day\/og-image\.png" \/>/.test(htmlSource) &&
+    /<meta property="og:image:width" content="1200" \/>/.test(htmlSource) &&
+    /<meta property="og:image:height" content="630" \/>/.test(htmlSource) &&
+    /<meta name="twitter:card" content="summary_large_image" \/>/.test(htmlSource) &&
+    /<meta name="twitter:title" content="Plutonium — Make it to Pluto" \/>/.test(htmlSource) &&
+    /<meta name="twitter:description" content="Daily space-themed wagering trivia\. Wager your fuel across 8 categories and make it to Pluto\." \/>/.test(htmlSource) &&
+    /<meta name="twitter:image" content="https:\/\/plutonium\.day\/og-image\.png" \/>/.test(htmlSource),
+);
+assert(
+  "plutonium/og-image.png exists and is a valid 1200x630 PNG",
+  ogImage.exists && ogImage.png && ogImage.width === 1200 && ogImage.height === 630 && ogImage.bytes > 1000,
+  JSON.stringify(ogImage),
+);
+assert(
+  "Plutonium user-facing sources no longer point at the GitHub Pages path",
+  !/jloi8\.github\.io\/plutonium/.test(htmlSource + shareSource + shareCardSource + appSource),
+);
 assert("share card renderer draws the starfield, path, wager bars, and footer", /SHARE_CARD_WIDTH = 1080/.test(shareCardSource) && /SHARE_CARD_HEIGHT = 1920/.test(shareCardSource) && /PLUTONIUM/.test(shareCardSource) && /JOURNEY PATH/.test(shareCardSource) && /WAGER LOG/.test(shareCardSource) && /SHARE_CARD_FOOTER/.test(shareCardSource) && /Deep Space/.test(shareCardSource) && /navigator\.canShare\?\.\(\{ files: \[file\] \}\)/.test(shareCardSource) && /plutonium-journey\.png/.test(shareCardSource));
 assert("share card path climbs from Earth at the bottom to Deep Space at the top", /const bottom = 1138/.test(shareCardSource) && /bottom - index \* gap/.test(shareCardSource) && /y - gap/.test(shareCardSource));
 assert("share card omits the Daily puzzle-number header line", !/Daily #/.test(shareCardSource) && !/runLabel/.test(shareCardSource) && !/Daily \$\{shareNumber/.test(appSource));
@@ -2266,7 +2324,7 @@ try {
         /🚀/.test(finale.shareTrack || "") &&
         !/Reached/.test(finale.shared || "") &&
         !/\/8 locks?/.test(finale.shared || "") &&
-        finale.shareUrl === "https://jloi8.github.io/plutonium/",
+        finale.shareUrl === "https://plutonium.day",
       JSON.stringify({ lines: finale.shareLineCount, header: finale.shareHeader, track: finale.shareTrack, url: finale.shareUrl, shared: finale.shared }),
     );
     for (const viewport of [
@@ -3595,7 +3653,7 @@ try {
     );
     assert(
       "share card stamps the Plutonium URL footer",
-      card.filename === "plutonium-journey.png" && card.footer === "jloi8.github.io/plutonium" && card.footerInk > 40,
+      card.filename === "plutonium-journey.png" && card.footer === "plutonium.day" && card.footerInk > 40,
       JSON.stringify(card),
     );
     assert(

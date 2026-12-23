@@ -9,7 +9,7 @@ export const SHARE_ROCKET = "🚀";
 export const SHARE_AHEAD = "🌑";
 export const SHARE_STOPS = 7;
 export const SHARE_PLANET_SCORES = PLANETS.map((planet) => planet.score);
-export const SHARE_URL = "https://jloi8.github.io/plutonium/";
+export const SHARE_URL = "https://plutonium.day";
 
 export function sharePlanetIndex(score) {
   const points = Number(score) || 0;
