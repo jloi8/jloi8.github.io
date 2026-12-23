@@ -303,6 +303,7 @@ function currentRound() {
 function setPhase(phase) {
   state.phase = phase;
   document.body.dataset.phase = phase;
+  syncReplayTourButton();
 }
 
 function remainingCounts() {
@@ -1573,6 +1574,7 @@ function hideLaunchpad() {
   stopRocketFollow();
   els.launchpad.classList.add("hidden");
   els.launchpad.classList.remove("lifting", "rumbling", "fading");
+  syncReplayTourButton();
   els.launchRocketLayer.classList.add("hidden");
   els.launchRocketLayer.classList.remove("active", "fading");
   els.liftoffFx.classList.add("hidden");
@@ -1916,19 +1918,43 @@ function closeHelp() {
   els.helpSheet?.classList.add("hidden");
 }
 
+function ftueTargetVisible(node) {
+  if (!node) return false;
+  const style = getComputedStyle(node);
+  if (style.display === "none" || style.visibility === "hidden") return false;
+  const rect = node.getBoundingClientRect();
+  return rect.width > 8 && rect.height > 8;
+}
+
+function canStartFtue() {
+  if (state.phase !== "category") return false;
+  if (!els.launchpad?.classList.contains("hidden")) return false;
+  return ftueTargetVisible(els.stage)
+    && ftueTargetVisible(document.getElementById("radar"))
+    && ftueTargetVisible(els.tray);
+}
+
+function syncReplayTourButton() {
+  if (!els.replayTour) return;
+  const allowed = canStartFtue();
+  els.replayTour.hidden = !allowed;
+  els.replayTour.classList.toggle("hidden", !allowed);
+}
+
 function openHelp() {
   els.practiceSheet.classList.add("hidden");
+  syncReplayTourButton();
   els.helpSheet.classList.remove("hidden");
 }
 
 function maybeStartFtue() {
   if (state.ftueActive || ftueSeen()) return;
-  if (state.phase !== "category") return;
-  if (!els.launchpad.classList.contains("hidden")) return;
+  if (!canStartFtue()) return;
   startFtue();
 }
 
 function startFtue() {
+  if (!canStartFtue()) return;
   closeHelp();
   state.ftueActive = true;
   state.ftueIndex = 0;
@@ -1965,17 +1991,24 @@ function placeFtue() {
   if (!state.ftueActive) return;
   const step = FTUE_STEPS[state.ftueIndex];
   const target = step ? document.querySelector(step.target) : null;
-  if (!target) return;
+  if (!target || !els.ftue) return;
   target.scrollIntoView({ block: "nearest", inline: "nearest" });
   const rect = target.getBoundingClientRect();
-  const vw = window.innerWidth;
-  const vh = window.innerHeight;
+  const root = els.ftue.getBoundingClientRect();
+  const originLeft = root.left;
+  const originTop = root.top;
+  const vw = root.width || window.innerWidth;
+  const vh = root.height || window.innerHeight;
+  const localLeft = rect.left - originLeft;
+  const localTop = rect.top - originTop;
+  const localRight = rect.right - originLeft;
+  const localBottom = rect.bottom - originTop;
   const margin = 8;
   const pad = 5;
-  let ringLeft = Math.max(margin, rect.left - pad);
-  let ringTop = Math.max(margin, rect.top - pad);
-  let ringRight = Math.min(vw - margin, rect.right + pad);
-  let ringBottom = Math.min(vh - margin, rect.bottom + pad);
+  let ringLeft = Math.max(margin, localLeft - pad);
+  let ringTop = Math.max(margin, localTop - pad);
+  let ringRight = Math.min(vw - margin, localRight + pad);
+  let ringBottom = Math.min(vh - margin, localBottom + pad);
   if (ringRight - ringLeft < 24) ringRight = Math.min(vw - margin, ringLeft + 24);
   if (ringBottom - ringTop < 24) ringBottom = Math.min(vh - margin, ringTop + 24);
 
@@ -1993,7 +2026,7 @@ function placeFtue() {
   const placeBelow = spaceBelow >= boxH || spaceBelow >= spaceAbove;
   let boxTop = placeBelow ? ringBottom + gap : ringTop - gap - boxH;
   boxTop = Math.max(margin, Math.min(vh - boxH - margin, boxTop));
-  const center = rect.left + rect.width / 2;
+  const center = localLeft + rect.width / 2;
   let boxLeft = center - boxW / 2;
   boxLeft = Math.max(margin, Math.min(vw - boxW - margin, boxLeft));
   els.ftueBox.style.left = `${boxLeft}px`;
@@ -2045,7 +2078,6 @@ function bindChrome() {
   });
   els.replayTour.addEventListener("click", () => {
     closeHelp();
-    if (state.phase === "launchpad" || state.phase === "liftoff" || state.phase === "question") return;
     startFtue();
   });
   els.ftueNext.addEventListener("click", () => {
@@ -2057,7 +2089,10 @@ function bindChrome() {
   });
   els.ftueSkip.addEventListener("click", endFtue);
   els.homeLogo.addEventListener("click", goHome);
-  window.addEventListener("resize", updateViewport);
+  window.addEventListener("resize", () => {
+    updateViewport();
+    if (state.ftueActive) placeFtue();
+  });
   window.addEventListener("orientationchange", updateViewport);
   window.addEventListener("pagehide", persistDailyProgress);
   window.addEventListener("beforeunload", persistDailyProgress);
@@ -2092,4 +2127,5 @@ initAudio();
 renderPracticeDays();
 bindChrome();
 updateViewport();
+syncReplayTourButton();
 startDaily();
