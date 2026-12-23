@@ -87,16 +87,7 @@
         </div>
       </header>
 
-      <section class="radar" id="radar">
-        <div class="reel-bezel">
-          <div class="reel-window" id="reel-window">
-            <div class="reel-strip" id="reel-strip"></div>
-          </div>
-          <span class="hazards" id="counts" aria-live="polite"></span>
-        </div>
-      </section>
-
-      <main class="stage" id="stage">
+      <div class="run-progress" id="run-progress">
         <p class="stage-status" id="stage-status">
           <span id="round-label">RUN 1/8</span>
           <span class="stage-status-dot" aria-hidden="true">·</span>
@@ -104,10 +95,20 @@
           <span class="stage-status-dot" aria-hidden="true">·</span>
           <span id="planet-label">Ready for lift off</span>
         </p>
-        <div class="stage-body" id="stage-body"></div>
-      </main>
+        <span class="hazards" id="counts" aria-live="polite"></span>
+      </div>
 
-      <section class="fuel-tray" id="chip-tray" aria-label="Fuel cells"></section>
+      <main class="stage" id="stage">
+        <div class="stage-body" id="stage-body"></div>
+        <section class="radar" id="radar">
+          <div class="reel-bezel">
+            <div class="reel-window" id="reel-window">
+              <div class="reel-strip" id="reel-strip"></div>
+            </div>
+          </div>
+        </section>
+        <section class="fuel-tray" id="chip-tray" aria-label="Fuel cells"></section>
+      </main>
 
       <div class="sheet hidden" id="practice-sheet" role="dialog" aria-modal="true" aria-labelledby="practice-title">
         <div class="sheet-card">
