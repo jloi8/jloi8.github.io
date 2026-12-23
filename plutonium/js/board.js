@@ -1,5 +1,8 @@
 import { hashString, mulberry32, pick, shuffle } from "./rng.js";
 
+export const BEFORE_AFTER_CATEGORY = "Before & After";
+export const BEFORE_AFTER_CHANCE = 0.25;
+
 export const CATEGORIES = [
   "Movies & TV",
   "Before & After",
@@ -9,7 +12,16 @@ export const CATEGORIES = [
   "Music",
   "Geography",
   "Food & Drink",
+  "Tech & Gaming",
+  "Books & Literature",
+  "Nature & Animals",
+  "Business & Brands",
+  "Art & Architecture",
+  "Mythology & Folklore",
+  "Pop Culture & Internet",
 ];
+
+export const REGULAR_CATEGORIES = CATEGORIES.filter((category) => category !== BEFORE_AFTER_CATEGORY);
 
 export const CHIPS = [10, 20, 30, 40, 50, 60, 70, 80];
 export const BASE_MAX = 360;
@@ -87,16 +99,37 @@ function difficultyDeck(ramp) {
 
 function categoryDeck(_ramp, rng) {
   const unique = [...new Set(CATEGORIES)];
-  if (unique.length < 8) {
+  const regular = unique.filter((category) => category !== BEFORE_AFTER_CATEGORY);
+  if (unique.length < 8 || regular.length < 8) {
     throw new Error("A flight needs 8 distinct categories");
   }
-  return shuffle(unique, rng).slice(0, 8);
+  const includeBeforeAfter = rng() < BEFORE_AFTER_CHANCE;
+  const shuffledRegular = shuffle(regular, rng);
+  if (!includeBeforeAfter) return shuffledRegular.slice(0, 8);
+  return shuffle([BEFORE_AFTER_CATEGORY, ...shuffledRegular.slice(0, 7)], rng);
+}
+
+function assignCategoriesToDifficulties(categories, difficulties, rng) {
+  const assigned = categories.slice();
+  const beforeAfterIndex = assigned.indexOf(BEFORE_AFTER_CATEGORY);
+  if (beforeAfterIndex === -1 || difficulties[beforeAfterIndex] !== "easy") return assigned;
+  const eligible = [];
+  for (let i = 0; i < difficulties.length; i += 1) {
+    if (i !== beforeAfterIndex && difficulties[i] !== "easy") eligible.push(i);
+  }
+  if (!eligible.length) {
+    throw new Error("Before & After needs a medium or hard slot");
+  }
+  const swapIndex = eligible[Math.floor(rng() * eligible.length)];
+  [assigned[beforeAfterIndex], assigned[swapIndex]] = [assigned[swapIndex], assigned[beforeAfterIndex]];
+  return assigned;
 }
 
 function pickRoundQuestion(bank, preferred, difficulty, usedIds, usedCategories, rng) {
   const order = [preferred, ...shuffle(CATEGORIES.filter((category) => category !== preferred), rng)];
   for (const category of order) {
     if (!category || usedCategories.has(category)) continue;
+    if (category === BEFORE_AFTER_CATEGORY && difficulty === "easy") continue;
     const pool = questionsFor(bank, category, difficulty, usedIds);
     if (!pool.length) continue;
     return { category, question: pick(pool, rng) };
@@ -117,8 +150,8 @@ export function buildBoard({ date, bank, seedKey, weekday }) {
   const dow = weekday ?? weekdayIndex(date);
   const ramp = RAMPS[dow];
   const rng = mulberry32(hashString(seedKey || `daily-ante:${date}`));
-  const categories = categoryDeck(ramp, rng);
   const difficulties = shuffle(difficultyDeck(ramp), rng);
+  const categories = assignCategoriesToDifficulties(categoryDeck(ramp, rng), difficulties, rng);
   const used = new Set();
   const usedCategories = new Set();
   const rounds = [];
