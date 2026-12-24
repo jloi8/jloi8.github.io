@@ -1,7 +1,7 @@
-import { QUESTIONS } from "./questions.js?v=20261223b";
-import { resolveAnswer, timeoutAnswer } from "./grade.js?v=20261223b";
-import { buildShareText } from "./share.js?v=20261223b";
-import { downloadShareCard, renderShareCardBlob, shareJourneyCard } from "./share-card.js?v=20261223b";
+import { QUESTIONS } from "./questions.js?v=20261224a";
+import { resolveAnswer, timeoutAnswer } from "./grade.js?v=20261224a";
+import { buildShareText } from "./share.js?v=20261224a";
+import { downloadShareCard, renderShareCardBlob, shareJourneyCard } from "./share-card.js?v=20261224a";
 import {
   betterThanPercent,
   groupBucketsByPlanet,
@@ -9,8 +9,14 @@ import {
   percentileHeadline,
   PLANET_TIERS,
   playerTierIndex,
-  postDailyEvent,
-} from "./api.js?v=20261223b";
+} from "./api.js?v=20261224a";
+import {
+  formatCountdown,
+  msUntilNextNyMidnight,
+  readStreak,
+  recordDailyCompletion,
+  streakLine,
+} from "./streak.js?v=20261224a";
 import {
   CHIPS,
   DEEP_SPACE_SCORE,
@@ -27,11 +33,11 @@ import {
   puzzleNumber,
   questionLimitMs,
   remainingAfter,
-} from "./board.js?v=20261223b";
-import { radarMarkup, signalDot, SIGNALS } from "./icons.js?v=20261223b";
-import { ascentRocketMarkup, launchpadSceneMarkup, launchRocketMarkup, liftoffFxMarkup } from "./launchpad.js?v=20261223b";
-import { applyFlightProgress, ascentPlanetMarkup, flightPortrait, solarSystemMarkup } from "./planets.js?v=20261223b";
-import { ascentDetailsMarkup, ascentStarfieldMarkup, spacePalette } from "./ascent-sky.js?v=20261223b";
+} from "./board.js?v=20261224a";
+import { radarMarkup, signalDot, SIGNALS } from "./icons.js?v=20261224a";
+import { ascentRocketMarkup, launchpadSceneMarkup, launchRocketMarkup, liftoffFxMarkup } from "./launchpad.js?v=20261224a";
+import { applyFlightProgress, ascentPlanetMarkup, flightPortrait, solarSystemMarkup } from "./planets.js?v=20261224a";
+import { ascentDetailsMarkup, ascentStarfieldMarkup, spacePalette } from "./ascent-sky.js?v=20261224a";
 import {
   chipSlam,
   hardwareClick,
@@ -49,7 +55,7 @@ import {
   thrusterDuration,
   timerTick,
   unlockAudio,
-} from "./audio.js?v=20261223b";
+} from "./audio.js?v=20261224a";
 import {
   hapticChip,
   hapticLiftoff,
@@ -58,7 +64,7 @@ import {
   hapticTick,
   hapticWin,
   initHaptics,
-} from "./haptics.js?v=20261223b";
+} from "./haptics.js?v=20261224a";
 
 const STORAGE_KEY = "make-it-to-pluto-v1";
 const FTUE_KEY = "plutonium_ftue_seen_v1";
@@ -100,6 +106,8 @@ const els = {
   infoBtn: document.getElementById("info-btn"),
   helpSheet: document.getElementById("help-sheet"),
   helpClose: document.getElementById("help-close"),
+  baHelpSheet: document.getElementById("ba-help-sheet"),
+  baHelpClose: document.getElementById("ba-help-close"),
   replayTour: document.getElementById("replay-tour"),
   ftue: document.getElementById("ftue"),
   ftueRing: document.getElementById("ftue-ring"),
@@ -176,6 +184,7 @@ const state = {
   dailyStats: null,
   percentileAnim: null,
   percentileToken: 0,
+  countdownTimer: null,
 };
 
 function isPlainObject(value) {
@@ -624,11 +633,6 @@ function waitForFinaleFlight() {
   });
 }
 
-function trackDailyEvent(event) {
-  if (state.mode !== "daily" || !state.date) return;
-  postDailyEvent(state.date, event);
-}
-
 function dailyShareStats() {
   if (state.mode !== "daily") return null;
   return state.dailyStats;
@@ -1011,6 +1015,7 @@ function updateViewport() {
   if (state.lockedDifficulty && !state.spinning) lockReel(state.lockedDifficulty);
   placeLaunchRocket();
   if (state.ftueActive) placeFtue();
+  placeBeforeAfterHelp();
 }
 
 function setStageHtml(html) {
@@ -1024,14 +1029,72 @@ async function swapStage(html) {
   els.stage.classList.remove("switching");
 }
 
+function isBeforeAfterCategory(category) {
+  const key = String(category || "")
+    .toLowerCase()
+    .replace(/&/g, "and")
+    .replace(/\s+/g, " ")
+    .trim();
+  return key === "before and after";
+}
+
+function categoryStageMarkup(round, { withHelp = false } = {}) {
+  const title = `<h1 class="sector-title">${escapeHtml(round.category)}</h1>`;
+  if (!withHelp || !isBeforeAfterCategory(round.category)) {
+    return `
+    <p class="eyebrow">SECTOR ${state.roundIndex + 1}</p>
+    ${title}
+  `;
+  }
+  return `
+    <p class="eyebrow">SECTOR ${state.roundIndex + 1}</p>
+    <div class="sector-heading">
+      ${title}
+      <button class="sector-help-btn" id="ba-help-btn" type="button" aria-label="What is Before and After?" aria-haspopup="dialog" aria-controls="ba-help-sheet">?</button>
+    </div>
+  `;
+}
+
+function placeBeforeAfterHelp() {
+  const heading = (els.stageBody || els.stage)?.querySelector(".sector-heading");
+  const title = heading?.querySelector(".sector-title");
+  const btn = heading?.querySelector(".sector-help-btn");
+  if (!heading || !title || !btn) return;
+  const range = document.createRange();
+  range.selectNodeContents(title);
+  const text = range.getBoundingClientRect();
+  const wrap = heading.getBoundingClientRect();
+  const stage = els.stage.getBoundingClientRect();
+  const gap = 6;
+  const pad = 4;
+  let left = text.right - wrap.left + gap;
+  const maxLeft = stage.right - pad - wrap.left - btn.offsetWidth;
+  if (left > maxLeft) left = Math.max(0, maxLeft);
+  const top = text.top - wrap.top + (text.height - btn.offsetHeight) / 2;
+  btn.style.left = `${Math.round(left)}px`;
+  btn.style.top = `${Math.round(top)}px`;
+}
+
+function bindBeforeAfterHelp() {
+  const btn = document.getElementById("ba-help-btn");
+  if (!btn) return;
+  btn.addEventListener("click", (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    openBeforeAfterHelp();
+  });
+  placeBeforeAfterHelp();
+  requestAnimationFrame(placeBeforeAfterHelp);
+  document.fonts?.ready?.then(placeBeforeAfterHelp).catch(() => {});
+}
+
 function renderCategory() {
   const round = currentRound();
   setPhase("category");
+  closeBeforeAfterHelp();
   els.stage.classList.remove("switching");
-  setStageHtml(`
-    <p class="eyebrow">SECTOR ${state.roundIndex + 1}</p>
-    <h1 class="sector-title">${round.category}</h1>
-  `);
+  setStageHtml(categoryStageMarkup(round, { withHelp: true }));
+  bindBeforeAfterHelp();
   renderTray(true);
   renderHeader();
   persistDailyProgress();
@@ -1040,6 +1103,7 @@ function renderCategory() {
 function placeBet(value) {
   if (state.phase !== "category") return;
   if (state.usedChips.includes(value) || state.spinning) return;
+  if (els.baHelpSheet && !els.baHelpSheet.classList.contains("hidden")) return;
   unlockAudio();
   chipSlam();
   hapticChip();
@@ -1073,10 +1137,8 @@ async function spinReel() {
   setReelLocked(false);
   renderTray(false);
   const round = currentRound();
-  await swapStage(`
-    <p class="eyebrow">SECTOR ${state.roundIndex + 1}</p>
-    <h1 class="sector-title">${round.category}</h1>
-  `);
+  closeBeforeAfterHelp();
+  await swapStage(categoryStageMarkup(round));
 
   const target = round.difficulty;
   fillReelStrip();
@@ -1365,13 +1427,12 @@ async function nextRound() {
   await swapStage("");
   renderCategory();
   persistDailyProgress();
-  if (state.mode === "daily" && state.roundIndex >= 3) trackDailyEvent("round_4");
 }
 
 async function finishGame() {
   setPhase("results");
   if (state.mode === "daily") {
-    trackDailyEvent("finish");
+    recordDailyCompletion({ mode: "daily", todayNY: state.date || nyToday() });
     saveStore({
       dailyDate: state.date,
       dailyStarted: true,
@@ -1521,6 +1582,7 @@ async function renderResults() {
         <div class="metric"><span>PLANET</span><b>${escapeHtml(planetLine)}</b></div>
         <div class="metric"><span>LOCKS</span><b>${state.hits}/8</b></div>
       </div>
+      ${state.mode === "daily" ? journeyMetaMarkup() : ""}
       <div class="journey" aria-label="Eight round journey">${legs}</div>
       <div class="share-actions">
         <button class="primary-btn" id="share-btn" type="button">Share Journey Log</button>
@@ -1538,6 +1600,7 @@ async function renderResults() {
   els.tray.innerHTML = "";
   renderHeader();
   playFinaleFlight(state.score);
+  startJourneyCountdown();
   revealDailyPercentile();
 }
 
@@ -1572,7 +1635,6 @@ function shareCardData() {
 }
 
 async function shareResult() {
-  trackDailyEvent("share_click");
   const text = shareText();
   try {
     if (navigator.share) {
@@ -1591,7 +1653,6 @@ async function shareResult() {
 }
 
 async function shareCardResult() {
-  trackDailyEvent("share_card");
   const btn = document.getElementById("share-card-btn");
   try {
     const outcome = await shareJourneyCard(shareCardData());
@@ -1728,7 +1789,6 @@ async function beginLiftoff() {
   rocketLiftoff();
   hapticLiftoff();
   markDailyStarted();
-  if (state.mode === "daily") trackDailyEvent("liftoff");
   setPhase("liftoff");
   document.body.classList.add("liftoff-active");
   els.liftoffBtn.disabled = true;
@@ -1803,7 +1863,6 @@ function startDaily() {
     hideLaunchpad();
     persistDailyProgress();
     maybeStartFtue();
-    trackDailyEvent("liftoff");
   } else showLaunchpad();
 }
 
@@ -1815,7 +1874,6 @@ async function restoreDailyProgress(saved) {
     return;
   }
   state.roundIndex = Math.max(0, Math.min(7, Number(progress.roundIndex) || 0));
-  if (state.mode === "daily" && state.roundIndex >= 3) trackDailyEvent("round_4");
   state.selectedChip = progress.selectedChip ?? null;
   state.usedChips = Array.isArray(progress.usedChips) ? progress.usedChips : [];
   state.score = Number(progress.score) || 0;
@@ -1896,7 +1954,7 @@ function restoreFinished(saved) {
   state.spunCount = 8;
   state.solarLitScore = null;
   state.dailyStats = saved.stats && saved.stats.totalPlayers ? saved.stats : null;
-  trackDailyEvent("finish");
+  recordDailyCompletion({ mode: "daily", todayNY: state.date || nyToday() });
   renderResults();
 }
 
@@ -1905,6 +1963,7 @@ function resetRun() {
   stopAscent();
   stopFinaleFlight();
   stopPercentileAnim();
+  stopJourneyCountdown();
   state.percentileToken += 1;
   state.dailyStats = null;
   stopTimer();
@@ -1931,6 +1990,7 @@ function resetRun() {
 function goHome() {
   els.practiceSheet.classList.add("hidden");
   closeHelp();
+  closeBeforeAfterHelp();
   stopAscent();
   setKeyboardMode(false);
   hideLaunchpad();
@@ -2037,6 +2097,50 @@ function closeHelp() {
   els.helpSheet?.classList.add("hidden");
 }
 
+function closeBeforeAfterHelp() {
+  els.baHelpSheet?.classList.add("hidden");
+}
+
+function openBeforeAfterHelp() {
+  if (state.phase !== "category") return;
+  closeHelp();
+  els.practiceSheet.classList.add("hidden");
+  els.baHelpSheet?.classList.remove("hidden");
+}
+
+function journeyMetaMarkup() {
+  const streak = readStreak();
+  return `
+      <div class="journey-meta" id="journey-meta">
+        <p class="streak-line" id="streak-line">${escapeHtml(streakLine(streak))}</p>
+        <p class="next-journey" id="next-journey">NEXT JOURNEY IN ${formatCountdown(msUntilNextNyMidnight())}</p>
+      </div>
+  `;
+}
+
+function stopJourneyCountdown() {
+  if (state.countdownTimer) {
+    clearInterval(state.countdownTimer);
+    state.countdownTimer = null;
+  }
+}
+
+function tickJourneyCountdown() {
+  const node = document.getElementById("next-journey");
+  if (!node) {
+    stopJourneyCountdown();
+    return;
+  }
+  node.textContent = `NEXT JOURNEY IN ${formatCountdown(msUntilNextNyMidnight())}`;
+}
+
+function startJourneyCountdown() {
+  stopJourneyCountdown();
+  if (state.mode !== "daily" || state.phase !== "results") return;
+  tickJourneyCountdown();
+  state.countdownTimer = setInterval(tickJourneyCountdown, 1000);
+}
+
 function ftueTargetVisible(node) {
   if (!node) return false;
   const style = getComputedStyle(node);
@@ -2061,6 +2165,7 @@ function syncReplayTourButton() {
 }
 
 function openHelp() {
+  closeBeforeAfterHelp();
   els.practiceSheet.classList.add("hidden");
   syncReplayTourButton();
   els.helpSheet.classList.remove("hidden");
@@ -2075,6 +2180,7 @@ function maybeStartFtue() {
 function startFtue() {
   if (!canStartFtue()) return;
   closeHelp();
+  closeBeforeAfterHelp();
   state.ftueActive = true;
   state.ftueIndex = 0;
   document.body.classList.add("ftue-active");
@@ -2184,6 +2290,7 @@ function bindChrome() {
   });
   els.practiceBtn.addEventListener("click", () => {
     closeHelp();
+    closeBeforeAfterHelp();
     els.practiceSheet.classList.remove("hidden");
   });
   els.closePractice.addEventListener("click", () => {
@@ -2194,6 +2301,16 @@ function bindChrome() {
   els.helpClose.addEventListener("click", closeHelp);
   els.helpSheet.addEventListener("click", (event) => {
     if (event.target === els.helpSheet) closeHelp();
+  });
+  els.baHelpClose?.addEventListener("click", closeBeforeAfterHelp);
+  els.baHelpSheet?.addEventListener("click", (event) => {
+    if (event.target === els.baHelpSheet) closeBeforeAfterHelp();
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape") return;
+    if (els.baHelpSheet && !els.baHelpSheet.classList.contains("hidden")) {
+      closeBeforeAfterHelp();
+    }
   });
   els.replayTour.addEventListener("click", () => {
     closeHelp();

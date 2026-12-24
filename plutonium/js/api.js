@@ -271,14 +271,6 @@ export async function loadDailyStats(date, score, options = {}) {
   return stats;
 }
 
-export function postDailyEvent(date, event) {
-  if (!FUNNEL_EVENTS.includes(event) || !date) return;
-  if (hasFiredEvent(date, event)) return;
-  markEventFired(date, event);
-  fetch(apiUrl("/api/event"), {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ date, event }),
-    keepalive: true,
-  }).catch(() => {});
+export function postDailyEvent() {
+  // Funnel writes are disabled so daily KV usage stays on POST /api/score.
 }
