@@ -1,7 +1,7 @@
-import { QUESTIONS } from "./questions.js";
-import { resolveAnswer, timeoutAnswer } from "./grade.js";
-import { buildShareText } from "./share.js";
-import { downloadShareCard, renderShareCardBlob, shareJourneyCard } from "./share-card.js";
+import { QUESTIONS } from "./questions.js?v=20261223b";
+import { resolveAnswer, timeoutAnswer } from "./grade.js?v=20261223b";
+import { buildShareText } from "./share.js?v=20261223b";
+import { downloadShareCard, renderShareCardBlob, shareJourneyCard } from "./share-card.js?v=20261223b";
 import {
   betterThanPercent,
   groupBucketsByPlanet,
@@ -10,7 +10,7 @@ import {
   PLANET_TIERS,
   playerTierIndex,
   postDailyEvent,
-} from "./api.js";
+} from "./api.js?v=20261223b";
 import {
   CHIPS,
   DEEP_SPACE_SCORE,
@@ -27,11 +27,11 @@ import {
   puzzleNumber,
   questionLimitMs,
   remainingAfter,
-} from "./board.js";
-import { radarMarkup, signalDot, SIGNALS } from "./icons.js";
-import { ascentRocketMarkup, launchpadSceneMarkup, launchRocketMarkup, liftoffFxMarkup } from "./launchpad.js";
-import { applyFlightProgress, ascentPlanetMarkup, flightPortrait, solarSystemMarkup } from "./planets.js";
-import { ascentDetailsMarkup, ascentStarfieldMarkup, spacePalette } from "./ascent-sky.js";
+} from "./board.js?v=20261223b";
+import { radarMarkup, signalDot, SIGNALS } from "./icons.js?v=20261223b";
+import { ascentRocketMarkup, launchpadSceneMarkup, launchRocketMarkup, liftoffFxMarkup } from "./launchpad.js?v=20261223b";
+import { applyFlightProgress, ascentPlanetMarkup, flightPortrait, solarSystemMarkup } from "./planets.js?v=20261223b";
+import { ascentDetailsMarkup, ascentStarfieldMarkup, spacePalette } from "./ascent-sky.js?v=20261223b";
 import {
   chipSlam,
   hardwareClick,
@@ -49,7 +49,7 @@ import {
   thrusterDuration,
   timerTick,
   unlockAudio,
-} from "./audio.js";
+} from "./audio.js?v=20261223b";
 import {
   hapticChip,
   hapticLiftoff,
@@ -58,7 +58,7 @@ import {
   hapticTick,
   hapticWin,
   initHaptics,
-} from "./haptics.js";
+} from "./haptics.js?v=20261223b";
 
 const STORAGE_KEY = "make-it-to-pluto-v1";
 const FTUE_KEY = "plutonium_ftue_seen_v1";

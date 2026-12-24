@@ -1,4 +1,4 @@
-import { hashString, mulberry32, pick, shuffle } from "./rng.js";
+import { hashString, mulberry32, pick, shuffle } from "./rng.js?v=20261223b";
 
 export const BEFORE_AFTER_CATEGORY = "Before & After";
 export const BEFORE_AFTER_CHANCE = 0.25;
@@ -66,6 +66,25 @@ export function nyDateParts(date = new Date()) {
 
 export function nyToday(date = new Date()) {
   return nyDateParts(date).iso;
+}
+
+export function santaHatOverride(search = globalThis.location?.search || "") {
+  const params = new URLSearchParams(String(search).replace(/^\?/, ""));
+  const hat = params.get("hat");
+  if (hat === "1") return true;
+  if (hat === "0") return false;
+  return null;
+}
+
+export function isSantaHatSeason(date = new Date()) {
+  const { month, day } = nyDateParts(date);
+  return month === "12" && Number(day) >= 1 && Number(day) <= 25;
+}
+
+export function shouldWearSantaHat(date = new Date(), search) {
+  const override = santaHatOverride(search ?? globalThis.location?.search ?? "");
+  if (override !== null) return override;
+  return isSantaHatSeason(date);
 }
 
 export function weekdayIndex(isoDate) {

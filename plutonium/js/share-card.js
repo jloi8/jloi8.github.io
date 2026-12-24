@@ -1,6 +1,14 @@
-import { DEEP_SPACE_SCORE, PLANETS, PLUTO_SCORE } from "./board.js";
-import { ROCKET_PALETTE, ROCKET_ROWS } from "./launchpad.js";
-import { roundWasHit } from "./share.js";
+import { DEEP_SPACE_SCORE, PLANETS, PLUTO_SCORE } from "./board.js?v=20261223b";
+import {
+  ASTRO_PALETTE,
+  ASTRO_ROWS,
+  ROCKET_PALETTE,
+  ROCKET_ROWS,
+  drawAstroSantaHat,
+  drawPixelSprite,
+  drawRocketSantaHat,
+} from "./launchpad.js?v=20261223b";
+import { roundWasHit } from "./share.js?v=20261223b";
 
 export const SHARE_CARD_WIDTH = 1080;
 export const SHARE_CARD_HEIGHT = 1920;
@@ -133,6 +141,17 @@ function rocketAt(score) {
   return index;
 }
 
+function drawShareAstronaut(ctx, x, y, scale) {
+  const originX = x;
+  const originY = y;
+  drawPixelSprite(ctx, ASTRO_ROWS, ASTRO_PALETTE, originX, originY, scale);
+  drawAstroSantaHat(ctx, originX, originY, scale);
+  ctx.fillStyle = "#0e0929";
+  ctx.fillRect(originX + 13 * scale, originY + 9 * scale, 2 * scale, 5 * scale);
+  ctx.fillStyle = "#7c83fd";
+  ctx.fillRect(originX + 14 * scale, originY + 9 * scale, 2 * scale, 4 * scale);
+}
+
 function drawRocket(ctx, x, y) {
   const scale = 4;
   const originX = x - (ROCKET_ROWS[0].length * scale) / 2;
@@ -145,6 +164,7 @@ function drawRocket(ctx, x, y) {
       px(ctx, originX + c * scale, originY + r * scale, scale, scale, fill);
     }
   }
+  drawRocketSantaHat(ctx, originX, originY, scale);
   px(ctx, x - 6, originY + ROCKET_ROWS.length * scale, 12, 10, PALETTE.ivory);
   px(ctx, x - 10, originY + ROCKET_ROWS.length * scale + 10, 20, 10, PALETTE.gold);
   px(ctx, x - 8, originY + ROCKET_ROWS.length * scale + 20, 16, 8, "#ffe9a0");
@@ -206,6 +226,7 @@ export function renderShareCard(canvas, data = {}) {
   const dateLabel = data.dateLabel || "";
 
   drawStarfield(ctx);
+  drawShareAstronaut(ctx, 78, 52, 6);
   drawPixelText(ctx, "PLUTONIUM", SHARE_CARD_WIDTH / 2, 110, 52, PALETTE.gold);
   if (dateLabel) drawPixelText(ctx, dateLabel, SHARE_CARD_WIDTH / 2, 178, 18, PALETTE.muted);
   drawPixelText(ctx, rankTitle.toUpperCase(), SHARE_CARD_WIDTH / 2, 246, 26, PALETTE.mint);

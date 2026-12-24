@@ -2461,6 +2461,7 @@ body.cockpit-return .stage-status {
   box-shadow: 3px 3px 0 var(--shadow);
   image-rendering: pixelated;
   shape-rendering: crispEdges;
+  overflow: visible;
 }
 
 .portrait-astro {

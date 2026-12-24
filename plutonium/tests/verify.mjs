@@ -21,6 +21,9 @@ import {
   maxPossible,
   planetReached,
   nyToday,
+  isSantaHatSeason,
+  shouldWearSantaHat,
+  santaHatOverride,
   practiceSeed,
   questionLimitMs,
   scoreRound,
@@ -240,6 +243,40 @@ score += scoreRound({ wager: 80, correct: false });
 assert("wrong answer leaves score unchanged", score === 30);
 score = Math.max(0, score + scoreRound({ wager: 20, correct: false }));
 assert("score never drops below previous total", score === 30);
+
+console.log("\n== Santa hat season ==");
+assert(
+  "Dec 25 23:59 NY still wears the Santa hat",
+  isSantaHatSeason(new Date("2026-12-26T04:59:00.000Z")),
+);
+assert(
+  "Dec 26 00:00 NY takes the Santa hat off",
+  !isSantaHatSeason(new Date("2026-12-26T05:00:00.000Z")),
+);
+assert(
+  "Dec 1 00:00 NY starts Santa hat season",
+  isSantaHatSeason(new Date("2026-12-01T05:00:00.000Z")),
+);
+assert(
+  "Nov 30 23:59 NY is before Santa hat season",
+  !isSantaHatSeason(new Date("2026-12-01T04:59:00.000Z")),
+);
+assert(
+  "UTC Dec 26 early morning is still Dec 25 evening in New York",
+  isSantaHatSeason(new Date("2026-12-26T03:30:00.000Z")),
+);
+assert(
+  "UTC Dec 1 early morning is still Nov 30 evening in New York",
+  !isSantaHatSeason(new Date("2026-12-01T03:00:00.000Z")),
+);
+assert("July is outside Santa hat season", !isSantaHatSeason(new Date("2026-07-04T16:00:00.000Z")));
+assert("hat=1 overrides the calendar and forces the hat on", shouldWearSantaHat(new Date("2026-07-04T16:00:00.000Z"), "?hat=1") && santaHatOverride("?hat=1") === true);
+assert("hat=0 overrides the calendar and forces the hat off", !shouldWearSantaHat(new Date("2026-12-24T17:00:00.000Z"), "?hat=0") && santaHatOverride("hat=0") === false);
+assert("Santa hat helper uses New York calendar dates", /timeZone: "America\/New_York"/.test(boardSource) && /export function isSantaHatSeason/.test(boardSource) && /month === "12"/.test(boardSource));
+assert("index.html cache-busts CSS and JS", /href="\.\/css\/app\.css\?v=20261223b"/.test(htmlSource) && /src="\.\/js\/app\.js\?v=20261223b"/.test(htmlSource));
+assert("launchpad and portrait astronauts can wear the Santa hat", /astroSantaHatMarkup/.test(launchpadSource) && /astroSantaHatMarkup/.test(planetsSource) && /santa-hat/.test(launchpadSource));
+assert("rocket sprites can wear the Santa hat", /rocketSantaHatMarkup/.test(launchpadSource) && /rocketSantaHatMarkup/.test(planetsSource) && /drawRocketSantaHat/.test(shareCardSource));
+assert("share card draws the chibi astronaut", /drawShareAstronaut/.test(shareCardSource) && /ASTRO_ROWS/.test(shareCardSource));
 
 console.log("\n== Share wager squares ==");
 assert("share square count is one per 10 wagered points", [10, 20, 30, 40, 50, 60, 70, 80].every((wager) => shareSquareCount(wager) === wager / 10));
