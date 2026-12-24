@@ -775,6 +775,41 @@ body[data-phase="feedback"] .fuel-tray {
   word-break: break-word;
 }
 
+.sector-heading {
+  position: relative;
+  width: 100%;
+  max-width: 100%;
+}
+
+.sector-heading .sector-title {
+  width: 100%;
+}
+
+.sector-help-btn {
+  position: absolute;
+  left: calc(50% + 5.6em);
+  top: 50%;
+  transform: translateY(-50%);
+  width: 22px;
+  min-width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 2px solid #fff8e7;
+  background: var(--gold);
+  color: var(--ink);
+  font-family: var(--hud);
+  font-size: 0.52rem;
+  line-height: 1;
+  box-shadow: 2px 2px 0 var(--shadow);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.sector-help-btn:active {
+  transform: translate(2px, calc(-50% + 2px));
+  box-shadow: 1px 1px 0 var(--shadow);
+}
+
 body[data-phase="category"] .stage-body,
 body[data-phase="spinning"] .stage-body {
   align-items: center;
@@ -1060,6 +1095,42 @@ body[data-phase="spinning"] .eyebrow {
   font-size: 0.78rem;
   letter-spacing: 0.04em;
   line-height: 1.45;
+}
+
+.journey-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  margin: 0;
+  padding: 5px 8px 4px;
+  background: #120c32;
+  border: 2px solid #7c83fd;
+  flex: 0 0 auto;
+  min-width: 0;
+}
+
+.streak-line,
+.next-journey {
+  margin: 0;
+  font-family: var(--hud);
+  letter-spacing: 0.04em;
+  line-height: 1.35;
+  text-align: center;
+  white-space: nowrap;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.streak-line {
+  color: var(--gold);
+  font-size: clamp(0.4rem, 1.25dvh, 0.5rem);
+}
+
+.next-journey {
+  color: var(--cyan);
+  font-size: clamp(0.38rem, 1.2dvh, 0.48rem);
 }
 
 .metric-row {
@@ -2247,6 +2318,81 @@ body.cockpit-return .stage-status {
 
 .help-card h2 { margin-bottom: 10px; }
 
+.ba-help-sheet {
+  z-index: 55;
+}
+
+.ba-help-card {
+  text-align: left;
+}
+
+.ba-help-copy {
+  margin: 0 0 12px;
+  font-family: var(--read);
+  font-size: 0.78rem;
+  line-height: 1.45;
+  color: var(--ivory);
+}
+
+.ba-example {
+  margin: 0 0 12px;
+  padding: 10px;
+  background: #120c32;
+  border: 2px solid #7c83fd;
+}
+
+.ba-example-kicker {
+  margin: 0 0 8px;
+  color: var(--cyan);
+  font-family: var(--hud);
+  font-size: 0.46rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.ba-example-clue {
+  margin: 0 0 10px;
+  font-family: var(--read);
+  font-size: 0.74rem;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+.ba-example-break {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin: 0 0 10px;
+  font-family: var(--body);
+  font-size: 0.78rem;
+  color: var(--ivory);
+}
+
+.ba-plus {
+  color: var(--amber);
+  font-family: var(--hud);
+  font-size: 0.62rem;
+}
+
+.ba-example-answer {
+  margin: 0;
+  text-align: center;
+  font-family: var(--display);
+  font-size: 0.62rem;
+  line-height: 1.5;
+  color: var(--ivory);
+}
+
+.ba-bridge {
+  padding: 0 3px;
+  background: var(--gold);
+  color: var(--ink);
+  font-style: normal;
+  box-shadow: 2px 2px 0 var(--shadow);
+}
+
 .howto {
   list-style: none;
   margin: 0 0 12px;
@@ -2529,6 +2675,9 @@ body.cockpit-return .stage-status {
   .finale-map { margin-bottom: 0; }
   .flight-log { gap: clamp(4px, 1dvh, 10px); }
   .flight-log .metric-row { margin-bottom: 0; }
+  .journey-meta { padding: 4px 6px 3px; gap: 2px; }
+  .streak-line { font-size: 0.38rem; }
+  .next-journey { font-size: 0.36rem; }
   .daily-rank { padding: 5px 6px 4px; gap: 5px; }
   .daily-rank-headline { font-size: 0.36rem; }
   .daily-rank-bars { height: 34px; }
@@ -2542,8 +2691,9 @@ body.cockpit-return .stage-status {
   body[data-phase="results"] .flight-portrait { width: min(132px, 100%); }
   body[data-phase="results"] .finale-map { min-height: 0; height: auto; }
   body[data-phase="results"] .metric { padding: 6px; }
-  body[data-phase="results"] .flight-log.has-percentile .flight-portrait { width: min(108px, 100%); }
-  body[data-phase="results"] .flight-log.has-percentile { gap: 4px; }
+  body[data-phase="results"] .flight-log.has-percentile .flight-portrait { width: min(96px, 100%); }
+  body[data-phase="results"] .flight-log.has-percentile { gap: 3px; }
+  body[data-phase="results"] .journey-meta { padding: 3px 6px 2px; }
 }
 
 .ascent {

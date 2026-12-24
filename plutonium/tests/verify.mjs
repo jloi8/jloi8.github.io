@@ -53,6 +53,15 @@ import {
   shareTopLine,
 } from "../js/api.js";
 import {
+  formatCountdown,
+  msUntilNextNyMidnight,
+  nextJourneyLabel,
+  nyYesterday,
+  readStreak,
+  recordDailyCompletion,
+  STREAK_STORE_KEY,
+} from "../js/streak.js";
+import {
   SHARE_CARD_FILENAME,
   SHARE_CARD_FOOTER,
   SHARE_CARD_HEIGHT,
@@ -75,6 +84,7 @@ const hapticsSource = readFileSync(join(root, "js/haptics.js"), "utf8");
 const gradeSource = readFileSync(join(root, "js/grade.js"), "utf8");
 const iconsSource = readFileSync(join(root, "js/icons.js"), "utf8");
 const apiSource = readFileSync(join(root, "js/api.js"), "utf8");
+const streakSource = readFileSync(join(root, "js/streak.js"), "utf8");
 
 let failed = 0;
 let passed = 0;
@@ -273,7 +283,7 @@ assert("July is outside Santa hat season", !isSantaHatSeason(new Date("2026-07-0
 assert("hat=1 overrides the calendar and forces the hat on", shouldWearSantaHat(new Date("2026-07-04T16:00:00.000Z"), "?hat=1") && santaHatOverride("?hat=1") === true);
 assert("hat=0 overrides the calendar and forces the hat off", !shouldWearSantaHat(new Date("2026-12-24T17:00:00.000Z"), "?hat=0") && santaHatOverride("hat=0") === false);
 assert("Santa hat helper uses New York calendar dates", /timeZone: "America\/New_York"/.test(boardSource) && /export function isSantaHatSeason/.test(boardSource) && /month === "12"/.test(boardSource));
-assert("index.html cache-busts CSS and JS", /href="\.\/css\/app\.css\?v=20261223b"/.test(htmlSource) && /src="\.\/js\/app\.js\?v=20261223b"/.test(htmlSource));
+assert("index.html cache-busts CSS and JS", /href="\.\/css\/app\.css\?v=20261224a"/.test(htmlSource) && /src="\.\/js\/app\.js\?v=20261224a"/.test(htmlSource));
 assert("launchpad and portrait astronauts can wear the Santa hat", /astroSantaHatMarkup/.test(launchpadSource) && /astroSantaHatMarkup/.test(planetsSource) && /santa-hat/.test(launchpadSource));
 assert("rocket sprites can wear the Santa hat", /rocketSantaHatMarkup/.test(launchpadSource) && /rocketSantaHatMarkup/.test(planetsSource) && /drawRocketSantaHat/.test(shareCardSource));
 assert("share card draws the chibi astronaut", /drawShareAstronaut/.test(shareCardSource) && /ASTRO_ROWS/.test(shareCardSource));
@@ -400,9 +410,57 @@ assert(
 console.log("\n== Daily percentile API helpers ==");
 assert("API base is same-origin on plutonium.day and absolute elsewhere", apiBase("plutonium.day") === "" && apiBase("jloi8.github.io") === "https://plutonium.day" && apiBase("127.0.0.1", "http://127.0.0.1:9") === "http://127.0.0.1:9");
 assert("live score client posts daily scores and refreshes with GET stats", /\/api\/score/.test(apiSource) && /\/api\/stats\?date=/.test(apiSource) && /submittedScoreDate|submitted: true/.test(apiSource) && /PLUTONIUM_API_BASE/.test(apiSource) && /hostname === "plutonium.day"/.test(apiSource));
-assert("practice results never request daily percentiles", /async function revealDailyPercentile\(\) \{\s*if \(state\.mode !== "daily"\) return;/.test(appSource) && /function trackDailyEvent\(event\) \{\s*if \(state\.mode !== "daily"/.test(appSource));
+assert("practice results never request daily percentiles", /async function revealDailyPercentile\(\) \{\s*if \(state\.mode !== "daily"\) return;/.test(appSource));
 assert("Journey Log percentile UI is daily-only and omits itself on API failure", /daily-rank/.test(appSource) && /BETTER THAN \$\{n\}% OF JOURNEYS TODAY/.test(apiSource) && /if \(!stats\)/.test(appSource) && /daily-rank/.test(cssSource) && /TOP \$\{Math\.round\(topPercent\)\}% TODAY/.test(shareCardSource) && !/FIRST LAUNCH TODAY/.test(apiSource) && !/LAUNCHES TODAY/.test(apiSource) && !/daily-rank-meta/.test(appSource));
-assert("funnel events cover liftoff, round 4, finish, share click, and share card", /"liftoff"/.test(apiSource) && /"round_4"/.test(apiSource) && /"finish"/.test(apiSource) && /"share_click"/.test(apiSource) && /"share_card"/.test(apiSource) && /trackDailyEvent\("liftoff"\)/.test(appSource) && /trackDailyEvent\("round_4"\)/.test(appSource) && /trackDailyEvent\("finish"\)/.test(appSource) && /trackDailyEvent\("share_click"\)/.test(appSource) && /trackDailyEvent\("share_card"\)/.test(appSource));
+assert("frontend no longer posts funnel events", !/\/api\/event/.test(appSource) && !/trackDailyEvent\(/.test(appSource) && !/postDailyEvent\(/.test(appSource) && !/fetch\(apiUrl\("\/api\/event"\)/.test(apiSource) && /export function postDailyEvent\(\)/.test(apiSource));
+assert("score and stats endpoints stay wired", /\/api\/score/.test(apiSource) && /\/api\/stats\?date=/.test(apiSource) && /loadDailyStats/.test(appSource));
+
+console.log("\n== Daily streaks and NY midnight countdown ==");
+function memoryStorage(seed = {}) {
+  const data = { ...seed };
+  return {
+    getItem(key) {
+      return Object.prototype.hasOwnProperty.call(data, key) ? data[key] : null;
+    },
+    setItem(key, value) {
+      data[key] = String(value);
+    },
+    dump() {
+      return { ...data };
+    },
+  };
+}
+assert("NY yesterday uses the America/New_York calendar date", nyYesterday("2026-12-24") === "2026-12-23" && nyYesterday(new Date("2026-12-24T04:30:00.000Z")) === "2026-12-22");
+{
+  const storage = memoryStorage();
+  const first = recordDailyCompletion({ mode: "daily", todayNY: "2026-12-24", storage });
+  assert("first daily completion starts a 1-day streak", first.currentStreak === 1 && first.bestStreak === 1 && first.lastCompletedDate === "2026-12-24", JSON.stringify(first));
+  const again = recordDailyCompletion({ mode: "daily", todayNY: "2026-12-24", storage });
+  assert("same-day Journey Log restore is idempotent", again.currentStreak === 1 && again.bestStreak === 1 && again.lastCompletedDate === "2026-12-24", JSON.stringify(again));
+  const next = recordDailyCompletion({ mode: "daily", todayNY: "2026-12-25", storage });
+  assert("consecutive NY day increments the streak", next.currentStreak === 2 && next.bestStreak === 2 && next.lastCompletedDate === "2026-12-25", JSON.stringify(next));
+  const missed = recordDailyCompletion({ mode: "daily", todayNY: "2026-12-27", storage });
+  assert("a missed NY day resets the current streak", missed.currentStreak === 1 && missed.bestStreak === 2 && missed.lastCompletedDate === "2026-12-27", JSON.stringify(missed));
+  const practice = recordDailyCompletion({ mode: "practice", todayNY: "2026-12-28", storage });
+  assert("practice mode never updates streak state", practice.currentStreak === 1 && practice.bestStreak === 2 && practice.lastCompletedDate === "2026-12-27", JSON.stringify(practice));
+  const stored = JSON.parse(storage.getItem(STREAK_STORE_KEY) || "{}");
+  assert("streak state persists currentStreak, bestStreak, and lastCompletedDate", stored.currentStreak === 1 && stored.bestStreak === 2 && stored.lastCompletedDate === "2026-12-27", JSON.stringify(stored));
+}
+assert("countdown formats as HH:MM:SS", formatCountdown(0) === "00:00:00" && formatCountdown(7 * 3600 * 1000 + 42 * 60 * 1000 + 15 * 1000) === "07:42:15" && formatCountdown(1000) === "00:00:01");
+{
+  const evening = new Date("2026-12-24T21:17:45.000Z");
+  const remaining = msUntilNextNyMidnight(evening);
+  assert(
+    "NY midnight countdown matches 07:42:15 at 16:17:45 America/New_York",
+    formatCountdown(remaining) === "07:42:15" && nextJourneyLabel(evening) === "NEXT JOURNEY IN 07:42:15",
+    JSON.stringify({ remaining, label: nextJourneyLabel(evening), formatted: formatCountdown(remaining) }),
+  );
+  const justBefore = new Date("2026-12-25T04:59:59.000Z");
+  assert("one second before NY midnight counts down 00:00:01", formatCountdown(msUntilNextNyMidnight(justBefore)) === "00:00:01", formatCountdown(msUntilNextNyMidnight(justBefore)));
+  const midnight = new Date("2026-12-25T05:00:00.000Z");
+  assert("NY midnight starts a fresh 24-hour countdown", formatCountdown(msUntilNextNyMidnight(midnight)) === "24:00:00" || formatCountdown(msUntilNextNyMidnight(midnight)) === "23:59:59", formatCountdown(msUntilNextNyMidnight(midnight)));
+}
+assert("Journey Log streak helpers stay local-only", /plutonium_streak_v1/.test(streakSource) && /America\/New_York/.test(boardSource) && /recordDailyCompletion/.test(appSource) && /NEXT JOURNEY IN/.test(appSource) && !/flight/i.test(streakSource));
 assert("planet-tier bars group Earth through Pluto/Deep Space", PLANET_TIERS.length === 7 && PLANET_TIERS[0].min === 0 && PLANET_TIERS[6].min === 320 && PLANET_TIERS[6].max === 360 && playerTierIndex(0) === 0 && playerTierIndex(80) === 2 && playerTierIndex(320) === 6 && playerTierIndex(360) === 6);
 assert(
   "bucket maps collapse into planet-tier counts",
@@ -461,6 +519,10 @@ assert("reduced motion does not freeze the difficulty reel transform", !/prefers
 assert("idle radar shows unknown difficulty as ???", /radar-face idle[\s\S]*\?\?\?/.test(iconsSource) && !/RADAR/.test(iconsSource) && !/<strong>READY<\/strong>/.test(iconsSource) && !/RADAR READY/i.test(appSource + htmlSource + cssSource + iconsSource));
 assert("locked radar still shows EASY MEDIUM HARD", /short: "EASY"/.test(iconsSource) && /short: "MEDIUM"/.test(iconsSource) && /short: "HARD"/.test(iconsSource));
 assert("wager category header is centered and enlarged", /body\[data-phase="category"\] \.stage-body[\s\S]*text-align:\s*center/.test(cssSource) && /body\[data-phase="category"\] \.eyebrow[\s\S]*text-align:\s*center/.test(cssSource) && /\.sector-title \{[\s\S]*text-align:\s*center/.test(cssSource) && /\.sector-title \{[\s\S]*font-size:\s*clamp\(1\.08rem/.test(cssSource));
+assert("Before & After help matches the category case-insensitively", /function isBeforeAfterCategory/.test(appSource) && /before and after/.test(appSource) && /replace\(\/&\/g, "and"\)/.test(appSource));
+assert("Before & After wager screen can render a contextual help button", /id="ba-help-btn"/.test(appSource) && /sector-help-btn/.test(appSource) && /withHelp: true/.test(appSource));
+assert("Before & After help modal explains the mashup with Wheel of Fortune Cookie", /id="ba-help-sheet"/.test(htmlSource) && /shared overlapping word/.test(htmlSource) && /TV letter-spinning game show meets a crispy takeout treat/.test(htmlSource) && /Wheel of <mark class="ba-bridge">Fortune<\/mark>/.test(htmlSource) && /<mark class="ba-bridge">Fortune<\/mark> Cookie/.test(htmlSource) && /Wheel of <mark class="ba-bridge">Fortune<\/mark> Cookie/.test(htmlSource));
+assert("Before & After help modal closes from Got it, backdrop, and Escape", /id="ba-help-close"/.test(htmlSource) && /event\.target === els\.baHelpSheet/.test(appSource) && /event\.key !== "Escape"/.test(appSource) && /closeBeforeAfterHelp\(\)/.test(appSource));
 assert("difficulty spinner is taller with larger badges", /--reel-h:\s*46px/.test(cssSource) && /\.radar-badge \{[\s\S]*font-size:\s*0\.58rem/.test(cssSource) && /\.radar-face\.idle strong \{[\s\S]*font-size:\s*0\.88rem/.test(cssSource));
 assert("landed difficulty gets a locked-in highlight", /reel-window\.landed/.test(cssSource) && /classList\.add\("landed"\)/.test(appSource) && /@keyframes reel-land/.test(cssSource));
 assert("sound defaults on unless stored mute", /return localStorage.getItem\(MUTE_KEY\) === "1"/.test(audioSource));
@@ -729,7 +791,7 @@ assert(
     !/\bflights?\b/i.test(withoutInternalFlightTokens(shareCardSource)) &&
     !/\bflights?\b/i.test(withoutInternalFlightTokens(questionCopy)),
 );
-assert("final card uses journey wording", /Practice another journey/.test(appSource) && /Share Journey Log/.test(appSource) && /Share Card/.test(appSource) && /JOURNEY LOG/.test(appSource) && /Today's journey/.test(htmlSource) && /Practice journeys/.test(htmlSource));
+assert("final card uses journey wording", /Practice another journey/.test(appSource) && /Share Journey Log/.test(appSource) && /Share Card/.test(appSource) && /JOURNEY LOG/.test(appSource) && /Today's journey/.test(htmlSource) && /Practice journeys/.test(htmlSource) && /NEXT JOURNEY IN/.test(appSource) && /NEXT JOURNEY IN/.test(streakSource));
 assert("share card is a 9:16 1080x1920 PNG with the site footer", SHARE_CARD_WIDTH === 1080 && SHARE_CARD_HEIGHT === 1920 && SHARE_CARD_WIDTH / SHARE_CARD_HEIGHT === 9 / 16 && SHARE_CARD_FILENAME === "plutonium-journey.png" && SHARE_CARD_FOOTER === "plutonium.day");
 assert(
   "share card footer displays plutonium.day cleanly",
@@ -739,18 +801,18 @@ const ogImage = pngInfo(join(root, "og-image.png"));
 assert(
   "Plutonium page has canonical, Open Graph, and Twitter Card metadata for plutonium.day",
   /<link rel="canonical" href="https:\/\/plutonium\.day\/" \/>/.test(htmlSource) &&
-    /<meta name="description" content="Daily space-themed wagering trivia\. Wager your fuel across 8 categories and make it to Pluto\." \/>/.test(htmlSource) &&
+    /<meta name="description" content="Daily space-themed wagering trivia\. Wager your fuel across 8 rounds and make it to Pluto\." \/>/.test(htmlSource) &&
     /<meta property="og:type" content="website" \/>/.test(htmlSource) &&
     /<meta property="og:site_name" content="Plutonium" \/>/.test(htmlSource) &&
     /<meta property="og:url" content="https:\/\/plutonium\.day\/" \/>/.test(htmlSource) &&
     /<meta property="og:title" content="Plutonium — Make it to Pluto" \/>/.test(htmlSource) &&
-    /<meta property="og:description" content="Daily space-themed wagering trivia\. Wager your fuel across 8 categories and make it to Pluto\." \/>/.test(htmlSource) &&
+    /<meta property="og:description" content="Daily space-themed wagering trivia\. Wager your fuel across 8 rounds and make it to Pluto\." \/>/.test(htmlSource) &&
     /<meta property="og:image" content="https:\/\/plutonium\.day\/og-image\.png" \/>/.test(htmlSource) &&
     /<meta property="og:image:width" content="1200" \/>/.test(htmlSource) &&
     /<meta property="og:image:height" content="630" \/>/.test(htmlSource) &&
     /<meta name="twitter:card" content="summary_large_image" \/>/.test(htmlSource) &&
     /<meta name="twitter:title" content="Plutonium — Make it to Pluto" \/>/.test(htmlSource) &&
-    /<meta name="twitter:description" content="Daily space-themed wagering trivia\. Wager your fuel across 8 categories and make it to Pluto\." \/>/.test(htmlSource) &&
+    /<meta name="twitter:description" content="Daily space-themed wagering trivia\. Wager your fuel across 8 rounds and make it to Pluto\." \/>/.test(htmlSource) &&
     /<meta name="twitter:image" content="https:\/\/plutonium\.day\/og-image\.png" \/>/.test(htmlSource),
 );
 assert(
@@ -4564,6 +4626,17 @@ async function finishSeededDaily(page) {
         })(),
         shared,
         scorePosted: JSON.parse(localStorage.getItem("plutonium_daily_score_v1") || "{}"),
+        streak: JSON.parse(localStorage.getItem("plutonium_streak_v1") || "{}"),
+        streakLine: document.getElementById("streak-line")?.textContent || "",
+        countdown: document.getElementById("next-journey")?.textContent || "",
+        metaFits: (() => {
+          const meta = document.getElementById("journey-meta");
+          const streak = document.getElementById("streak-line");
+          const next = document.getElementById("next-journey");
+          if (!meta || !streak || !next) return false;
+          const m = meta.getBoundingClientRect();
+          return m.left >= -1 && m.right <= window.innerWidth + 1 && m.bottom <= window.innerHeight + 2 && streak.scrollWidth <= streak.clientWidth + 2 && next.scrollWidth <= next.clientWidth + 2;
+        })(),
       };
     })()
   `);
@@ -4585,12 +4658,14 @@ try {
       const first = await finishSeededDaily(page);
       const scorePosts = mock.calls.filter((row) => row.method === "POST" && row.path === "/api/score");
       const statsGets = mock.calls.filter((row) => row.method === "GET" && row.path === "/api/stats");
+      const eventPosts = mock.calls.filter((row) => row.method === "POST" && row.path === "/api/event");
       assert(
         "daily run completion posts POST /api/score once and shows BETTER THAN N% with a highlighted histogram",
         first.phase === "results" &&
           first.log === "JOURNEY LOG" &&
           scorePosts.length === 1 &&
           statsGets.length === 0 &&
+          eventPosts.length === 0 &&
           first.kicker === "BETTER THAN 88% OF JOURNEYS TODAY" &&
           !/LAUNCHES/.test(first.cardText) &&
           !/FIRST LAUNCH TODAY/.test(first.cardText) &&
@@ -4601,8 +4676,12 @@ try {
           !first.error &&
           first.fits &&
           first.headlineFits &&
+          first.streak?.currentStreak === 1 &&
+          first.streakLine === "STREAK 1 · BEST 1" &&
+          /^NEXT JOURNEY IN \d{2}:\d{2}:\d{2}$/.test(first.countdown) &&
+          first.metaFits &&
           /Top 12% today/.test(first.shared),
-        JSON.stringify({ first, scorePosts, statsGets, calls: mock.calls }),
+        JSON.stringify({ first, scorePosts, statsGets, eventPosts, calls: mock.calls }),
       );
 
       await page.send("Page.reload", { ignoreCache: true });
@@ -4619,11 +4698,15 @@ try {
             kicker: document.getElementById("daily-rank-headline")?.textContent || "",
             bars: document.querySelectorAll(".daily-rank-bar").length,
             you: document.querySelectorAll(".daily-rank-bar.you").length,
+            streak: JSON.parse(localStorage.getItem("plutonium_streak_v1") || "{}"),
+            streakLine: document.getElementById("streak-line")?.textContent || "",
+            countdown: document.getElementById("next-journey")?.textContent || "",
           };
         })()
       `);
       const scorePostsAfter = mock.calls.filter((row) => row.method === "POST" && row.path === "/api/score");
       const statsGetsAfter = mock.calls.filter((row) => row.method === "GET" && row.path === "/api/stats");
+      const eventPostsAfter = mock.calls.filter((row) => row.method === "POST" && row.path === "/api/event");
       assert(
         "refreshing the finished Journey Log calls GET /api/stats instead of posting the score again",
         refreshed.phase === "results" &&
@@ -4631,13 +4714,19 @@ try {
           refreshed.kicker === "BETTER THAN 88% OF JOURNEYS TODAY" &&
           refreshed.bars === 7 &&
           refreshed.you === 1 &&
+          refreshed.streak?.currentStreak === 1 &&
+          refreshed.streakLine === "STREAK 1 · BEST 1" &&
+          /^NEXT JOURNEY IN \d{2}:\d{2}:\d{2}$/.test(refreshed.countdown) &&
           scorePostsAfter.length === 1 &&
-          statsGetsAfter.length >= 1,
-        JSON.stringify({ refreshed, scorePostsAfter, statsGetsAfter, calls: mock.calls }),
+          statsGetsAfter.length >= 1 &&
+          eventPostsAfter.length === 0,
+        JSON.stringify({ refreshed, scorePostsAfter, statsGetsAfter, eventPostsAfter, calls: mock.calls }),
       );
 
       const viewports = [
         { width: 390, height: 664, mobile: true },
+        { width: 390, height: 844, mobile: true },
+        { width: 402, height: 687, mobile: true },
         { width: 1280, height: 800, mobile: false },
       ];
       for (const viewport of viewports) {
@@ -4664,6 +4753,14 @@ try {
               overflow: document.documentElement.scrollHeight > window.innerHeight + 2,
               headlineFits: Boolean(h && r && h.left >= r.left - 1 && h.right <= r.right + 1 && headline.scrollWidth <= headline.clientWidth + 2),
               rankFits: Boolean(r && r.left >= -1 && r.right <= window.innerWidth + 1 && r.bottom <= window.innerHeight + 2),
+              streakLine: document.getElementById("streak-line")?.textContent || "",
+              countdown: document.getElementById("next-journey")?.textContent || "",
+              metaFits: (() => {
+                const meta = document.getElementById("journey-meta");
+                if (!meta) return false;
+                const m = meta.getBoundingClientRect();
+                return m.left >= -1 && m.right <= window.innerWidth + 1 && m.bottom <= window.innerHeight + 2;
+              })(),
             };
           })()
         `);
@@ -4675,6 +4772,9 @@ try {
             fitted.fits &&
             fitted.headlineFits &&
             fitted.rankFits &&
+            fitted.metaFits &&
+            fitted.streakLine === "STREAK 1 · BEST 1" &&
+            /^NEXT JOURNEY IN \d{2}:\d{2}:\d{2}$/.test(fitted.countdown) &&
             !fitted.overflow,
           JSON.stringify({ viewport, fitted }),
         );
@@ -4714,17 +4814,25 @@ try {
           log: document.querySelector(".flight-log .eyebrow")?.textContent || "",
           rank: Boolean(document.getElementById("daily-rank")),
           kicker: document.getElementById("daily-rank-headline")?.textContent || "",
+          streak: JSON.parse(localStorage.getItem("plutonium_streak_v1") || "{}"),
+          streakLine: document.getElementById("streak-line")?.textContent || "",
+          countdown: document.getElementById("next-journey")?.textContent || "",
         }))()
       `);
       const practiceScorePosts = mock.calls.filter((row) => row.method === "POST" && row.path === "/api/score");
+      const practiceEventPosts = mock.calls.filter((row) => row.method === "POST" && row.path === "/api/event");
       assert(
         "practice mode never calls /api/score and hides the daily percentile block",
         practice.phase === "results" &&
           practice.log === "PRACTICE LOG" &&
           !practice.rank &&
           !practice.kicker &&
-          practiceScorePosts.length === 1,
-        JSON.stringify({ practice, practiceScorePosts: practiceScorePosts.length, calls: mock.calls }),
+          !practice.streakLine &&
+          !practice.countdown &&
+          (practice.streak?.currentStreak || 0) === 0 &&
+          practiceScorePosts.length === 1 &&
+          practiceEventPosts.length === 0,
+        JSON.stringify({ practice, practiceScorePosts: practiceScorePosts.length, practiceEventPosts: practiceEventPosts.length, calls: mock.calls }),
       );
       await practicePage.close();
     });
@@ -4811,6 +4919,282 @@ try {
   assert("daily percentile browser flow completes", false, error.message);
 } finally {
   percentileServer.close();
+}
+
+console.log("\n== Before & After contextual help ==");
+const baHelpServer = await startStaticServer();
+const { port: baHelpHttpPort } = baHelpServer.address();
+const baHelpUrl = `http://127.0.0.1:${baHelpHttpPort}/plutonium/`;
+const baHelpDate = "2026-12-22";
+const baHelpBoard = buildBoard({ date: baHelpDate, bank: QUESTIONS });
+const baHelpViewports = [
+  { width: 390, height: 844, mobile: true },
+  { width: 402, height: 687, mobile: true },
+  { width: 1280, height: 800, mobile: false },
+];
+const baRoundIndex = baHelpBoard.rounds.findIndex((round) => /before\s*(?:&|and)\s*after/i.test(round.category));
+const otherRoundIndex = baHelpBoard.rounds.findIndex((round) => !/before\s*(?:&|and)\s*after/i.test(round.category));
+assert("a Before & After board includes a Before & After round", baRoundIndex >= 0, JSON.stringify(baHelpBoard.categories));
+assert("a Before & After board includes a non Before & After round", otherRoundIndex >= 0, JSON.stringify(baHelpBoard.categories));
+
+const freezeBaDate = `
+  (() => {
+    const FIXED = Date.parse("2026-12-22T17:00:00.000Z");
+    const RealDate = Date;
+    class FakeDate extends RealDate {
+      constructor(...args) {
+        if (args.length === 0) super(FIXED);
+        else super(...args);
+      }
+      static now() { return RealDate.now(); }
+    }
+    FakeDate.parse = RealDate.parse.bind(RealDate);
+    FakeDate.UTC = RealDate.UTC.bind(RealDate);
+    window.Date = FakeDate;
+  })();
+`;
+
+async function openBaPage(debugPort, viewport) {
+  const page = await openPage(debugPort, baHelpUrl, 20000);
+  await page.send("Page.addScriptToEvaluateOnNewDocument", { source: freezeBaDate });
+  await page.send("Emulation.setDeviceMetricsOverride", {
+    width: viewport.width,
+    height: viewport.height,
+    deviceScaleFactor: viewport.mobile ? 2 : 1,
+    mobile: viewport.mobile,
+  });
+  await page.evaluate(`localStorage.clear()`);
+  await page.send("Page.reload", { ignoreCache: true });
+  await new Promise((resolve) => setTimeout(resolve, 350));
+  await page.evaluate(`
+    (async () => {
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      document.getElementById("liftoff-btn")?.click();
+      const start = Date.now();
+      while (document.body.dataset.phase !== "category" && Date.now() - start < 4000) await wait(40);
+      document.getElementById("ftue-skip")?.click();
+      if (document.fonts?.ready) await document.fonts.ready;
+      await wait(80);
+    })()
+  `);
+  return page;
+}
+
+async function skipToNextWager(page) {
+  await page.evaluate(`
+    (async () => {
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      const fuel = [...document.querySelectorAll(".fuel")].find((btn) => !btn.disabled);
+      fuel?.click();
+      const questionStart = Date.now();
+      while (document.body.dataset.phase !== "question" && Date.now() - questionStart < 6000) await wait(40);
+      document.getElementById("skip-btn")?.click();
+      const feedbackStart = Date.now();
+      while (
+        (
+          document.body.dataset.phase !== "feedback"
+          || !document.getElementById("next-btn")
+          || !(document.getElementById("ascent")?.classList.contains("hidden") ?? true)
+        )
+        && Date.now() - feedbackStart < 8000
+      ) await wait(40);
+      document.getElementById("next-btn")?.click();
+      const nextStart = Date.now();
+      while (document.body.dataset.phase !== "category" && Date.now() - nextStart < 4000) await wait(40);
+      if (document.fonts?.ready) await document.fonts.ready;
+      await wait(80);
+    })()
+  `);
+}
+
+async function advanceToBeforeAfter(page) {
+  for (let i = 0; i < 8; i += 1) {
+    const category = await page.evaluate(`document.querySelector(".sector-title")?.textContent || ""`);
+    if (/before\s*(?:&|and)\s*after/i.test(category)) return category;
+    await skipToNextWager(page);
+  }
+  return page.evaluate(`document.querySelector(".sector-title")?.textContent || ""`);
+}
+
+async function ensureOtherCategory(page) {
+  const category = await page.evaluate(`document.querySelector(".sector-title")?.textContent || ""`);
+  if (/before\s*(?:&|and)\s*after/i.test(category)) await skipToNextWager(page);
+}
+
+try {
+  await withChrome(async (debugPort) => {
+    const otherPage = await openBaPage(debugPort, { width: 390, height: 844, mobile: true });
+    await ensureOtherCategory(otherPage);
+    const other = await otherPage.evaluate(`
+      (() => {
+        const btn = document.getElementById("ba-help-btn");
+        const sheet = document.getElementById("ba-help-sheet");
+        return {
+          phase: document.body.dataset.phase,
+          category: document.querySelector(".sector-title")?.textContent || "",
+          helpBtn: Boolean(btn),
+          sheetHidden: !sheet || sheet.classList.contains("hidden"),
+        };
+      })()
+    `);
+    assert(
+      "Before & After help button is hidden for other categories",
+      other.phase === "category" && !/before\s*(?:&|and)\s*after/i.test(other.category) && !other.helpBtn && other.sheetHidden,
+      JSON.stringify(other),
+    );
+    await otherPage.close();
+
+    const helpPage = await openBaPage(debugPort, { width: 390, height: 844, mobile: true });
+    await advanceToBeforeAfter(helpPage);
+    const shown = await helpPage.evaluate(`
+      (() => {
+        const btn = document.getElementById("ba-help-btn");
+        const title = document.querySelector(".sector-title");
+        const stage = document.getElementById("stage");
+        const btnBox = btn?.getBoundingClientRect();
+        const titleBox = title?.getBoundingClientRect();
+        const stageBox = stage?.getBoundingClientRect();
+        return {
+          phase: document.body.dataset.phase,
+          category: title?.textContent || "",
+          helpBtn: Boolean(btn),
+          btnText: btn?.textContent || "",
+          nextToTitle: Boolean(btnBox && titleBox && btnBox.left >= titleBox.left && btnBox.top < titleBox.bottom + 8 && btnBox.bottom > titleBox.top - 8),
+          titleCentered: Boolean(titleBox && stageBox && Math.abs((titleBox.left + titleBox.right) / 2 - (stageBox.left + stageBox.right) / 2) <= 2),
+        };
+      })()
+    `);
+    assert(
+      "Before & After help button appears on the wager screen",
+      shown.phase === "category" && /before\s*(?:&|and)\s*after/i.test(shown.category) && shown.helpBtn && shown.btnText === "?" && shown.nextToTitle && shown.titleCentered,
+      JSON.stringify(shown),
+    );
+
+    const opened = await helpPage.evaluate(`
+      (() => {
+        document.getElementById("ba-help-btn").click();
+        const sheet = document.getElementById("ba-help-sheet");
+        const copy = sheet?.innerText || "";
+        return {
+          phase: document.body.dataset.phase,
+          open: Boolean(sheet && !sheet.classList.contains("hidden")),
+          copy,
+          spinning: document.body.dataset.phase !== "category",
+          timer: Boolean(document.getElementById("timer")),
+        };
+      })()
+    `);
+    assert(
+      "clicking ? opens the Before & After explanation without starting the question",
+      opened.open && opened.phase === "category" && !opened.timer && /shared overlapping word/i.test(opened.copy) && /TV letter-spinning game show meets a crispy takeout treat/.test(opened.copy) && /Wheel of Fortune/.test(opened.copy) && /Fortune Cookie/.test(opened.copy) && /Wheel of Fortune Cookie/.test(opened.copy),
+      JSON.stringify(opened),
+    );
+
+    const closed = await helpPage.evaluate(`
+      (() => {
+        document.getElementById("ba-help-close").click();
+        const sheet = document.getElementById("ba-help-sheet");
+        return {
+          phase: document.body.dataset.phase,
+          closed: Boolean(sheet && sheet.classList.contains("hidden")),
+          helpBtn: Boolean(document.getElementById("ba-help-btn")),
+          timer: Boolean(document.getElementById("timer")),
+          fuels: document.querySelectorAll(".fuel:not(:disabled)").length,
+          tray: document.querySelectorAll(".fuel").length,
+        };
+      })()
+    `);
+    assert(
+      "Got it closes the Before & After modal and leaves the wager screen ready",
+      closed.closed && closed.phase === "category" && closed.helpBtn && !closed.timer && closed.tray === 8 && closed.fuels > 0,
+      JSON.stringify(closed),
+    );
+
+    const escaped = await helpPage.evaluate(`
+      (() => {
+        document.getElementById("ba-help-btn").click();
+        document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+        const sheet = document.getElementById("ba-help-sheet");
+        return {
+          phase: document.body.dataset.phase,
+          closed: Boolean(sheet && sheet.classList.contains("hidden")),
+        };
+      })()
+    `);
+    assert("Escape closes the Before & After modal without starting the question", escaped.closed && escaped.phase === "category", JSON.stringify(escaped));
+
+    const backdrop = await helpPage.evaluate(`
+      (() => {
+        document.getElementById("ba-help-btn").click();
+        document.getElementById("ba-help-sheet").click();
+        const sheet = document.getElementById("ba-help-sheet");
+        return {
+          phase: document.body.dataset.phase,
+          closed: Boolean(sheet && sheet.classList.contains("hidden")),
+        };
+      })()
+    `);
+    assert("backdrop click closes the Before & After modal without starting the question", backdrop.closed && backdrop.phase === "category", JSON.stringify(backdrop));
+    await helpPage.close();
+
+    for (const viewport of baHelpViewports) {
+      const page = await openBaPage(debugPort, viewport);
+      await advanceToBeforeAfter(page);
+      const layout = await page.evaluate(`
+        (() => {
+          const stage = document.getElementById("stage");
+          const title = document.querySelector(".sector-title");
+          const btn = document.getElementById("ba-help-btn");
+          const heading = document.querySelector(".sector-heading");
+          const vh = window.visualViewport?.height || window.innerHeight;
+          const vw = window.innerWidth;
+          const box = (node) => node.getBoundingClientRect();
+          const inside = (node) => {
+            const rect = box(node);
+            return rect.left >= -0.5 && rect.right <= vw + 0.5 && rect.top >= -0.5 && rect.bottom <= vh + 0.5;
+          };
+          const overflows = (node) => node.scrollWidth > node.clientWidth + 1 || node.scrollHeight > node.clientHeight + 1;
+          const titleBox = box(title);
+          const stageBox = box(stage);
+          const btnBox = box(btn);
+          document.getElementById("ba-help-btn").click();
+          const card = document.querySelector(".ba-help-card");
+          const sheet = document.getElementById("ba-help-sheet");
+          const cardBox = card.getBoundingClientRect();
+          const copy = sheet.innerText || "";
+          document.getElementById("ba-help-close").click();
+          return {
+            phase: document.body.dataset.phase,
+            category: title.textContent,
+            titleAlign: getComputedStyle(title).textAlign,
+            titleCentered: Math.abs((titleBox.left + titleBox.right) / 2 - (stageBox.left + stageBox.right) / 2) <= 2,
+            titleInside: inside(title),
+            btnInside: inside(btn),
+            headingInside: inside(heading),
+            stageInside: inside(stage),
+            titleOverflow: overflows(title),
+            btnOverflow: overflows(btn),
+            noHorizontalOverflow: document.documentElement.scrollWidth <= vw + 1 && document.body.scrollWidth <= vw + 1,
+            btnNextToTitle: btnBox.left >= titleBox.left && btnBox.right <= stageBox.right + 1 && Math.abs((btnBox.top + btnBox.bottom) / 2 - (titleBox.top + titleBox.bottom) / 2) <= 16,
+            modalFits: cardBox.left >= -0.5 && cardBox.right <= vw + 0.5 && cardBox.top >= -0.5 && cardBox.bottom <= vh + 0.5,
+            modalHasExample: /Wheel of Fortune Cookie/.test(copy) && /Fortune/.test(copy),
+            closedAfter: sheet.classList.contains("hidden") && document.body.dataset.phase === "category",
+          };
+        })()
+      `);
+      const label = `${viewport.width}x${viewport.height}`;
+      assert(
+        `Before & After help stays centered and unclipped at ${label}`,
+        layout.phase === "category" && /before\s*(?:&|and)\s*after/i.test(layout.category) && layout.titleAlign === "center" && layout.titleCentered && layout.titleInside && layout.btnInside && layout.headingInside && layout.stageInside && !layout.titleOverflow && !layout.btnOverflow && layout.noHorizontalOverflow && layout.btnNextToTitle && layout.modalFits && layout.modalHasExample && layout.closedAfter,
+        JSON.stringify(layout),
+      );
+      await page.close();
+    }
+  });
+} catch (error) {
+  assert("Before & After help browser flow completes", false, error.message);
+} finally {
+  baHelpServer.close();
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

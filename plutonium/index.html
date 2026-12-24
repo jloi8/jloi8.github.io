@@ -10,20 +10,20 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="description" content="Daily space-themed wagering trivia. Wager your fuel across 8 categories and make it to Pluto." />
+    <meta name="description" content="Daily space-themed wagering trivia. Wager your fuel across 8 rounds and make it to Pluto." />
     <title>Plutonium — Make it to Pluto</title>
     <link rel="canonical" href="https://plutonium.day/" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Plutonium" />
     <meta property="og:url" content="https://plutonium.day/" />
     <meta property="og:title" content="Plutonium — Make it to Pluto" />
-    <meta property="og:description" content="Daily space-themed wagering trivia. Wager your fuel across 8 categories and make it to Pluto." />
+    <meta property="og:description" content="Daily space-themed wagering trivia. Wager your fuel across 8 rounds and make it to Pluto." />
     <meta property="og:image" content="https://plutonium.day/og-image.png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="Plutonium — Make it to Pluto" />
-    <meta name="twitter:description" content="Daily space-themed wagering trivia. Wager your fuel across 8 categories and make it to Pluto." />
+    <meta name="twitter:description" content="Daily space-themed wagering trivia. Wager your fuel across 8 rounds and make it to Pluto." />
     <meta name="twitter:image" content="https://plutonium.day/og-image.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -31,7 +31,7 @@
       href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Silkscreen:wght@400;700&family=Space+Mono:wght@400;700&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="./css/app.css?v=20261223b" />
+    <link rel="stylesheet" href="./css/app.css?v=20261224a" />
     <link
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Crect width='16' height='16' fill='%231b1448'/%3E%3Crect x='3' y='8' width='6' height='6' fill='%235aa4ff'/%3E%3Crect x='4' y='9' width='2' height='2' fill='%2352e396'/%3E%3Crect x='10' y='4' width='3' height='2' fill='%23fff8e7'/%3E%3Crect x='13' y='4' width='2' height='2' fill='%23ff6b9d'/%3E%3C/svg%3E"
@@ -148,6 +148,24 @@
         </div>
       </div>
 
+      <div class="sheet help-sheet ba-help-sheet hidden" id="ba-help-sheet" role="dialog" aria-modal="true" aria-labelledby="ba-help-title">
+        <div class="sheet-card help-card ba-help-card">
+          <h2 id="ba-help-title">Before &amp; After</h2>
+          <p class="ba-help-copy">Two familiar titles, names, or phrases are mashed together at a shared overlapping word. Spot both halves, then say the merged phrase.</p>
+          <div class="ba-example">
+            <p class="ba-example-kicker">Easy example</p>
+            <p class="ba-example-clue">“TV letter-spinning game show meets a crispy takeout treat”</p>
+            <p class="ba-example-break">
+              <span>Wheel of <mark class="ba-bridge">Fortune</mark></span>
+              <span class="ba-plus" aria-hidden="true">+</span>
+              <span><mark class="ba-bridge">Fortune</mark> Cookie</span>
+            </p>
+            <p class="ba-example-answer">Wheel of <mark class="ba-bridge">Fortune</mark> Cookie</p>
+          </div>
+          <button class="primary-btn" id="ba-help-close" type="button">Got it</button>
+        </div>
+      </div>
+
       <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
 
       <section class="launchpad hidden" id="launchpad" aria-label="Launchpad">
@@ -196,6 +214,6 @@
 
     <canvas id="confetti" aria-hidden="true"></canvas>
     <input id="ios-haptic" class="ios-haptic" type="checkbox" switch />
-    <script type="module" src="./js/app.js?v=20261223b"></script>
+    <script type="module" src="./js/app.js?v=20261224a"></script>
   </body>
 </html>
