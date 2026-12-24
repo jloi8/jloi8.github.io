@@ -1,5 +1,5 @@
-import { DEEP_SPACE_SCORE, PLANETS, PLUTO_SCORE } from "./board.js";
-import { ROCKET_PALETTE, ROCKET_ROWS } from "./launchpad.js";
+import { DEEP_SPACE_SCORE, PLANETS, PLUTO_SCORE } from "./board.js?v=20261223b";
+import { ROCKET_PALETTE, ROCKET_ROWS, astroSantaHatMarkup, rocketSantaHatMarkup } from "./launchpad.js?v=20261223b";
 
 export const TRACK = [
   [30, 78],
@@ -344,6 +344,7 @@ function shipMarkup() {
         ${rect(-3, 37, 6, 3, "#ff6b5a")}
       </g>
       ${sprite(ROCKET_ROWS, ROCKET_PALETTE, -16, -16, 2)}
+      ${rocketSantaHatMarkup(-16, -16, 2)}
     </g>`;
 }
 
@@ -514,7 +515,7 @@ export function flightPortrait(name) {
       ${starDot(22, 66, 2, "#5ce1e6", "twinkle-b")}
       ${starPlus(54, 8, "#fff8e7", "twinkle-a")}
       ${starPlus(124, 62, "#ffe9a0", "twinkle-c")}
-      <g transform="translate(28 22)"><g class="portrait-astro">${sprite(ASTRO_ROWS, ASTRO_PALETTE, 0, 0, 2)}</g></g>
+      <g transform="translate(28 22)"><g class="portrait-astro">${sprite(ASTRO_ROWS, ASTRO_PALETTE, 0, 0, 2)}${astroSantaHatMarkup(0, 0, 2)}</g></g>
       ${planetArt(planet, 96, 42, true)}
     </svg>`;
 }

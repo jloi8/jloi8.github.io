@@ -1,3 +1,5 @@
+import { shouldWearSantaHat } from "./board.js?v=20261223b";
+
 const OUTLINE = "#0e0929";
 
 function rect(x, y, w, h, fill) {
@@ -50,7 +52,7 @@ const PLUTO_ROWS = [
   "....KKKK.....",
 ];
 
-const ASTRO_PALETTE = {
+export const ASTRO_PALETTE = {
   K: OUTLINE,
   W: "#fff8e7",
   C: "#5ce1e6",
@@ -60,7 +62,7 @@ const ASTRO_PALETTE = {
   P: "#ff6b9d",
 };
 
-const ASTRO_ROWS = [
+export const ASTRO_ROWS = [
   ".....KKKKKK.....",
   "....KWWWWWWK....",
   "...KWWWWWWWWK...",
@@ -78,6 +80,73 @@ const ASTRO_ROWS = [
   "....KWK..KWK....",
   "....KKK..KKK....",
 ];
+
+export const SANTA_HAT_PALETTE = {
+  K: OUTLINE,
+  R: "#ff4d5a",
+  D: "#d63a48",
+  W: "#fff8e7",
+};
+
+// Tilted cap; last two rows are the white trim that sits on the helmet.
+export const ASTRO_SANTA_HAT_ROWS = [
+  "..............WW..",
+  ".............WWWW.",
+  "............KRRRK.",
+  "...........KRRRDK.",
+  "..........KRRRRDK.",
+  ".........KRRRRRDK.",
+  "........KRRRRRRDK.",
+  ".......KWWWWWWWWWK",
+  ".......KKKKKKKKKKK",
+];
+
+// Smaller hat for the rocket nose / cockpit window.
+export const ROCKET_SANTA_HAT_ROWS = [
+  ".............WW..",
+  "............WWWW.",
+  "...........KRRRK.",
+  "..........KRRRDK.",
+  ".........KRRRRDK.",
+  "........KWWWWWWWK",
+  "........KKKKKKKKK",
+];
+
+export function astroSantaHatMarkup(ox, oy, scale) {
+  if (!shouldWearSantaHat()) return "";
+  const hatOy = oy - (ASTRO_SANTA_HAT_ROWS.length - 2) * scale;
+  return `<g class="santa-hat" shape-rendering="crispEdges">${sprite(ASTRO_SANTA_HAT_ROWS, SANTA_HAT_PALETTE, ox - scale, hatOy, scale)}</g>`;
+}
+
+export function rocketSantaHatMarkup(ox, oy, scale) {
+  if (!shouldWearSantaHat()) return "";
+  const hatOy = oy - (ROCKET_SANTA_HAT_ROWS.length - 2) * scale;
+  return `<g class="santa-hat" shape-rendering="crispEdges">${sprite(ROCKET_SANTA_HAT_ROWS, SANTA_HAT_PALETTE, ox, hatOy, scale)}</g>`;
+}
+
+export function drawPixelSprite(ctx, rows, palette, ox, oy, scale) {
+  for (let r = 0; r < rows.length; r += 1) {
+    const row = rows[r];
+    for (let c = 0; c < row.length; c += 1) {
+      const fill = palette[row[c]];
+      if (!fill) continue;
+      ctx.fillStyle = fill;
+      ctx.fillRect(Math.round(ox + c * scale), Math.round(oy + r * scale), Math.round(scale), Math.round(scale));
+    }
+  }
+}
+
+export function drawAstroSantaHat(ctx, ox, oy, scale) {
+  if (!shouldWearSantaHat()) return;
+  const hatOy = oy - (ASTRO_SANTA_HAT_ROWS.length - 2) * scale;
+  drawPixelSprite(ctx, ASTRO_SANTA_HAT_ROWS, SANTA_HAT_PALETTE, ox - scale, hatOy, scale);
+}
+
+export function drawRocketSantaHat(ctx, ox, oy, scale) {
+  if (!shouldWearSantaHat()) return;
+  const hatOy = oy - (ROCKET_SANTA_HAT_ROWS.length - 2) * scale;
+  drawPixelSprite(ctx, ROCKET_SANTA_HAT_ROWS, SANTA_HAT_PALETTE, ox, hatOy, scale);
+}
 
 export const ROCKET_PALETTE = {
   K: OUTLINE,
@@ -168,6 +237,7 @@ export function launchpadSceneMarkup() {
       <g class="launch-astro" transform="translate(236 344)" shape-rendering="crispEdges">
         <g class="astronaut-bob">
           ${sprite(ASTRO_ROWS, ASTRO_PALETTE, 0, 0, 3)}
+          ${astroSantaHatMarkup(0, 0, 3)}
           ${rect(40, 27, 6, 14, OUTLINE)}
           ${rect(42, 29, 6, 12, "#7c83fd")}
           ${rect(42, 33, 6, 3, "#5ce1e6")}
@@ -197,6 +267,7 @@ export function launchRocketMarkup() {
           ${rect(26, 108, 12, 8, "#ff6b5a")}
         </g>
         ${sprite(ROCKET_ROWS, ROCKET_PALETTE, 0, 0, 4)}
+        ${rocketSantaHatMarkup(0, 0, 4)}
       </svg>
     </div>`;
 }
@@ -212,6 +283,7 @@ export function ascentRocketMarkup() {
         ${rect(26, 108, 12, 8, "#ff6b5a")}
       </g>
       ${sprite(ROCKET_ROWS, ROCKET_PALETTE, 0, 0, 4)}
+      ${rocketSantaHatMarkup(0, 0, 4)}
     </svg>`;
 }
 
