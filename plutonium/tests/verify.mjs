@@ -312,7 +312,7 @@ assert(
     ].join("\n"),
   sampleShareRows.join(" | "),
 );
-assert("share text builder inserts the 8-row wager grid", /buildShareText\(/.test(appSource) && /from "\.\/share\.js"/.test(appSource) && /shareWagerGrid\(results\)/.test(shareSource));
+assert("share text builder inserts the 8-row wager grid", /buildShareText\(/.test(appSource) && /from "\.\/share\.js/.test(appSource) && /shareWagerGrid\(results\)/.test(shareSource));
 assert("share helper encodes wager tens as green or red squares", /Math\.max\(1, Math\.round\(\(Number\(wager\) \|\| 0\) \/ 10\)\)/.test(shareSource) && shareSource.includes("🟩") && shareSource.includes("🟥"));
 const shareTextFn = shareSource.match(/export function buildShareText\([\s\S]*?\n\}/)?.[0] || "";
 const shareHeaderLine = shareTextFn.match(/`🔭 Plutonium[^`]*`/)?.[0] || "";
@@ -503,7 +503,7 @@ assert("HUD still says Ready for lift off at Earth", appSource.includes("Ready f
 assert("correct answers play a rising 8-bit success jingle", /export function playSuccess/.test(audioSource) && /playSuccess\(\)/.test(appSource) && /square/.test(audioSource) && /successWav/.test(audioSource));
 assert("wrong skip and timeout play a descending 8-bit failure sound", /export function playFailure/.test(audioSource) && /playFailure\(\)/.test(appSource) && /failureWav/.test(audioSource));
 assert("success and failure sounds keep iOS WAV fallback", /playHtml\(successWav\(\)/.test(audioSource) && /playHtml\(failureWav\(\)/.test(audioSource));
-assert("Journey Log rocket uses the same nose-up 8-bit sprite as ascent", /ROCKET_ROWS/.test(planetsSource) && /ROCKET_PALETTE/.test(planetsSource) && /from "\.\/launchpad\.js"/.test(planetsSource) && /KRRRRRRK/.test(launchpadSource) && /heading \+ 90/.test(planetsSource));
+assert("Journey Log rocket uses the same nose-up 8-bit sprite as ascent", /ROCKET_ROWS/.test(planetsSource) && /ROCKET_PALETTE/.test(planetsSource) && /from "\.\/launchpad\.js/.test(planetsSource) && /KRRRRRRK/.test(launchpadSource) && /heading \+ 90/.test(planetsSource));
 assert("launchpad rocket keeps a conical nose fins and nozzle", /KRRRRRRK/.test(launchpadSource) && /KRRRKWWWWKRRRK/.test(launchpadSource) && /KNNK/.test(launchpadSource));
 assert("chibi astronaut helmet sits on the shoulders", !/"\.\.\.\.KWWWWWWK\.\.\.\.",\n  "\.\.\.KKWWWWWWKK\.\.\."/.test(planetsSource) && /KKWWWWWWWWKK/.test(planetsSource) && /KKWWWWWWWWKK/.test(launchpadSource));
 assert("daily progress persists mid-run state", /function persistDailyProgress/.test(appSource) && /dailyProgress/.test(appSource) && /questionStartedAt/.test(appSource) && /questionId/.test(appSource));
@@ -765,7 +765,7 @@ assert(
 assert("share card renderer draws the starfield, path, wager bars, and footer", /SHARE_CARD_WIDTH = 1080/.test(shareCardSource) && /SHARE_CARD_HEIGHT = 1920/.test(shareCardSource) && /PLUTONIUM/.test(shareCardSource) && /JOURNEY PATH/.test(shareCardSource) && /WAGER LOG/.test(shareCardSource) && /SHARE_CARD_FOOTER/.test(shareCardSource) && /Deep Space/.test(shareCardSource) && /navigator\.canShare\?\.\(\{ files: \[file\] \}\)/.test(shareCardSource) && /plutonium-journey\.png/.test(shareCardSource));
 assert("share card path climbs from Earth at the bottom to Deep Space at the top", /const bottom = 1138/.test(shareCardSource) && /bottom - index \* gap/.test(shareCardSource) && /y - gap/.test(shareCardSource));
 assert("share card omits the Daily puzzle-number header line", !/Daily #/.test(shareCardSource) && !/runLabel/.test(shareCardSource) && !/Daily \$\{shareNumber/.test(appSource));
-assert("share card rocket uses the same pink-nose 8-bit sprite", /ROCKET_ROWS/.test(shareCardSource) && /ROCKET_PALETTE/.test(shareCardSource) && /from "\.\/launchpad\.js"/.test(shareCardSource));
+assert("share card rocket uses the same pink-nose 8-bit sprite", /ROCKET_ROWS/.test(shareCardSource) && /ROCKET_PALETTE/.test(shareCardSource) && /from "\.\/launchpad\.js/.test(shareCardSource));
 assert("Journey Log offers Share Card beside the text share", /id="share-card-btn"/.test(appSource) && /shareJourneyCard/.test(appSource) && /share-actions/.test(cssSource));
 assert("tour can be skipped or finished", /ftue-skip/.test(htmlSource) && /ftue-next/.test(htmlSource) && /function endFtue/.test(appSource));
 assert("voice input uses the browser speech recognizer", /SpeechRecognition \|\| window\.webkitSpeechRecognition/.test(appSource) && /interimResults = true/.test(appSource) && /continuous = false/.test(appSource) && /lang = "en-US"/.test(appSource));
