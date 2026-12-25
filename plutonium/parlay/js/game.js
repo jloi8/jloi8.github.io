@@ -335,10 +335,15 @@ export function continueWhatIf(run, whatIf) {
 export function whatIfVerdict(run, whatIf) {
   if (!whatIf?.done) return "";
   if (whatIf.bustedAt) {
-    return `Dodged a Leg ${whatIf.bustedAt} bust`;
+    return `GENIUS CASH OUT — DODGED A LEG ${whatIf.bustedAt} BUST`;
   }
   const left = Math.max(0, Math.round((whatIf.pot || 0) - (run?.payout || 0)));
-  return `Left ${formatGold(left)} on the table`;
+  return `LEFT ${formatGold(left)} ON THE TABLE 💀`;
+}
+
+export function whatIfVerdictKind(run, whatIf) {
+  if (!whatIf?.done) return "";
+  return whatIf.bustedAt ? "genius" : "left";
 }
 
 export function whatIfShareLine(run) {

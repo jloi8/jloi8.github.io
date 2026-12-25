@@ -124,6 +124,17 @@ export function sfxFlip() {
   tone({ freq: 180, duration: 0.18, type: "sawtooth", gain: 0.06, delay: 0.28, slide: 80 });
 }
 
+export function sfxSuspense(legIndex = 0) {
+  const step = Math.max(0, Math.min(4, Number(legIndex) || 0));
+  const lift = step >= 2 ? (step - 1) * 90 : 0;
+  const tick = 260 + lift;
+  tone({ freq: tick, duration: 0.07, type: "square", gain: 0.11 });
+  tone({ freq: tick + 80, duration: 0.07, type: "square", gain: 0.11, delay: 0.12 });
+  tone({ freq: tick + 160, duration: 0.08, type: "square", gain: 0.12, delay: 0.24 });
+  tone({ freq: 740 + lift, duration: 0.16, type: "triangle", gain: 0.1, delay: 0.34 });
+  tone({ freq: 1180 + lift, duration: 0.12, type: "triangle", gain: 0.07, delay: 0.38 });
+}
+
 export function sfxCoin() {
   tone({ freq: 880, duration: 0.08, type: "square", gain: 0.12 });
   tone({ freq: 1320, duration: 0.1, type: "square", gain: 0.12, delay: 0.07 });

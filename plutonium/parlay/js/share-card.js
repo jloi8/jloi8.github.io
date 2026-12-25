@@ -115,11 +115,15 @@ export function renderShareCard(canvas, run, extras = {}) {
   const topLine = extras.topLine || shareTopLine(extras.stats || run?.dailyStats);
   const whatIf = extras.whatIfLine || whatIfShareLine(run);
   if (topLine) drawText(ctx, topLine.toUpperCase(), 540, run?.busted ? 716 : 700, 18, PALETTE.wood);
-  if (whatIf) drawText(ctx, whatIf.toUpperCase(), 540, run?.busted ? 742 : 724, 16, PALETTE.ink);
+  if (whatIf) {
+    const genius = /GENIUS CASH OUT/i.test(whatIf);
+    px(ctx, 150, run?.busted ? 728 : 708, 780, 52, genius ? PALETTE.hit : PALETTE.bust);
+    drawText(ctx, whatIf.toUpperCase(), 540, run?.busted ? 742 : 722, 14, genius ? PALETTE.gold : "#ffe9a0");
+  }
 
   const legs = slipLegs(run);
   const extra = Boolean(topLine || whatIf);
-  const ladderTop = run?.busted ? (extra ? 772 : 740) : extra ? 752 : 720;
+  const ladderTop = run?.busted ? (whatIf ? 792 : extra ? 772 : 740) : whatIf ? 776 : extra ? 752 : 720;
   for (let i = MULTIPLIERS.length - 1; i >= 0; i -= 1) {
     const row = MULTIPLIERS.length - 1 - i;
     const y = ladderTop + row * (extra ? 156 : 168);
