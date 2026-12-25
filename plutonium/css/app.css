@@ -3046,3 +3046,79 @@ body.ascent-crossfade .ascent {
   z-index: 48;
 }
 
+body[data-phase="results"] .flight-log {
+  gap: clamp(4px, 1.05dvh, 12px);
+}
+
+body[data-phase="results"] .flight-portrait {
+  width: min(clamp(124px, 18dvh, 168px), 100%);
+}
+
+.studio-footer {
+  width: 100%;
+  flex: 0 0 auto;
+  margin-top: 0;
+  padding: 4px 2px 0;
+  border-top: 2px solid #7c83fd88;
+}
+
+.studio-kicker {
+  margin: 0 0 4px;
+  text-align: center;
+  font-family: var(--hud);
+  font-size: 0.32rem;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
+.studio-links {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: nowrap;
+}
+
+.studio-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--ivory);
+  text-decoration: none;
+  font-family: var(--hud);
+  font-size: 0.34rem;
+  padding: 4px 5px;
+  border: 2px solid var(--ivory);
+  background: #16103acc;
+  box-shadow: 2px 2px 0 var(--shadow);
+}
+
+.studio-link.is-active {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+
+.studio-link.is-done {
+  border-color: #7dcea0;
+}
+
+.studio-check {
+  color: #52e396;
+  font-family: var(--read);
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+@media (max-height: 700px) {
+  .studio-footer { padding-top: 4px; }
+  .studio-kicker { margin-bottom: 4px; font-size: 0.3rem; }
+  .studio-link { padding: 4px 5px; font-size: 0.3rem; }
+  .studio-check { font-size: 0.64rem; }
+}
+
+@media (max-height: 680px) {
+  body[data-phase="results"] .flight-log.has-percentile .studio-footer { padding-top: 3px; }
+  body[data-phase="results"] .flight-log.has-percentile .studio-kicker { margin-bottom: 3px; }
+}
+
