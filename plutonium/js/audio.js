@@ -130,6 +130,39 @@ function squareAt(t, freq) {
   return Math.sin(2 * Math.PI * freq * t) >= 0 ? 1 : -1;
 }
 
+function triangleAt(t, freq) {
+  const phase = (t * freq) % 1;
+  return phase < 0.5 ? phase * 4 - 1 : 3 - phase * 4;
+}
+
+const SUCCESS_HOLD_MS = 420;
+let successHoldUntil = 0;
+
+function fanfareDelaySec() {
+  return Math.max(0, (successHoldUntil - Date.now()) / 1000);
+}
+
+const PLANET_FANFARE_LEAD = [
+  { freq: 392.0, start: 0.0, dur: 0.12, peak: 0.13 },
+  { freq: 523.25, start: 0.13, dur: 0.11, peak: 0.14 },
+  { freq: 659.25, start: 0.25, dur: 0.11, peak: 0.14 },
+  { freq: 783.99, start: 0.37, dur: 0.18, peak: 0.15 },
+  { freq: 1046.5, start: 0.58, dur: 0.26, peak: 0.14 },
+];
+
+const PLANET_FANFARE_HARMONY = [
+  { freq: 196.0, start: 0.0, dur: 0.36, peak: 0.08 },
+  { freq: 261.63, start: 0.13, dur: 0.42, peak: 0.085 },
+  { freq: 329.63, start: 0.37, dur: 0.44, peak: 0.08 },
+  { freq: 392.0, start: 0.58, dur: 0.46, peak: 0.085 },
+];
+
+const PLANET_FANFARE_SHIMMER = [
+  { freq: 1318.51, start: 0.64, dur: 0.09, peak: 0.065 },
+  { freq: 1567.98, start: 0.73, dur: 0.09, peak: 0.065 },
+  { freq: 2093.0, start: 0.82, dur: 0.16, peak: 0.07 },
+];
+
 function successWav() {
   return wavUrl("success", () =>
     encodeWav(
@@ -153,19 +186,32 @@ function successWav() {
 }
 
 function fanfareWav() {
-  return wavUrl("fanfare", () =>
+  return wavUrl("planet-fanfare", () =>
     encodeWav(
       synthSamples({
-        duration: 0.52,
+        duration: 1.02,
         render: (t) => {
-          const notes = [392, 523.25, 659.25, 783.99, 1046.5];
           let sample = 0;
-          notes.forEach((freq, i) => {
-            const start = i * 0.07;
-            if (t < start) return;
-            const local = t - start;
-            const env = Math.exp(-local * 7);
-            sample += squareAt(local, freq) * env * 0.15;
+          PLANET_FANFARE_LEAD.forEach((note) => {
+            if (t < note.start) return;
+            const local = t - note.start;
+            if (local > note.dur + 0.08) return;
+            const env = Math.exp(-local * 6.2);
+            sample += squareAt(local, note.freq) * env * note.peak;
+          });
+          PLANET_FANFARE_HARMONY.forEach((note) => {
+            if (t < note.start) return;
+            const local = t - note.start;
+            if (local > note.dur + 0.1) return;
+            const env = Math.exp(-local * 4.4);
+            sample += triangleAt(local, note.freq) * env * note.peak;
+          });
+          PLANET_FANFARE_SHIMMER.forEach((note) => {
+            if (t < note.start) return;
+            const local = t - note.start;
+            if (local > note.dur + 0.08) return;
+            const env = Math.exp(-local * 8.5);
+            sample += triangleAt(local, note.freq) * env * note.peak;
           });
           return sample;
         },
@@ -953,8 +999,19 @@ export function payoutChime(big = false) {
   rocketThruster(big ? 70 : 30);
 }
 
+function scheduleChipNote(ac, dest, { freq, type, start, dur, peak, attack = 0.006 }) {
+  const osc = ac.createOscillator();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, start);
+  const gain = envGain(ac, dest, start, peak, attack, dur);
+  osc.connect(gain);
+  osc.start(start);
+  osc.stop(start + dur + 0.04);
+}
+
 export function playSuccess() {
   if (muted) return;
+  successHoldUntil = Date.now() + SUCCESS_HOLD_MS;
   withAudio(
     (ac, dest) => {
       const now = ac.currentTime;
@@ -975,21 +1032,48 @@ export function playSuccess() {
 
 export function playFanfare() {
   if (muted) return;
+  const delay = fanfareDelaySec();
   withAudio(
     (ac, dest) => {
-      const now = ac.currentTime;
-      [392, 523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
-        const start = now + i * 0.07;
-        const osc = ac.createOscillator();
-        osc.type = "square";
-        osc.frequency.setValueAtTime(freq, start);
-        const gain = envGain(ac, dest, start, 0.15, 0.004, 0.12);
-        osc.connect(gain);
-        osc.start(start);
-        osc.stop(start + 0.14);
+      const now = ac.currentTime + delay;
+      PLANET_FANFARE_LEAD.forEach((note) => {
+        scheduleChipNote(ac, dest, {
+          freq: note.freq,
+          type: "square",
+          start: now + note.start,
+          dur: note.dur,
+          peak: note.peak,
+          attack: 0.008,
+        });
+      });
+      PLANET_FANFARE_HARMONY.forEach((note) => {
+        scheduleChipNote(ac, dest, {
+          freq: note.freq,
+          type: "triangle",
+          start: now + note.start,
+          dur: note.dur,
+          peak: note.peak,
+          attack: 0.02,
+        });
+      });
+      PLANET_FANFARE_SHIMMER.forEach((note) => {
+        scheduleChipNote(ac, dest, {
+          freq: note.freq,
+          type: "triangle",
+          start: now + note.start,
+          dur: note.dur,
+          peak: note.peak,
+          attack: 0.004,
+        });
       });
     },
-    () => playHtml(fanfareWav(), 1),
+    () => {
+      if (delay > 0.02) {
+        setTimeout(() => playHtml(fanfareWav(), 0.92), Math.round(delay * 1000));
+        return;
+      }
+      playHtml(fanfareWav(), 0.92);
+    },
   );
 }
 
