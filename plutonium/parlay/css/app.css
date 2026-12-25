@@ -217,7 +217,14 @@ button, input { font: inherit; }
   justify-content: center;
 }
 
-.info-btn { background: var(--gold); color: var(--ink); }
+.info-btn,
+.top-actions .info-btn,
+.launch-tools .info-btn {
+  background: var(--gold);
+  color: var(--ink);
+  font-size: 0.78rem;
+  font-family: var(--hud);
+}
 .mute-btn { background: var(--denim); color: var(--cream); }
 .mute-btn.muted { background: var(--dusk); color: var(--cream); }
 
@@ -278,8 +285,12 @@ button, input { font: inherit; }
   justify-content: flex-start;
   text-align: center;
   gap: 8px;
-  padding: 4px 2px 2px;
+  padding: 4px 2px 8px;
   overflow: auto;
+}
+
+.launchpad .deal-btn {
+  margin-top: auto;
 }
 
 .launch-kicker, .leg-kicker, .wanted-kicker, .preview-label, .slip-kicker, .studio-kicker, .whatif-kicker {
@@ -820,8 +831,11 @@ body[data-phase="launch"] .status-line {
   width: 100%;
   margin-top: auto;
   position: relative;
-  min-height: 92px;
+  min-height: clamp(108px, 18dvh, 156px);
   pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
 }
 
 .mesa-sil {
@@ -970,7 +984,16 @@ body[data-phase="launch"] .status-line {
   .launch-copy { font-size: 0.7rem; }
   .prop-card { padding: 10px; }
   .cowboy-mini svg { width: 56px; height: auto; }
-  .wanted-card .cowboy-mini svg { width: 48px; height: auto; }
+  .wanted-card .cowboy-mini { display: none; }
+  .wanted-card { gap: 5px; padding-bottom: 10px; }
+  .wanted-card .slip-row { padding: 4px 6px; font-size: 0.36rem; }
+  .peek-btn, .wanted-card .deal-btn, .wanted-card .ride-btn { min-height: 40px; }
+  .launch-scene svg { width: 56px; height: auto; }
+  .launchpad { gap: 6px; padding-bottom: 12px; }
+  .launchpad .slip-row { padding: 4px 6px; }
+  .saloon-floor { min-height: 72px; }
+  .floor-cast { margin-top: -36px; }
+  .mesa-svg { height: 28px; }
 }
 
 @media (max-height: 667px) {
@@ -988,7 +1011,9 @@ body[data-phase="launch"] .status-line {
   .subbrand { font-size: 0.52rem; }
   .top-actions .chip-btn { padding: 0 6px; font-size: 0.36rem; }
   .info-btn,
-  .mute-btn {
+  .mute-btn,
+  .top-actions .info-btn,
+  .launch-tools .info-btn {
     width: var(--header-btn-h);
     min-width: var(--header-btn-h);
     max-width: var(--header-btn-h);
@@ -996,7 +1021,7 @@ body[data-phase="launch"] .status-line {
     min-height: var(--header-btn-h);
     max-height: var(--header-btn-h);
     padding: 0;
-    font-size: 0.56rem;
+    font-size: 0.72rem;
   }
   .top-actions { gap: 4px; }
   .topbar { gap: 6px; }

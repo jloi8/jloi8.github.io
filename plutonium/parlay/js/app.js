@@ -272,10 +272,10 @@ function renderSaloonFloor() {
     els.saloonDoors.innerHTML = saloonDoorsSvg();
     els.saloonDoors.dataset.ready = "1";
   }
-  if (els.floorCowboy) els.floorCowboy.innerHTML = cowboySvg(3);
+  if (els.floorCowboy) els.floorCowboy.innerHTML = cowboySvg(4);
   if (els.coinStack) {
     els.coinStack.dataset.level = String(coinStackLevel(pot || STARTING_STAKE));
-    els.coinStack.innerHTML = coinStackSvg(coinStackLevel(Math.max(pot, STARTING_STAKE)), 3);
+    els.coinStack.innerHTML = coinStackSvg(coinStackLevel(Math.max(pot, STARTING_STAKE)), 5);
     els.coinStack.setAttribute("aria-label", `Pot ${formatGold(pot)}`);
   }
 }
@@ -406,6 +406,7 @@ function renderStandoff() {
     <section class="standoff-card hit-standoff">
       ${slipHtml(run, liveSlipIndex(run))}
       <p class="hit-banner" id="hit-banner">✓ HIT · +${formatGold(hitGain(run) || preview?.gain || 0)}</p>
+      <div class="cowboy-mini">${cowboySvg(3)}</div>
       <p class="prop-fact hit-fact">${fact}</p>
       <p class="pot-ticker" id="pot-ticker">${formatGold(preview.previousPot)} → ${formatGold(preview.currentPot)}</p>
       <p class="ride-risk" id="ride-risk">${rideRiskCopy(preview)}</p>
