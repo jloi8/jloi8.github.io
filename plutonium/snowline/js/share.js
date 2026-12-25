@@ -69,5 +69,6 @@ export function challengeVerdict(playerScore, target) {
 
 export function buildShareText({ number, elevation, rounds, topPercent, totalPlayers }) {
   const rows = Array.from({ length: 5 }, (_, i) => shareRoundRow(i, rounds?.[i]));
-  return [shareHeadline({ number, elevation, topPercent, totalPlayers }), ...rows, shareUrlForScore(elevation)].join("\n");
+  const challengeUrl = `https://plutonium.day/snowline/?vs=${clampShareScore(elevation)}`;
+  return [shareHeadline({ number, elevation, topPercent, totalPlayers }), ...rows, challengeUrl].join("\n");
 }
