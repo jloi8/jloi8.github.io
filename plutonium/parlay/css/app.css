@@ -218,14 +218,19 @@ button, input { font: inherit; }
 }
 
 .info-btn,
-.top-actions .info-btn,
-.launch-tools .info-btn {
+.top-actions .info-btn {
   background: var(--gold);
   color: var(--ink);
   font-size: 0.78rem;
   font-family: var(--hud);
 }
-.mute-btn { background: var(--denim); color: var(--cream); }
+.mute-btn {
+  background: var(--denim);
+  color: var(--cream);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
 .mute-btn.muted { background: var(--dusk); color: var(--cream); }
 
 .chip-btn:active, .deal-btn:active, .primary-btn:active, .bet-btn:active, .cash-btn:active, .ride-btn:active, .peek-btn:active {
@@ -237,7 +242,8 @@ button, input { font: inherit; }
   display: block;
   width: 16px;
   height: 16px;
-  margin: 0;
+  margin: 0 auto;
+  flex: 0 0 16px;
   image-rendering: pixelated;
   shape-rendering: crispEdges;
 }
@@ -274,6 +280,8 @@ button, input { font: inherit; }
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  position: relative;
+  z-index: 3;
 }
 
 .launchpad, .leg-card, .standoff-card, .wanted-card, .whatif-card {
@@ -469,6 +477,23 @@ button, input { font: inherit; }
   box-shadow: 4px 4px 0 var(--shadow);
 }
 
+.bet-btn:disabled {
+  cursor: default;
+}
+
+.bet-btn.is-suspense {
+  background: var(--gold-deep);
+  color: var(--ink);
+  animation: suspense-flip 0.5s steps(5, end);
+}
+
+@keyframes suspense-flip {
+  0% { transform: rotateY(0deg) scale(1); filter: brightness(1); }
+  35% { transform: rotateY(78deg) scale(1.05); filter: brightness(1.35); }
+  70% { transform: rotateY(12deg) scale(1.02); filter: brightness(1.15); }
+  100% { transform: rotateY(0deg) scale(1); filter: brightness(1); }
+}
+
 .reveal-card.is-hit .prop-card { background: #d9f2c8; }
 .reveal-card.is-bust .prop-card { background: #f3c2b8; }
 
@@ -513,16 +538,34 @@ button, input { font: inherit; }
   color: var(--gold);
 }
 
-.whatif-verdict {
+.whatif-verdict,
+.ticket-verdict {
   margin: 0;
   width: 100%;
-  padding: 8px;
+  padding: 10px 8px;
   border: 2px solid var(--gold);
   background: #3a2a10;
   color: var(--gold);
   font-family: var(--hud);
   font-size: 0.46rem;
-  line-height: 1.5;
+  line-height: 1.55;
+  letter-spacing: 0.02em;
+  box-shadow: 4px 4px 0 var(--shadow);
+  transform: rotate(-1.5deg);
+}
+
+.whatif-verdict.is-genius,
+.ticket-verdict.is-genius {
+  background: #143d24;
+  border-color: var(--gold);
+  color: #d9f2c8;
+}
+
+.whatif-verdict.is-left,
+.ticket-verdict.is-left {
+  background: #3a120c;
+  border-color: #ffb4a8;
+  color: #ffd65a;
 }
 
 .cash-btn, .ride-btn {
@@ -592,6 +635,14 @@ button, input { font: inherit; }
   font-family: var(--hud);
   font-size: 0.42rem;
   line-height: 1.45;
+}
+
+body[data-phase="results"] .wanted-card {
+  padding-bottom: 160px;
+}
+
+body[data-phase="results"] .saloon-floor {
+  display: none;
 }
 
 .ladder {
@@ -806,24 +857,9 @@ button, input { font: inherit; }
 #share-canvas { display: none; }
 
 body[data-phase="launch"] .topbar,
-body[data-phase="launch"] .status-line {
+body[data-phase="launch"] .status-line,
+body[data-phase="launch"] .top-actions {
   display: none;
-}
-
-.launch-tools {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
-}
-
-.launch-tools .chip-btn {
-  height: var(--header-btn-h);
-  min-height: var(--header-btn-h);
-  padding: 0 8px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
 }
 
 .saloon-floor {
@@ -831,6 +867,7 @@ body[data-phase="launch"] .status-line {
   width: 100%;
   margin-top: auto;
   position: relative;
+  z-index: 1;
   min-height: clamp(108px, 18dvh, 156px);
   pointer-events: none;
   display: flex;
@@ -858,13 +895,13 @@ body[data-phase="launch"] .status-line {
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  gap: 10px;
-  margin-top: -46px;
+  gap: 16px;
+  margin-top: -28px;
   position: relative;
   z-index: 2;
 }
 
-.floor-cowboy, .coin-stack, .saloon-doors {
+.coin-stack, .saloon-doors {
   image-rendering: pixelated;
   filter: drop-shadow(3px 3px 0 #1b100c);
 }
@@ -985,14 +1022,14 @@ body[data-phase="launch"] .status-line {
   .prop-card { padding: 10px; }
   .cowboy-mini svg { width: 56px; height: auto; }
   .wanted-card .cowboy-mini { display: none; }
-  .wanted-card { gap: 5px; padding-bottom: 10px; }
+  .wanted-card { gap: 5px; padding-bottom: 160px; }
   .wanted-card .slip-row { padding: 4px 6px; font-size: 0.36rem; }
   .peek-btn, .wanted-card .deal-btn, .wanted-card .ride-btn { min-height: 40px; }
   .launch-scene svg { width: 56px; height: auto; }
   .launchpad { gap: 6px; padding-bottom: 12px; }
   .launchpad .slip-row { padding: 4px 6px; }
   .saloon-floor { min-height: 72px; }
-  .floor-cast { margin-top: -36px; }
+  .floor-cast { margin-top: -22px; }
   .mesa-svg { height: 28px; }
 }
 
@@ -1003,7 +1040,7 @@ body[data-phase="launch"] .status-line {
   .ladder-row { padding: 5px; }
   .slip-row { padding: 5px 6px; font-size: 0.36rem; }
   .saloon-floor { min-height: 76px; }
-  .floor-cast { margin-top: -38px; }
+  .floor-cast { margin-top: -22px; }
 }
 
 @media (max-width: 420px) {
@@ -1012,8 +1049,7 @@ body[data-phase="launch"] .status-line {
   .top-actions .chip-btn { padding: 0 6px; font-size: 0.36rem; }
   .info-btn,
   .mute-btn,
-  .top-actions .info-btn,
-  .launch-tools .info-btn {
+  .top-actions .info-btn {
     width: var(--header-btn-h);
     min-width: var(--header-btn-h);
     max-width: var(--header-btn-h);
@@ -1035,6 +1071,7 @@ body[data-phase="launch"] .status-line {
 
 @media (prefers-reduced-motion: reduce) {
   .prop-card.flipping { animation: none; }
+  .bet-btn.is-suspense { animation: none; }
   .door-left, .door-right { animation: none; }
   .daily-rank, .daily-rank.ready, .daily-rank-bar b { animation: none; transition: none; }
   .daily-rank { opacity: 1; transform: none; }

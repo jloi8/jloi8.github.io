@@ -31,6 +31,7 @@ import {
   startWhatIf,
   whatIfCurrentLeg,
   whatIfVerdict,
+  whatIfVerdictKind,
 } from "./game.js";
 import {
   addBankroll,
@@ -59,14 +60,14 @@ import {
   sfxCashout,
   sfxClick,
   sfxCoin,
-  sfxFlip,
+  sfxSuspense,
   toggleMute,
   unlockAudio,
 } from "./audio.js";
 
 const DAILY_KEY = "parlay_daily_v1";
 const FTUE_KEY = "parlay_ftue_v1";
-const REVEAL_MS = 600;
+const SUSPENSE_MS = 500;
 
 const els = {
   app: document.getElementById("app"),
@@ -93,7 +94,6 @@ const els = {
   saloonFloor: document.getElementById("saloon-floor"),
   mesaSil: document.getElementById("mesa-sil"),
   saloonDoors: document.getElementById("saloon-doors"),
-  floorCowboy: document.getElementById("floor-cowboy"),
   coinStack: document.getElementById("coin-stack"),
 };
 
@@ -107,6 +107,7 @@ const state = {
   ftueActive: false,
   revealTimer: 0,
   countdownTimer: 0,
+  suspense: null,
   dailyStats: null,
   percentileToken: 0,
   percentileAnim: 0,
@@ -272,7 +273,6 @@ function renderSaloonFloor() {
     els.saloonDoors.innerHTML = saloonDoorsSvg();
     els.saloonDoors.dataset.ready = "1";
   }
-  if (els.floorCowboy) els.floorCowboy.innerHTML = cowboySvg(4);
   if (els.coinStack) {
     els.coinStack.dataset.level = String(coinStackLevel(pot || STARTING_STAKE));
     els.coinStack.innerHTML = coinStackSvg(coinStackLevel(Math.max(pot, STARTING_STAKE)), 5);
@@ -290,32 +290,6 @@ function renderLaunch() {
       <p class="launch-kicker">High Noon · Press Your Luck</p>
       <h1 class="launch-title">PARLAY</h1>
       <p class="launch-date">${dateLabel}</p>
-      <div class="launch-tools">
-        <button class="chip-btn" id="launch-practice" type="button">${state.mode === "practice" ? "TODAY" : "PRACTICE"}</button>
-        <button class="chip-btn mute-btn" id="launch-mute" type="button" aria-pressed="false" aria-label="Mute sound">
-          <svg class="speaker-icon speaker-on" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
-            <rect x="2" y="6" width="3" height="4" fill="currentColor"/>
-            <rect x="5" y="5" width="2" height="6" fill="currentColor"/>
-            <rect x="7" y="3" width="2" height="10" fill="currentColor"/>
-            <rect x="10" y="5" width="1" height="6" fill="currentColor"/>
-            <rect x="12" y="3" width="1" height="10" fill="currentColor"/>
-            <rect x="14" y="2" width="1" height="12" fill="currentColor"/>
-          </svg>
-          <svg class="speaker-icon speaker-off hidden" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
-            <rect x="1" y="6" width="3" height="4" fill="currentColor"/>
-            <rect x="4" y="5" width="2" height="6" fill="currentColor"/>
-            <rect x="6" y="3" width="2" height="10" fill="currentColor"/>
-            <rect x="10" y="4" width="2" height="2" fill="currentColor"/>
-            <rect x="12" y="6" width="2" height="2" fill="currentColor"/>
-            <rect x="10" y="10" width="2" height="2" fill="currentColor"/>
-            <rect x="12" y="8" width="2" height="2" fill="currentColor"/>
-            <rect x="14" y="4" width="2" height="2" fill="currentColor"/>
-            <rect x="14" y="10" width="2" height="2" fill="currentColor"/>
-            <rect x="9" y="7" width="2" height="2" fill="currentColor"/>
-          </svg>
-        </button>
-        <button class="chip-btn info-btn" id="launch-info" type="button" aria-label="How to play">?</button>
-      </div>
       <div class="launch-scene">${cowboySvg(5)}</div>
       ${slipHtml(run, null, { reorder })}
       <p class="launch-copy">${reorder ? "Tap ▲▼ to put a shaky category on Leg 1.<br />Cash out, or ride the whole pot." : "Five saloon props. One gold stake.<br />Cash out, or ride the whole pot."}</p>
@@ -323,22 +297,7 @@ function renderLaunch() {
     </section>
   `;
   document.getElementById("deal-btn").addEventListener("click", onDeal);
-  document.getElementById("launch-practice").addEventListener("click", () => {
-    sfxClick();
-    if (state.mode === "practice") goDaily();
-    else els.practiceSheet.classList.remove("hidden");
-  });
-  document.getElementById("launch-mute").addEventListener("click", () => {
-    toggleMute();
-    syncMuteUi();
-    sfxClick();
-  });
-  document.getElementById("launch-info").addEventListener("click", () => {
-    sfxClick();
-    els.helpSheet.classList.remove("hidden");
-  });
   bindSlipReorder();
-  syncMuteUi();
 }
 
 function renderLeg() {
@@ -354,8 +313,8 @@ function renderLeg() {
         <p class="prop-prompt">${leg.prompt}</p>
       </div>
       <div class="bet-row">
-        <button class="bet-btn" data-choice="0" type="button">${leg.options[0]}</button>
-        <button class="bet-btn" data-choice="1" type="button">${leg.options[1]}</button>
+        <button class="bet-btn${state.suspense?.choice === 0 ? " is-suspense" : ""}" data-choice="0" type="button"${state.suspense ? " disabled" : ""}>${leg.options[0]}</button>
+        <button class="bet-btn${state.suspense?.choice === 1 ? " is-suspense" : ""}" data-choice="1" type="button"${state.suspense ? " disabled" : ""}>${leg.options[1]}</button>
       </div>
     </section>
   `;
@@ -431,7 +390,7 @@ function renderWhatIf() {
         ${slipHtml(whatIfDisplayRun())}
         <p class="whatif-kicker">What if peek</p>
         <div class="cowboy-mini">${cowboySvg(4)}</div>
-        <p class="whatif-verdict" id="whatif-verdict">${whatIfVerdict(run, whatIf)}</p>
+        <p class="whatif-verdict ${whatIfVerdictKind(run, whatIf) === "genius" ? "is-genius" : "is-left"}" id="whatif-verdict">${whatIfVerdict(run, whatIf)}</p>
         <p class="whatif-copy">Locked payout stays ${formatGold(run.payout)}.</p>
         <button class="deal-btn" id="whatif-back" type="button">BACK TO SCORECARD</button>
       </section>
@@ -466,8 +425,8 @@ function renderWhatIf() {
         <p class="prop-prompt">${leg.prompt}</p>
       </div>
       <div class="bet-row">
-        <button class="bet-btn" data-choice="0" type="button">${leg.options[0]}</button>
-        <button class="bet-btn" data-choice="1" type="button">${leg.options[1]}</button>
+        <button class="bet-btn${state.suspense?.choice === 0 ? " is-suspense" : ""}" data-choice="0" type="button"${state.suspense ? " disabled" : ""}>${leg.options[0]}</button>
+        <button class="bet-btn${state.suspense?.choice === 1 ? " is-suspense" : ""}" data-choice="1" type="button"${state.suspense ? " disabled" : ""}>${leg.options[1]}</button>
       </div>
     </section>
   `;
@@ -506,7 +465,10 @@ function renderResults() {
     ? `<button class="peek-btn" id="peek-btn" type="button">PEEK REMAINING LEGS</button>
        <button class="text-btn" id="peek-alt-btn" type="button">SEE WHAT WOULD'VE HAPPENED</button>`
     : "";
-  const whatIfLine = run.whatIfLine ? `<p class="whatif-summary" id="whatif-summary">${run.whatIfLine}</p>` : "";
+  const verdictKind = run.whatIfKind || (String(run.whatIfLine || "").includes("GENIUS CASH OUT") ? "genius" : "left");
+  const whatIfLine = run.whatIfLine
+    ? `<p class="whatif-verdict ticket-verdict ${verdictKind === "genius" ? "is-genius" : "is-left"}" id="whatif-summary">${run.whatIfLine}</p>`
+    : "";
   const bustBlock = run.busted
     ? `<p class="bust-stamp" id="bust-stamp">${bustStamp(run)}</p><p class="bust-lost" id="bust-lost">${bustLostLabel(run)}</p>`
     : `<h2 class="wanted-title">${resultHeadline(run)}</h2>`;
@@ -668,18 +630,30 @@ function onDeal() {
   render();
 }
 
+function lockBetButtons(choice) {
+  els.stage.querySelectorAll(".bet-btn").forEach((btn) => {
+    btn.disabled = true;
+    btn.classList.toggle("is-suspense", Number(btn.dataset.choice) === Number(choice));
+  });
+}
+
 function onPick(choice) {
-  if (state.run.phase !== "leg") return;
+  if (state.run.phase !== "leg" || state.suspense) return;
   unlockAudio();
-  sfxFlip();
-  state.run = answerLeg(state.run, choice);
-  persist();
-  render();
+  state.suspense = { choice, source: "leg" };
+  lockBetButtons(choice);
+  sfxSuspense(state.run.legIndex);
   clearTimeout(state.revealTimer);
   state.revealTimer = setTimeout(() => {
+    const pick = state.suspense?.choice;
+    state.suspense = null;
+    if (state.run.phase !== "leg" || pick === undefined) return;
+    state.run = answerLeg(state.run, pick);
+    persist();
+    render();
     if (state.run.lastHit) sfxCoin();
     else sfxBust();
-  }, REVEAL_MS);
+  }, SUSPENSE_MS);
 }
 
 function onContinueReveal() {
@@ -712,10 +686,20 @@ function onPeek() {
 }
 
 function onWhatIfPick(choice) {
-  if (!state.whatIf || state.whatIf.phase !== "leg") return;
-  sfxFlip();
-  state.whatIf = answerWhatIf(state.run, state.whatIf, choice);
-  render();
+  if (!state.whatIf || state.whatIf.phase !== "leg" || state.suspense) return;
+  state.suspense = { choice, source: "whatif" };
+  lockBetButtons(choice);
+  sfxSuspense(state.whatIf.legIndex);
+  clearTimeout(state.revealTimer);
+  state.revealTimer = setTimeout(() => {
+    const pick = state.suspense?.choice;
+    state.suspense = null;
+    if (!state.whatIf || state.whatIf.phase !== "leg" || pick === undefined) return;
+    state.whatIf = answerWhatIf(state.run, state.whatIf, pick);
+    render();
+    if (state.whatIf.lastHit) sfxCoin();
+    else sfxBust();
+  }, SUSPENSE_MS);
 }
 
 function onWhatIfContinue() {
@@ -723,7 +707,7 @@ function onWhatIfContinue() {
   state.whatIf = continueWhatIf(state.run, state.whatIf);
   if (state.whatIf?.done) {
     const line = whatIfVerdict(state.run, state.whatIf);
-    state.run = { ...state.run, whatIfLine: line };
+    state.run = { ...state.run, whatIfLine: line, whatIfKind: whatIfVerdictKind(state.run, state.whatIf) };
     persist();
   }
   if (state.whatIf?.done && state.whatIf.bustedAt) sfxBust();
@@ -795,6 +779,8 @@ function startPractice() {
   state.mode = "practice";
   state.practiceToken += 1;
   state.whatIf = null;
+  state.suspense = null;
+  clearTimeout(state.revealTimer);
   state.dailyStats = null;
   const parlay = buildPracticeParlay(`p${state.practiceToken}-${Date.now()}`);
   state.run = startRun(createRun({ mode: "practice", date: "practice", number: 0, parlay }));
@@ -806,6 +792,8 @@ function goDaily() {
   state.mode = "daily";
   state.date = nyToday();
   state.whatIf = null;
+  state.suspense = null;
+  clearTimeout(state.revealTimer);
   state.dailyStats = null;
   state.run = restoreOrCreateDaily();
   if (state.run?.dailyStats) state.dailyStats = state.run.dailyStats;

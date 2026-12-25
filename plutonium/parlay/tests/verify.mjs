@@ -42,6 +42,7 @@ import {
   moveLeg,
   rideRiskCopy,
   hydrateRun,
+  whatIfVerdictKind,
 } from "../js/game.js";
 import {
   formatCountdown,
@@ -78,6 +79,8 @@ const htmlSource = readFileSync(join(root, "index.html"), "utf8");
 const cssSource = readFileSync(join(root, "css/app.css"), "utf8");
 const appSource = readFileSync(join(root, "js/app.js"), "utf8");
 const shareCardSource = readFileSync(join(root, "js/share-card.js"), "utf8");
+const propsSource = readFileSync(join(root, "js/props.js"), "utf8");
+const audioSource = readFileSync(join(root, "js/audio.js"), "utf8");
 const studioSource = readFileSync(join(root, "js/studio.js"), "utf8");
 const apiSource = readFileSync(join(root, "js/api.js"), "utf8");
 const shareSource = readFileSync(join(root, "js/share.js"), "utf8");
@@ -154,6 +157,11 @@ assert(
   PROPS.every((p) => p.prompt && CATEGORIES.includes(p.category) && KIND_LABELS[p.kind]),
 );
 assert("36 days of 5-leg parlays fit in the bank", PROPS.length >= 36 * 5);
+const ouHlCount = PROPS.filter((p) => p.kind === "ou" || p.kind === "hl").length;
+const abCount = PROPS.filter((p) => p.kind === "ab").length;
+assert("prop mix has 70+ over/under and higher/lower showdowns", ouHlCount >= 70, `got ${ouHlCount}`);
+assert("drier binary trivia is no longer the majority", abCount <= 60, `got ${abCount}`);
+assert("replaced capital trivia with stat showdowns", !propsSource.includes("What is the capital of Australia?") && propsSource.includes("Australia covers about 7.69 million km²"));
 
 const day = "2026-12-25";
 const dailyA = buildDailyParlay(day);
@@ -267,7 +275,7 @@ assert("bust share text records the lost pot", shareBust.includes("Busted on Leg
 assert("share card is 9:16", SHARE_CARD_WIDTH === 1080 && SHARE_CARD_HEIGHT === 1920);
 assert("share card footer has no puzzle number", SHARE_CARD_FOOTER === "plutonium.day/parlay");
 
-assert("index uses cache-bust query", htmlSource.includes("app.css?v=20261225c") && htmlSource.includes("app.js?v=20261225c"));
+assert("index uses cache-bust query", htmlSource.includes("app.css?v=20261225d") && htmlSource.includes("app.js?v=20261225d"));
 assert("OG tags point at plutonium.day/parlay", htmlSource.includes("https://plutonium.day/parlay") && htmlSource.includes("og-image.png"));
 assert("Twitter card tags are present", htmlSource.includes("twitter:card") && htmlSource.includes("summary_large_image"));
 assert("viewport uses dvh-friendly mobile meta", htmlSource.includes("viewport-fit=cover"));
@@ -309,10 +317,17 @@ assert("a bust cannot peek remaining legs", !canPeekRemaining(bust5));
 const lockedPayout = cash3.payout;
 const smart = simulateWhatIf(cash3, [false]);
 assert("what-if peek does not change the locked payout", smart.payout === lockedPayout && cash3.payout === 750);
-assert("what-if bust stamps a dodged bust", smart.verdict === "Dodged a Leg 4 bust", smart.verdict);
+assert("what-if bust stamps a genius cash out", smart.verdict === "GENIUS CASH OUT — DODGED A LEG 4 BUST", smart.verdict);
+assert("what-if genius verdict kind is genius", whatIfVerdictKind(cash3, smart.whatIf) === "genius");
 const greedy = simulateWhatIf(cash3, [true, true]);
-assert("what-if sweep stamps money left on the table", greedy.verdict === "Left $8,250 on the table", greedy.verdict);
+assert("what-if sweep stamps money left on the table", greedy.verdict === "LEFT $8,250 ON THE TABLE 💀", greedy.verdict);
+assert("what-if left verdict kind is left", whatIfVerdictKind(cash3, greedy.whatIf) === "left");
 assert("what-if peek UI is on the cash-out scorecard", appSource.includes("PEEK REMAINING LEGS") && appSource.includes("SEE WHAT WOULD'VE HAPPENED") && appSource.includes("whatIfVerdict"));
+assert("final ticket stamps the bold what-if verdict", appSource.includes("ticket-verdict") && cssSource.includes(".ticket-verdict.is-genius") && cssSource.includes(".ticket-verdict.is-left"));
+const shareGenius = buildShareText({ ...cash3, whatIfLine: smart.verdict });
+assert("share text includes the genius cash-out verdict", shareGenius.includes("GENIUS CASH OUT — DODGED A LEG 4 BUST"));
+const shareLeft = buildShareText({ ...cash3, whatIfLine: greedy.verdict });
+assert("share text includes the left-on-the-table verdict", shareLeft.includes("LEFT $8,250 ON THE TABLE 💀"));
 
 assert("leg 5 bust stamp is iconic", bustStamp(bust5) === "💀 BUSTED ON LEG 5");
 assert("leg 5 bust records the peak pot lost", bustLostLabel(bust5) === "-$2,250");
@@ -367,7 +382,13 @@ assert("ride button uses crystal-clear risk copy", appSource.includes("rideRiskC
 assert("FTUE skip uses dark saloon ink", cssSource.includes("#ftue-skip") && cssSource.includes("#5e3422") && cssSource.includes("#1b100c"));
 assert("header titles get a pixel drop shadow", cssSource.includes("text-shadow: 2px 2px 0 #1b100c"));
 assert("splash hides the duplicate top header", cssSource.includes('body[data-phase="launch"] .topbar'));
+assert("splash hides the practice sound help utility row", cssSource.includes('body[data-phase="launch"] .top-actions') && !appSource.includes("launch-tools") && !htmlSource.includes("launch-tools"));
+assert("header sound icon is a centered 16px Plutonium speaker", htmlSource.includes('width="16" height="16"') && cssSource.includes(".speaker-icon") && cssSource.includes("width: 16px") && cssSource.includes("margin: 0 auto"));
 assert("saloon floor frames mesa, doors, felt, and coin stack", htmlSource.includes("saloon-floor") && appSource.includes("coinStackSvg") && appSource.includes("mesaSvg") && appSource.includes("saloonDoorsSvg"));
+assert("saloon floor has no duplicate cowboy", !htmlSource.includes("floor-cowboy") && !appSource.includes("floorCowboy"));
+assert("final ticket keeps share buttons clear of the saloon floor", cssSource.includes("padding-bottom: 160px") && cssSource.includes('body[data-phase="results"] .saloon-floor'));
+assert("every leg pick plays a 500ms suspense beat", appSource.includes("SUSPENSE_MS = 500") && appSource.includes("sfxSuspense") && appSource.includes("is-suspense") && audioSource.includes("export function sfxSuspense"));
+assert("suspense pitch escalates on later legs", audioSource.includes("step >= 2") && audioSource.includes("(step - 1) * 90"));
 assert("desktop sun square is removed", cssSource.includes(".sun-glow") && /\.sun-glow \{[\s\S]*display:\s*none/.test(cssSource));
 assert("slip rows use readable pixel type and padding", cssSource.includes(".slip-row") && cssSource.includes("font-size: 0.42rem") && cssSource.includes("padding: 7px 8px"));
 assert("intro slip exposes tap reorder arrows", appSource.includes("slip-arrow") && appSource.includes("moveLeg") && cssSource.includes(".slip-arrow"));
