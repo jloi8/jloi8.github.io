@@ -55,7 +55,7 @@ import {
   thrusterDuration,
   timerTick,
   unlockAudio,
-} from "./audio.js?v=20261224b";
+} from "./audio.js?v=20261225g";
 import {
   hapticChip,
   hapticLiftoff,
@@ -1401,6 +1401,7 @@ async function submitAnswer(raw, skipped, timedOut = false) {
     await fadeOutQuestionCard();
     stopAscent();
     els.stage.classList.remove("focus-exit", "result-enter");
+    if (milestone && graded.correct) playFanfare();
     await finishGame();
     return;
   }

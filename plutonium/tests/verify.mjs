@@ -283,7 +283,8 @@ assert("July is outside Santa hat season", !isSantaHatSeason(new Date("2026-07-0
 assert("hat=1 overrides the calendar and forces the hat on", shouldWearSantaHat(new Date("2026-07-04T16:00:00.000Z"), "?hat=1") && santaHatOverride("?hat=1") === true);
 assert("hat=0 overrides the calendar and forces the hat off", !shouldWearSantaHat(new Date("2026-12-24T17:00:00.000Z"), "?hat=0") && santaHatOverride("hat=0") === false);
 assert("Santa hat helper uses New York calendar dates", /timeZone: "America\/New_York"/.test(boardSource) && /export function isSantaHatSeason/.test(boardSource) && /month === "12"/.test(boardSource));
-assert("index.html cache-busts CSS and JS", /href="\.\/css\/app\.css\?v=20261225c"/.test(htmlSource) && /src="\.\/js\/app\.js\?v=20261225c"/.test(htmlSource));
+assert("index.html cache-busts CSS and JS", /href="\.\/css\/app\.css\?v=20261225g"/.test(htmlSource) && /src="\.\/js\/app\.js\?v=20261225g"/.test(htmlSource));
+assert("app.js cache-busts the updated audio module", /from "\.\/audio\.js\?v=20261225g"/.test(appSource));
 assert("launchpad and portrait astronauts can wear the Santa hat", /astroSantaHatMarkup/.test(launchpadSource) && /astroSantaHatMarkup/.test(planetsSource) && /santa-hat/.test(launchpadSource));
 assert("Santa hat is a slouchy brim with a side pom-pom", /#ef4444/.test(launchpadSource) && /#f8fafc/.test(launchpadSource) && /ASTRO_SANTA_HAT_BRIM_ROW/.test(launchpadSource) && /KWWWWWWWWWWK/.test(launchpadSource) && /KRRRRRDDDK/.test(launchpadSource) && /KWWWWK/.test(launchpadSource));
 assert("rocket sprites never wear a Santa hat", !/rocketSantaHatMarkup/.test(launchpadSource) && !/rocketSantaHatMarkup/.test(planetsSource) && !/drawRocketSantaHat/.test(shareCardSource) && !/ROCKET_SANTA_HAT_ROWS/.test(launchpadSource));
@@ -563,9 +564,10 @@ assert("reduced motion skips the liftoff travel", /prefers-reduced-motion/.test(
 assert("finished liftoff removes the overlay", /function finishLiftoff[\s\S]*hideLaunchpad\(\)/.test(appSource) && /function hideLaunchpad[\s\S]*classList\.add\("hidden"\)/.test(appSource) && /launchRocketLayer\.classList\.add\("hidden"\)/.test(appSource));
 assert("logo still returns to today's round after liftoff", /function goHome[\s\S]*hideLaunchpad\(\)/.test(appSource) && /homeLogo\.addEventListener\("click", goHome\)/.test(appSource));
 assert("HUD still says Ready for lift off at Earth", appSource.includes("Ready for lift off") && htmlSource.includes("Ready for lift off"));
-assert("correct answers play a rising 8-bit success jingle", /export function playSuccess/.test(audioSource) && /playSuccess\(\)/.test(appSource) && /square/.test(audioSource) && /successWav/.test(audioSource));
+assert("correct answers play a rising 8-bit success jingle", /export function playSuccess/.test(audioSource) && /playSuccess\(\)/.test(appSource) && /square/.test(audioSource) && /successWav/.test(audioSource) && /\[523\.25, 659\.25, 783\.99, 1046\.5\]/.test(audioSource));
 assert("wrong skip and timeout play a descending 8-bit failure sound", /export function playFailure/.test(audioSource) && /playFailure\(\)/.test(appSource) && /failureWav/.test(audioSource));
 assert("success and failure sounds keep iOS WAV fallback", /playHtml\(successWav\(\)/.test(audioSource) && /playHtml\(failureWav\(\)/.test(audioSource));
+assert("planet fanfare keeps iOS WAV fallback", /playHtml\(fanfareWav\(\)/.test(audioSource) && /planet-fanfare/.test(audioSource));
 assert("Journey Log rocket uses the same nose-up 8-bit sprite as ascent", /ROCKET_ROWS/.test(planetsSource) && /ROCKET_PALETTE/.test(planetsSource) && /from "\.\/launchpad\.js/.test(planetsSource) && /KRRRRRRK/.test(launchpadSource) && /heading \+ 90/.test(planetsSource));
 assert("launchpad rocket keeps a conical nose fins and nozzle", /KRRRRRRK/.test(launchpadSource) && /KRRRKWWWWKRRRK/.test(launchpadSource) && /KNNK/.test(launchpadSource));
 assert("chibi astronaut helmet sits on the shoulders", !/"\.\.\.\.KWWWWWWK\.\.\.\.",\n  "\.\.\.KKWWWWWWKK\.\.\."/.test(planetsSource) && /KKWWWWWWWWKK/.test(planetsSource) && /KKWWWWWWWWKK/.test(launchpadSource));
@@ -736,6 +738,19 @@ assert("Pluto milestone fires at 320", crossedMilestone(250, 320)?.text === "YOU
 assert("Deep Space milestone fires only at a perfect 360", crossedMilestone(320, 360)?.text === "WELCOME TO DEEP SPACE!" && crossedMilestone(300, 360)?.name === "Deep Space" && crossedMilestone(320, 359) == null);
 assert("a miss that stays put triggers no milestone", crossedMilestone(30, 30) == null);
 assert("checkpoint fanfare still plays on the ascent celebration", /playFanfare\(\)/.test(appSource) && /export function playFanfare/.test(audioSource) && /showAscentMilestone/.test(appSource));
+assert(
+  "planet arrival fanfare is a distinct celebratory chiptune from the correct-answer chime",
+  /PLANET_FANFARE_LEAD/.test(audioSource) &&
+    /PLANET_FANFARE_HARMONY/.test(audioSource) &&
+    /PLANET_FANFARE_SHIMMER/.test(audioSource) &&
+    /type: "triangle"/.test(audioSource) &&
+    /freq: 392\.0, start: 0\.0/.test(audioSource) &&
+    /freq: 1046\.5, start: 0\.58/.test(audioSource) &&
+    /freq: 2093\.0, start: 0\.82/.test(audioSource) &&
+    !/\[392, 523\.25, 659\.25, 783\.99, 1046\.5\]\.forEach/.test(audioSource),
+);
+assert("planet fanfare waits out a nearby correct-answer chime", /SUCCESS_HOLD_MS/.test(audioSource) && /fanfareDelaySec/.test(audioSource) && /successHoldUntil = Date\.now\(\) \+ SUCCESS_HOLD_MS/.test(audioSource));
+assert("final-round planet arrival still plays the planet fanfare", /if \(state\.roundIndex >= 7\) \{[\s\S]*if \(milestone && graded\.correct\) playFanfare\(\);[\s\S]*await finishGame\(\);/.test(appSource));
 assert("feedback screen no longer inserts a disappearing checkpoint banner", !/function showMilestone/.test(appSource) && !/id="milestone"/.test(htmlSource) && !/showMilestone\(/.test(appSource));
 assert("temporary banners and toasts stay out of document flow", /\.toast \{[\s\S]*position:\s*fixed/.test(cssSource) && /\.listen-note \{[\s\S]*position:\s*absolute/.test(cssSource) && /\.ascent-milestone \{[\s\S]*position:\s*absolute/.test(cssSource) && !/id="milestone"/.test(htmlSource));
 assert("Earth rank is Orbital Stargazer", flightRank(0).title === "Orbital Stargazer" && flightRank(29).title === "Orbital Stargazer");
@@ -1266,6 +1281,27 @@ async function runIosAudioReturnSimulation() {
       audio.playClick();
       const after = latestContext()?.nodeStarts || 0;
       assert("first gesture unlocks audio and a click plays", after > before && latestContext()?.state === "running", JSON.stringify(audio.audioDebugState()));
+    }
+
+    {
+      const { audio, windowBus } = await loadAudio();
+      gesture(windowBus);
+      const beforeSuccess = latestContext()?.nodeStarts || 0;
+      audio.playSuccess();
+      const afterSuccess = latestContext()?.nodeStarts || 0;
+      audio.playFanfare();
+      const afterFanfare = latestContext()?.nodeStarts || 0;
+      assert("correct-answer chime starts a short square-wave phrase", afterSuccess - beforeSuccess >= 4, JSON.stringify({ beforeSuccess, afterSuccess }));
+      assert("planet fanfare starts a longer layered chiptune phrase", afterFanfare - afterSuccess > afterSuccess - beforeSuccess && afterFanfare - afterSuccess >= 12, JSON.stringify({ afterSuccess, afterFanfare }));
+      audio.setMuted(true);
+      const mutedStarts = latestContext()?.nodeStarts || 0;
+      const htmlBefore = sim.htmlPlays;
+      audio.playFanfare();
+      audio.playSuccess();
+      assert(
+        "mute still silences both the correct-answer chime and planet fanfare",
+        (latestContext()?.nodeStarts || 0) === mutedStarts && sim.htmlPlays === htmlBefore && audio.isMuted() === true,
+      );
     }
 
     {
