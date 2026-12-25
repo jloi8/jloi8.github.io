@@ -5,12 +5,14 @@ export const PLUTONIUM_STORE_KEY = "make-it-to-pluto-v1";
 export const PLUTONIUM_STREAK_KEY = "plutonium_streak_v1";
 export const PARLAY_DAILY_KEY = "parlay_daily_v1";
 export const PARLAY_STREAK_KEY = "parlay_streak_v1";
+export const LYRIC_DAILY_KEY = "lyric_drop_run_v1";
+export const LYRIC_STREAK_KEY = "lyric_drop_streak_v1";
 export const SNOWLINE_DAILY_KEY = "snowline_daily_v1";
 export const SNOWLINE_STREAK_KEY = "snowline_streak_v1";
 
 export const STUDIO_GAMES = [
   { id: "plutonium", name: "Plutonium", href: "/" },
-  { id: "snowline", name: "Snowline", href: "/snowline/" },
+  { id: "lyric", name: "Lyric Drop", href: "/lyric/" },
   { id: "parlay", name: "Parlay", href: "/parlay/" },
 ];
 
@@ -41,6 +43,13 @@ export function parlayCompletedToday(today = nyToday(), storage = globalThis.loc
   return Boolean(daily && daily.date === today && daily.completed);
 }
 
+export function lyricCompletedToday(today = nyToday(), storage = globalThis.localStorage) {
+  if (streakDoneToday(storage, LYRIC_STREAK_KEY, today)) return true;
+  const store = readJson(storage, LYRIC_DAILY_KEY);
+  const daily = store?.daily;
+  return Boolean(daily && daily.date === today && (daily.phase === "results" || daily.completed));
+}
+
 export function snowlineCompletedToday(today = nyToday(), storage = globalThis.localStorage) {
   if (streakDoneToday(storage, SNOWLINE_STREAK_KEY, today)) return true;
   const daily = readJson(storage, SNOWLINE_DAILY_KEY);
@@ -50,7 +59,7 @@ export function snowlineCompletedToday(today = nyToday(), storage = globalThis.l
 export function studioCompletionMap(today = nyToday(), storage = globalThis.localStorage) {
   return {
     plutonium: plutoniumCompletedToday(today, storage),
-    snowline: snowlineCompletedToday(today, storage),
+    lyric: lyricCompletedToday(today, storage) || snowlineCompletedToday(today, storage),
     parlay: parlayCompletedToday(today, storage),
   };
 }

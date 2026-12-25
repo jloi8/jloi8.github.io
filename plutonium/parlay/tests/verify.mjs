@@ -319,8 +319,12 @@ const plutoniumStoreOnly = memoryStorage({
 assert("Plutonium checkmark also reads the dailyResult store", plutoniumCompletedToday("2026-12-25", plutoniumStoreOnly));
 assert("yesterday's Plutonium finish does not earn today's check", !plutoniumCompletedToday("2026-12-26", studioStore));
 const footer = studioFooterGames("2026-12-25", studioStore);
-assert("studio footer lists Plutonium, Snowline, and Parlay", footer.map((game) => game.href).join() === "/,/snowline/,/parlay/");
-assert("studio footer checkmarks completed games", footer.find((game) => game.id === "plutonium").done && footer.find((game) => game.id === "parlay").done && !footer.find((game) => game.id === "snowline").done);
+assert("studio footer lists Plutonium, Lyric Drop, and Parlay", footer.map((game) => game.href).join() === "/,/lyric/,/parlay/");
+assert("studio footer checkmarks completed games", footer.find((game) => game.id === "plutonium").done && footer.find((game) => game.id === "parlay").done && !footer.find((game) => game.id === "lyric").done);
+const lyricStore = memoryStorage({
+  lyric_drop_streak_v1: JSON.stringify({ lastCompletedDate: "2026-12-25" }),
+});
+assert("Lyric Drop checkmark uses today's NY streak date", studioFooterGames("2026-12-25", lyricStore).find((game) => game.id === "lyric").done);
 assert("studio footer markup includes More on plutonium.day", studioFooterHtml("2026-12-25", studioStore).includes("More on plutonium.day") && studioFooterHtml("2026-12-25", studioStore).includes("✓"));
 assert("results render the studio cross-link footer", appSource.includes("studioFooterHtml") && cssSource.includes(".studio-footer"));
 assert("studio helper documents Plutonium keys", studioSource.includes("make-it-to-pluto-v1") && studioSource.includes("plutonium_streak_v1"));
