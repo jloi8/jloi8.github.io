@@ -19,8 +19,8 @@ export function formatGold(amount) {
 
 export function multiplierLabel(mult) {
   const n = Number(mult);
-  if (n === 2 || n === 3 || n === 4) return `${n}×`;
-  return `${n}×`;
+  if (!Number.isFinite(n)) return "0.0×";
+  return `${n.toFixed(1)}×`;
 }
 
 export function potAfterHit(legIndex, currentPot = STARTING_STAKE) {
@@ -49,6 +49,7 @@ export function createRun({ mode = "daily", date, number, parlay }) {
     lastPick: null,
     lastHit: null,
     cashedOut: false,
+    cashIndex: -1,
     busted: false,
     completed: false,
     payout: 0,
@@ -107,6 +108,7 @@ export function cashOut(run) {
     ...run,
     phase: "results",
     cashedOut: true,
+    cashIndex: run.legIndex,
     busted: false,
     completed: true,
     payout: run.pot,
@@ -153,10 +155,134 @@ export function finishBust(run) {
 export function resultHeadline(run) {
   if (!run?.completed) return "";
   if (run.busted) {
-    return `BUSTED ON LEG ${run.legIndex + 1} · Lost ${formatGold(run.lostPot)}`;
+    return `${bustStamp(run)} · ${bustLostLabel(run)}`;
   }
   if (run.payout >= 9000) return `FULL PARLAY SWEEP · ${formatGold(run.payout)}`;
   return `CASHED OUT · ${formatGold(run.payout)}`;
+}
+
+export function bustStamp(run) {
+  if (!run?.busted) return "";
+  return `💀 BUSTED ON LEG ${(run.legIndex ?? 0) + 1}`;
+}
+
+export function bustLostLabel(run) {
+  if (!run?.busted) return "";
+  return `-${formatGold(run.lostPot)}`;
+}
+
+export function slipLegs(run) {
+  const legs = run?.parlay?.legs || [];
+  return MULTIPLIERS.map((mult, index) => {
+    const category = legs[index]?.category || "";
+    const hit = run?.hits?.[index];
+    let status = "ahead";
+    let mark = "";
+    if (hit === true) {
+      const cashAt = Number.isInteger(run.cashIndex) && run.cashIndex >= 0 ? run.cashIndex : run.hits.length - 1;
+      const cashedHere = Boolean(run.cashedOut && index === cashAt);
+      status = cashedHere ? "cash" : "hit";
+      mark = cashedHere ? "💰" : "✅";
+    } else if (hit === false) {
+      status = "bust";
+      mark = "💀";
+    }
+    const multiplier = multiplierLabel(mult);
+    const text = `L${index + 1} ${multiplier} ${category}${mark ? ` ${mark}` : ""}`.trim();
+    return { index, label: `L${index + 1}`, multiplier, category, status, mark, text };
+  });
+}
+
+export function slipTeaserLine(run) {
+  return slipLegs(run)
+    .map((leg) => leg.text)
+    .join(" · ");
+}
+
+export function canPeekRemaining(run) {
+  return Boolean(run?.completed && run.cashedOut && Array.isArray(run.hits) && run.hits.length > 0 && run.hits.length < LEG_COUNT);
+}
+
+export function startWhatIf(run) {
+  if (!canPeekRemaining(run)) return null;
+  return {
+    active: true,
+    startIndex: run.hits.length,
+    legIndex: run.hits.length,
+    pot: run.payout,
+    hits: [],
+    picks: [],
+    phase: "leg",
+    lastPick: null,
+    lastHit: null,
+    bustedAt: null,
+    done: false,
+  };
+}
+
+export function whatIfCurrentLeg(run, whatIf) {
+  return run?.parlay?.legs?.[whatIf?.legIndex] || null;
+}
+
+export function answerWhatIf(run, whatIf, choice) {
+  if (!run || !whatIf || whatIf.phase !== "leg" || whatIf.done) return whatIf;
+  const leg = whatIfCurrentLeg(run, whatIf);
+  if (!leg) return whatIf;
+  const pick = Number(choice);
+  const hit = pick === leg.answer;
+  const next = {
+    ...whatIf,
+    lastPick: pick,
+    lastHit: hit,
+    picks: [...whatIf.picks, pick],
+    hits: [...whatIf.hits, hit],
+    phase: "reveal",
+  };
+  if (hit) next.pot = potAfterHit(whatIf.legIndex, whatIf.pot);
+  return next;
+}
+
+export function continueWhatIf(run, whatIf) {
+  if (!run || !whatIf || whatIf.phase !== "reveal") return whatIf;
+  if (!whatIf.lastHit) {
+    return {
+      ...whatIf,
+      phase: "done",
+      done: true,
+      bustedAt: whatIf.legIndex + 1,
+    };
+  }
+  if (whatIf.legIndex >= LEG_COUNT - 1) {
+    return { ...whatIf, phase: "done", done: true, bustedAt: null };
+  }
+  return {
+    ...whatIf,
+    phase: "leg",
+    legIndex: whatIf.legIndex + 1,
+    lastPick: null,
+    lastHit: null,
+  };
+}
+
+export function whatIfVerdict(run, whatIf) {
+  if (!whatIf?.done) return "";
+  if (whatIf.bustedAt) {
+    return `SMART CALL — Would've busted on Leg ${whatIf.bustedAt}!`;
+  }
+  const left = Math.max(0, Math.round((whatIf.pot || 0) - (run?.payout || 0)));
+  return `LEFT ${formatGold(left)} ON THE TABLE!`;
+}
+
+export function simulateWhatIf(run, outcomes) {
+  let whatIf = startWhatIf(run);
+  if (!whatIf) return { whatIf: null, verdict: "" };
+  for (const shouldHit of outcomes) {
+    const leg = whatIfCurrentLeg(run, whatIf);
+    whatIf = answerWhatIf(run, whatIf, shouldHit ? leg.answer : 1 - leg.answer);
+    whatIf = continueWhatIf(run, whatIf);
+    if (whatIf.done) break;
+  }
+  return { whatIf, verdict: whatIfVerdict(run, whatIf), payout: run.payout };
 }
 
 export function previewNext(run) {
