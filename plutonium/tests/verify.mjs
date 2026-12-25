@@ -283,7 +283,7 @@ assert("July is outside Santa hat season", !isSantaHatSeason(new Date("2026-07-0
 assert("hat=1 overrides the calendar and forces the hat on", shouldWearSantaHat(new Date("2026-07-04T16:00:00.000Z"), "?hat=1") && santaHatOverride("?hat=1") === true);
 assert("hat=0 overrides the calendar and forces the hat off", !shouldWearSantaHat(new Date("2026-12-24T17:00:00.000Z"), "?hat=0") && santaHatOverride("hat=0") === false);
 assert("Santa hat helper uses New York calendar dates", /timeZone: "America\/New_York"/.test(boardSource) && /export function isSantaHatSeason/.test(boardSource) && /month === "12"/.test(boardSource));
-assert("index.html cache-busts CSS and JS", /href="\.\/css\/app\.css\?v=20261224b"/.test(htmlSource) && /src="\.\/js\/app\.js\?v=20261224b"/.test(htmlSource));
+assert("index.html cache-busts CSS and JS", /href="\.\/css\/app\.css\?v=20261225c"/.test(htmlSource) && /src="\.\/js\/app\.js\?v=20261225c"/.test(htmlSource));
 assert("launchpad and portrait astronauts can wear the Santa hat", /astroSantaHatMarkup/.test(launchpadSource) && /astroSantaHatMarkup/.test(planetsSource) && /santa-hat/.test(launchpadSource));
 assert("Santa hat is a slouchy brim with a side pom-pom", /#ef4444/.test(launchpadSource) && /#f8fafc/.test(launchpadSource) && /ASTRO_SANTA_HAT_BRIM_ROW/.test(launchpadSource) && /KWWWWWWWWWWK/.test(launchpadSource) && /KRRRRRDDDK/.test(launchpadSource) && /KWWWWK/.test(launchpadSource));
 assert("rocket sprites never wear a Santa hat", !/rocketSantaHatMarkup/.test(launchpadSource) && !/rocketSantaHatMarkup/.test(planetsSource) && !/drawRocketSantaHat/.test(shareCardSource) && !/ROCKET_SANTA_HAT_ROWS/.test(launchpadSource));
@@ -2648,10 +2648,12 @@ try {
           const stage = document.getElementById("stage");
           const again = document.getElementById("again-btn");
           const share = document.getElementById("share-btn");
+          const footer = document.querySelector(".studio-footer");
           const cardBox = card?.getBoundingClientRect();
           const stageBox = stage?.getBoundingClientRect();
           const againBox = again?.getBoundingClientRect();
           const shareBox = share?.getBoundingClientRect();
+          const footerBox = footer?.getBoundingClientRect();
           const mapBox = document.getElementById("finale-map")?.getBoundingClientRect();
           const portraitBox = portrait?.getBoundingClientRect();
           return {
@@ -2672,11 +2674,12 @@ try {
             height: window.innerHeight,
             justify: card ? getComputedStyle(card).justifyContent : "",
             display: card ? getComputedStyle(card).display : "",
-            bottomGap: stageBox && againBox ? Math.round(stageBox.bottom - againBox.bottom) : 999,
+            bottomGap: stageBox && footerBox ? Math.round(stageBox.bottom - footerBox.bottom) : 999,
             topGap: stageBox && cardBox ? Math.round(cardBox.top - stageBox.top) : 999,
             clipped: Boolean(
               (againBox && againBox.bottom > window.innerHeight + 1) ||
               (shareBox && shareBox.bottom > window.innerHeight + 1) ||
+              (footerBox && footerBox.bottom > window.innerHeight + 1) ||
               (mapBox && mapBox.top < -1) ||
               (portraitBox && portraitBox.bottom > window.innerHeight + 1)
             ),

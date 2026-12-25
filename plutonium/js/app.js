@@ -68,6 +68,17 @@ import {
 
 const STORAGE_KEY = "make-it-to-pluto-v1";
 const FTUE_KEY = "plutonium_ftue_seen_v1";
+const PLUTONIUM_STREAK_KEY = "plutonium_streak_v1";
+const SNOWLINE_STREAK_KEY = "snowline_streak_v1";
+const SNOWLINE_RUN_KEY = "snowline_run_v1";
+const SNOWLINE_DAILY_KEY = "snowline_daily_v1";
+const PARLAY_STREAK_KEY = "parlay_streak_v1";
+const PARLAY_DAILY_KEY = "parlay_daily_v1";
+const STUDIO_GAMES = [
+  { id: "plutonium", name: "Plutonium", href: "https://plutonium.day/", current: true },
+  { id: "snowline", name: "Snowline", href: "https://plutonium.day/snowline/" },
+  { id: "parlay", name: "Parlay", href: "https://plutonium.day/parlay/" },
+];
 const SPIN_MS = 2000;
 const LAND_HOLD_MS = 750;
 const VOICE_UNAVAILABLE = "Voice input unavailable on this browser";
@@ -206,6 +217,60 @@ function saveStore(patch) {
 
 function sameDayResult(result, date = nyToday()) {
   return isPlainObject(result) && result.date === date && Array.isArray(result.results);
+}
+
+function readStudioJson(key, storage = globalThis.localStorage) {
+  try {
+    const raw = storage?.getItem(key);
+    if (!raw) return null;
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
+}
+
+function streakDoneToday(key, today, storage = globalThis.localStorage) {
+  const streak = readStudioJson(key, storage);
+  return Boolean(streak && streak.lastCompletedDate === today);
+}
+
+function plutoniumCompletedToday(today = nyToday(), storage = globalThis.localStorage) {
+  if (streakDoneToday(PLUTONIUM_STREAK_KEY, today, storage)) return true;
+  const store = readStudioJson(STORAGE_KEY, storage);
+  return Boolean(store?.dailyResult && store.dailyResult.date === today);
+}
+
+function snowlineCompletedToday(today = nyToday(), storage = globalThis.localStorage) {
+  if (streakDoneToday(SNOWLINE_STREAK_KEY, today, storage)) return true;
+  const dailyFlag = readStudioJson(SNOWLINE_DAILY_KEY, storage);
+  if (dailyFlag && dailyFlag.date === today && (dailyFlag.completed || dailyFlag.finished)) return true;
+  const runStore = readStudioJson(SNOWLINE_RUN_KEY, storage);
+  const daily = runStore?.daily;
+  return Boolean(daily && daily.date === today && daily.phase === "results");
+}
+
+function parlayCompletedToday(today = nyToday(), storage = globalThis.localStorage) {
+  if (streakDoneToday(PARLAY_STREAK_KEY, today, storage)) return true;
+  const daily = readStudioJson(PARLAY_DAILY_KEY, storage);
+  return Boolean(daily && daily.date === today && daily.completed);
+}
+
+function studioGameDone(id, today = nyToday(), storage = globalThis.localStorage) {
+  if (id === "plutonium") return plutoniumCompletedToday(today, storage);
+  if (id === "snowline") return snowlineCompletedToday(today, storage);
+  if (id === "parlay") return parlayCompletedToday(today, storage);
+  return false;
+}
+
+function studioFooterHtml(today = nyToday(), storage = globalThis.localStorage) {
+  const links = STUDIO_GAMES.map((game) => {
+    const done = studioGameDone(game.id, today, storage);
+    const check = done ? `<span class="studio-check" aria-label="Completed today">✓</span>` : "";
+    const current = game.current ? ` aria-current="page"` : "";
+    const classes = ["studio-link", done ? "is-done" : "", game.current ? "is-active" : ""].filter(Boolean).join(" ");
+    return `<a class="${classes}" href="${game.href}"${current}>${game.name}${check}</a>`;
+  }).join("");
+  return `<nav class="studio-footer" aria-label="More on plutonium.day"><p class="studio-kicker">More on plutonium.day</p><div class="studio-links">${links}</div></nav>`;
 }
 
 function sameDayProgress(progress, date = nyToday()) {
@@ -1589,6 +1654,7 @@ async function renderResults() {
         <button class="primary-btn share-card-btn" id="share-card-btn" type="button">Share Card</button>
       </div>
       <button class="text-btn" id="again-btn" type="button">Practice another journey</button>
+      ${studioFooterHtml(nyToday())}
     </section>
   `);
   setPhase("results");
