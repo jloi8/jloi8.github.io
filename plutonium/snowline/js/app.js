@@ -1,5 +1,5 @@
-import { SONG_BANK, songById } from "./songs.js?v=20261225b";
-import { autocompleteSongs } from "./matcher.js?v=20261225b";
+import { SONG_BANK, songById } from "./songs.js?v=20261225c";
+import { autocompleteSongs } from "./matcher.js?v=20261225c";
 import {
   CLUE_LABELS,
   FTUE_KEY,
@@ -10,6 +10,7 @@ import {
   currentRound,
   currentSong,
   dropLedge,
+  formatLaunchDate,
   hydrateRun,
   nyToday,
   pointsForLedge,
@@ -21,7 +22,7 @@ import {
   statusLine,
   submitGuess,
   unlockedClues,
-} from "./game.js?v=20261225b";
+} from "./game.js?v=20261225c";
 import {
   formatCountdown,
   msUntilNextNyMidnight,
@@ -29,9 +30,9 @@ import {
   readStreak,
   recordDailyCompletion,
   streakLine,
-} from "./streak.js?v=20261225b";
-import { buildShareText } from "./share.js?v=20261225b";
-import { SHARE_CARD_FILENAME, canvasToBlob, renderShareCard } from "./share-card.js?v=20261225b";
+} from "./streak.js?v=20261225c";
+import { buildShareText } from "./share.js?v=20261225c";
+import { SHARE_CARD_FILENAME, canvasToBlob, renderShareCard } from "./share-card.js?v=20261225c";
 import {
   isMuted,
   setMuted,
@@ -43,10 +44,19 @@ import {
   sfxWipeout,
   toggleMute,
   unlockAudio,
-} from "./audio.js?v=20261225b";
-import { getCachedPreview, pausePreparedPreview, playPreparedPreview, prefetchPreview } from "./preview.js?v=20261225b";
-import { skierSvg } from "./sprites.js?v=20261225b";
-import { studioFooterHtml } from "./studio.js?v=20261225b";
+} from "./audio.js?v=20261225c";
+import { getCachedPreview, pausePreparedPreview, playPreparedPreview, prefetchPreview } from "./preview.js?v=20261225c";
+import { alpineDioramaSvg, backdropPeaksSvg, skierSvg, slopeSceneSvg } from "./sprites.js?v=20261225c";
+import { studioFooterHtml } from "./studio.js?v=20261225c";
+import {
+  SCORE_BUCKETS,
+  betterThanPercent,
+  groupBucketsByRank,
+  loadDailyStats,
+  percentileHeadline,
+  playerBucketIndex,
+  shareTopPercent,
+} from "./api.js?v=20261225c";
 
 const params = new URLSearchParams(location.search);
 const forcedDate = /^\d{4}-\d{2}-\d{2}$/.test(params.get("date") || "") ? params.get("date") : null;
@@ -59,7 +69,9 @@ const els = {
   dayLabel: document.getElementById("day-label"),
   launchpad: document.getElementById("launchpad"),
   launchDate: document.getElementById("launch-date"),
-  launchSkier: document.getElementById("launch-skier"),
+  launchDiorama: document.getElementById("launch-diorama"),
+  launchSnow: document.getElementById("launch-snow"),
+  peaks: document.getElementById("peaks"),
   dropIn: document.getElementById("drop-in-btn"),
   practice: document.getElementById("practice-btn"),
   mute: document.getElementById("mute-btn"),
@@ -94,6 +106,9 @@ let ftueIndex = 0;
 let toastTimer = 0;
 let selectedSongId = "";
 let waveTimer = 0;
+let dailyStats = null;
+let percentileAnim = 0;
+let percentileToken = 0;
 
 function todayKey() {
   return forcedDate || nyToday();
@@ -166,7 +181,7 @@ function setPhase(phase) {
   run.phase = phase;
   document.body.dataset.phase = phase;
   els.status.textContent = statusLine(run);
-  els.dayLabel.textContent = run.mode === "practice" ? "Practice run" : `Line #${puzzleNumber(run.date)}`;
+  els.dayLabel.textContent = run.mode === "practice" ? "Practice run" : `LINE #${puzzleNumber(run.date)}`;
   els.launchpad.classList.toggle("hidden", phase !== "launch");
 }
 
@@ -177,8 +192,8 @@ function prefetchCurrentSong() {
 
 function renderLaunch() {
   setPhase("launch");
-  els.launchDate.textContent = `${run.date} · Glacier Descent`;
-  els.launchSkier.innerHTML = skierSvg(6);
+  els.launchDate.textContent = formatLaunchDate(run.date);
+  if (els.launchDiorama) els.launchDiorama.innerHTML = alpineDioramaSvg();
   document.body.dataset.phase = "launch";
   persist();
 }
@@ -189,8 +204,7 @@ function mountainHtml(ledge) {
     .map((i) => `<i class="ledge" style="top:${16 + i * 16}%"><b>${LEDGE_MARKS[i]}</b></i>`)
     .join("");
   return `<div class="mountain" id="mountain">
-    <i class="mtn-peak left"></i><i class="mtn-peak right"></i>
-    <i class="pine p1"></i><i class="pine p2"></i><i class="pine p3"></i>
+    <div class="slope-scene">${slopeSceneSvg()}</div>
     ${ledges}
     <div class="skier-wrap" id="skier" style="top:${top}%">${skierSvg(3)}</div>
   </div>`;
@@ -372,8 +386,8 @@ function renderReveal() {
     : `<div class="art-fallback" id="art-fallback">${skierSvg(3)}</div>`;
   els.stageBody.innerHTML = `
     <div class="reveal-card">
-      <p class="clue-kicker ${hit ? "hit" : "miss"}">${hit ? `CLEAN LINE · +${round.points}` : "WIPEOUT · 0"}</p>
-      <div class="reveal-hero">${skierSvg(5)}</div>
+      <p class="reveal-badge ${hit ? "hit" : "miss"}">${hit ? `✓ LANDED · +${round.points}` : "✕ WIPEOUT · +0"}</p>
+      <div class="reveal-hero">${hit ? snowSparkleHtml() : ""}${skierSvg(5)}</div>
       <div class="cassette ${previewPlaying ? "playing" : ""}" id="cassette">
         ${art}
         <div class="cassette-meta">
@@ -472,6 +486,87 @@ function onNext() {
   else renderPlay();
 }
 
+function snowSparkleHtml() {
+  return `<div class="snow-sparkle" aria-hidden="true">${Array.from({ length: 10 }, (_, i) => {
+    const dx = `${(i % 2 ? 1 : -1) * (12 + i * 5)}px`;
+    const dy = `${-18 - (i % 4) * 8}px`;
+    return `<i style="left:${18 + i * 7}%;top:${28 + (i % 3) * 12}%;--dx:${dx};--dy:${dy}"></i>`;
+  }).join("")}</div>`;
+}
+
+function percentileBarsMarkup(stats) {
+  const counts = groupBucketsByRank(stats?.buckets);
+  if (counts.every((count) => count <= 0)) return "";
+  const you = playerBucketIndex(stats?.score ?? run.elevation);
+  const peak = Math.max(1, ...counts);
+  return SCORE_BUCKETS.map((tier, index) => {
+    const height = Math.max(8, Math.round((counts[index] / peak) * 100));
+    const mine = index === you;
+    return `<i class="daily-rank-bar${mine ? " you" : ""}" title="${tier.short}" style="--bar:${height}%;--tier:${tier.color}"><b></b>${mine ? `<em class="daily-rank-marker" aria-hidden="true"></em>` : ""}<span>${tier.short}</span></i>`;
+  }).join("");
+}
+
+function mountPercentileCard(stats) {
+  const cardRoot = document.querySelector(".score-card");
+  if (!cardRoot || run.mode !== "daily" || !stats) return null;
+  cardRoot.querySelector(".daily-rank")?.remove();
+  const bars = percentileBarsMarkup(stats);
+  const card = document.createElement("aside");
+  card.className = "daily-rank";
+  card.id = "daily-rank";
+  card.setAttribute("aria-live", "polite");
+  card.innerHTML = `
+    <p class="daily-rank-headline" id="daily-rank-headline">${escapeHtml(percentileHeadline(stats, 0))}</p>
+    ${bars ? `<div class="daily-rank-bars" id="daily-rank-bars" role="img" aria-label="Today's score histogram">${bars}</div>` : ""}
+  `;
+  const hero = cardRoot.querySelector(".score-hero");
+  if (hero) hero.after(card);
+  else cardRoot.prepend(card);
+  return card;
+}
+
+function animatePercentileCard(card, stats) {
+  if (!card || !stats) return;
+  cancelAnimationFrame(percentileAnim);
+  const kicker = card.querySelector("#daily-rank-headline");
+  const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+  const target = betterThanPercent(stats);
+  card.classList.add("ready");
+  if (reduce) {
+    if (kicker) kicker.textContent = percentileHeadline(stats, target);
+    return;
+  }
+  const duration = 900;
+  const started = performance.now();
+  const step = (now) => {
+    const t = Math.min(1, (now - started) / duration);
+    const shown = Math.round(target * (1 - (1 - t) ** 3));
+    if (kicker) kicker.textContent = percentileHeadline(stats, shown);
+    if (t < 1) percentileAnim = requestAnimationFrame(step);
+    else if (kicker) kicker.textContent = percentileHeadline(stats, target);
+  };
+  percentileAnim = requestAnimationFrame(step);
+}
+
+async function revealDailyPercentile() {
+  if (run.mode !== "daily" || qa) return;
+  const token = (percentileToken += 1);
+  let stats = null;
+  try {
+    stats = await loadDailyStats(run.date, run.elevation);
+  } catch {
+    stats = null;
+  }
+  if (token !== percentileToken || run.mode !== "daily" || run.phase !== "results") return;
+  dailyStats = stats;
+  if (!stats) {
+    document.getElementById("daily-rank")?.remove();
+    return;
+  }
+  const card = mountPercentileCard(stats);
+  requestAnimationFrame(() => animatePercentileCard(card, stats));
+}
+
 function renderResults() {
   setPhase("results");
   hideFtue(false);
@@ -506,6 +601,7 @@ function renderResults() {
   document.getElementById("again-btn")?.addEventListener("click", startPractice);
   startCountdown();
   persist();
+  revealDailyPercentile();
 }
 
 function startCountdown() {
@@ -524,6 +620,8 @@ async function shareRun() {
     number: puzzleNumber(run.date),
     elevation: run.elevation,
     rounds: run.rounds,
+    topPercent: shareTopPercent(dailyStats),
+    totalPlayers: dailyStats?.totalPlayers,
   });
   try {
     await navigator.clipboard.writeText(text);
@@ -544,6 +642,8 @@ async function saveShareCard() {
     elevation: run.elevation,
     rounds: run.rounds,
     rankName: rankForElevation(run.elevation).name,
+    topPercent: shareTopPercent(dailyStats),
+    totalPlayers: dailyStats?.totalPlayers,
   });
   const blob = await canvasToBlob(els.shareCanvas);
   if (!blob) return;
@@ -632,17 +732,26 @@ function escapeHtml(value) {
 }
 
 function startSnow() {
-  const canvas = els.snow;
+  paintSnow(els.snow, 42, () => ({ width: window.innerWidth, height: window.innerHeight }));
+  paintSnow(els.launchSnow, 18, () => {
+    const box = els.launchSnow?.getBoundingClientRect();
+    return { width: Math.max(1, Math.round(box?.width || 320)), height: Math.max(1, Math.round(box?.height || 180)) };
+  });
+}
+
+function paintSnow(canvas, count, sizeFn) {
+  if (!canvas) return;
   const ctx = canvas.getContext("2d");
-  const flakes = Array.from({ length: 42 }, () => ({
+  const flakes = Array.from({ length: count }, () => ({
     x: Math.random(),
     y: Math.random(),
     s: Math.random() * 2 + 1,
     v: Math.random() * 0.4 + 0.2,
   }));
   function resize() {
-    canvas.width = window.innerWidth;
-    canvas.height = window.innerHeight;
+    const size = sizeFn();
+    canvas.width = size.width;
+    canvas.height = size.height;
   }
   function tick() {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -710,6 +819,8 @@ async function applyShot() {
         elevation: run.elevation,
         rounds: run.rounds,
         rankName: rankForElevation(run.elevation).name,
+        topPercent: shareTopPercent(dailyStats),
+        totalPlayers: dailyStats?.totalPlayers,
       });
       els.shareCanvas.classList.remove("hidden");
       els.shareCanvas.style.cssText = "position:fixed;inset:0;width:100%;height:100%;object-fit:contain;z-index:80;background:#12243f";
@@ -783,6 +894,8 @@ window.Snowline = {
 syncMuteUi();
 setMuted(isMuted());
 updateViewport();
+if (els.peaks) els.peaks.innerHTML = backdropPeaksSvg();
+if (els.launchDiorama) els.launchDiorama.innerHTML = alpineDioramaSvg();
 startSnow();
 bindChrome();
 if (params.get("shot")) applyShot();

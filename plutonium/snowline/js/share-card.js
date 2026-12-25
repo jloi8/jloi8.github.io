@@ -76,7 +76,7 @@ function squareColor(points) {
   return "#31445c";
 }
 
-export function renderShareCard(canvas, { elevation, rounds, rankName }) {
+export function renderShareCard(canvas, { elevation, rounds, rankName, topPercent, totalPlayers }) {
   const ctx = canvas.getContext("2d");
   canvas.width = SHARE_CARD_WIDTH;
   canvas.height = SHARE_CARD_HEIGHT;
@@ -111,6 +111,13 @@ export function renderShareCard(canvas, { elevation, rounds, rankName }) {
   ctx.fillStyle = PALETTE.gold;
   ctx.font = "28px 'Press Start 2P', monospace";
   ctx.fillText(rank.toUpperCase(), 640, 460);
+  const players = Number(totalPlayers) || 0;
+  const top = Number(topPercent);
+  if (players >= 5 && Number.isFinite(top)) {
+    ctx.fillStyle = PALETTE.mint;
+    ctx.font = "24px 'Press Start 2P', monospace";
+    ctx.fillText(`TOP ${Math.round(top)}%`, 540, 1768);
+  }
 
   px(ctx, 330, 500, 680, 860, "rgba(16, 32, 51, 0.72)");
   (rounds || []).forEach((round, i) => {
