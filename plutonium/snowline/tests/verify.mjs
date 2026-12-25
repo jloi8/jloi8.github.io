@@ -22,6 +22,8 @@ import {
   continueAfterReveal,
   createRun,
   dailySeed,
+  dayIndexForDate,
+  daysPerCycle,
   dropLedge,
   formatDisplayDate,
   formatLaunchDate,
@@ -29,6 +31,7 @@ import {
   maskedTitle,
   nyToday,
   pickDailySongs,
+  pickPracticeSongs,
   pointsForLedge,
   puzzleNumber,
   rankForElevation,
@@ -249,15 +252,71 @@ assert(
 assert("daily seed uses hashString", dailySeed("2026-12-25") === hashString("snowline:2026-12-25"));
 
 let uniqueOk = true;
-let artistOk = true;
 for (let i = 0; i < 40; i += 1) {
   const iso = `2026-${String((i % 12) + 1).padStart(2, "0")}-${String((i % 27) + 1).padStart(2, "0")}`;
   const picks = pickDailySongs(iso);
   if (new Set(picks.map((song) => song.id)).size !== 5) uniqueOk = false;
-  if (new Set(picks.map((song) => artistKey(song.artist))).size !== 5) artistOk = false;
 }
 assert("daily runs never duplicate songs", uniqueOk);
-assert("daily runs never duplicate artists", artistOk);
+
+function addUtcDays(isoDate, days) {
+  const [year, month, day] = isoDate.split("-").map(Number);
+  const next = new Date(Date.UTC(year, month - 1, day + days));
+  const yyyy = next.getUTCFullYear();
+  const mm = String(next.getUTCMonth() + 1).padStart(2, "0");
+  const dd = String(next.getUTCDate()).padStart(2, "0");
+  return `${yyyy}-${mm}-${dd}`;
+}
+
+assert("song bank has 105 tracks", SONG_BANK.length === 105, `got ${SONG_BANK.length}`);
+assert("deck cycle lasts 21 days", daysPerCycle() === 21);
+assert("epoch dayIndex is 0", dayIndexForDate("2026-12-25") === 0);
+assert("day before epoch is dayIndex -1", dayIndexForDate("2026-12-24") === -1);
+
+const cycleIds = [];
+for (let i = 0; i < 21; i += 1) {
+  cycleIds.push(...pickDailySongs(addUtcDays("2026-12-25", i)).map((song) => song.id));
+}
+assert(
+  "21 consecutive days from 2026-12-25 through 2027-01-14 use 105 unique song ids",
+  cycleIds.length === 105 && new Set(cycleIds).size === 105,
+  `got ${cycleIds.length} slots and ${new Set(cycleIds).size} unique ids`,
+);
+
+const cycle0Last = pickDailySongs("2027-01-14").map((song) => song.id);
+const cycle1First = pickDailySongs("2027-01-15").map((song) => song.id);
+assert(
+  "cycle boundary has zero overlap between 2027-01-14 and 2027-01-15",
+  cycle0Last.every((id) => !cycle1First.includes(id)),
+  `${cycle0Last.join(",")} vs ${cycle1First.join(",")}`,
+);
+
+const againA = pickDailySongs("2026-12-25");
+const againB = pickDailySongs("2026-12-25");
+assert(
+  "daily picker is deterministic for the same date",
+  againA.map((song) => song.id).join() === againB.map((song) => song.id).join(),
+);
+
+const beforeEpoch = pickDailySongs("2026-12-24");
+assert("negative dayIndex still returns 5 songs", beforeEpoch.length === SONGS_PER_RUN);
+assert(
+  "negative dayIndex songs are unique",
+  new Set(beforeEpoch.map((song) => song.id)).size === 5,
+);
+
+const practiceA = pickPracticeSongs(99);
+const practiceB = pickPracticeSongs(100);
+assert("practice pick returns 5 songs", practiceA.length === SONGS_PER_RUN);
+assert(
+  "practice never duplicates artists",
+  new Set(practiceA.map((song) => artistKey(song.artist))).size === 5,
+);
+assert(
+  "practice draws stay independent of the daily deck",
+  practiceA.map((song) => song.id).join() !== pickDailySongs("2026-12-25").map((song) => song.id).join() ||
+    practiceB.map((song) => song.id).join() !== practiceA.map((song) => song.id).join(),
+);
 
 assert("launch epoch is Christmas 2026", EPOCH === "2026-12-25");
 assert("puzzle number starts at epoch", puzzleNumber("2026-12-25") === 1);
@@ -375,6 +434,11 @@ const shareRankTop = buildShareText({
 assert("share never drops ski-trail rank when percentile is live", shareRankTop.split("\n")[0] === "🏔️ Snowline #1 · 420/500 · Double Black · Top 11%");
 assert("share text includes the live URL", share.includes(SHARE_URL) && SHARE_URL === "https://plutonium.day/snowline");
 assert("share text appends a Beat My Score challenge URL", share.includes("https://plutonium.day/snowline/?vs=420"));
+assert("buildShareText includes the vs challenge URL", share.includes("https://plutonium.day/snowline/?vs="));
+assert(
+  "copied share URL is the vs challenge link, not the bare Snowline path",
+  share.split("\n").at(-1) === "https://plutonium.day/snowline/?vs=420",
+);
 assert("share URL helper stamps vs scores", shareUrlForScore(420) === "https://plutonium.day/snowline/?vs=420" && shareUrlForScore(0) === "https://plutonium.day/snowline/?vs=0");
 assert("challenge parser accepts 0 through 500", parseChallengeScore("0") === 0 && parseChallengeScore("420") === 420 && parseChallengeScore("500") === 500);
 assert("challenge parser ignores malformed vs values", parseChallengeScore("abc") == null && parseChallengeScore("-1") == null && parseChallengeScore("501") == null && parseChallengeScore("420.5") == null && parseChallengeScore("") == null && parseChallengeScore("4e2") == null);
@@ -472,12 +536,12 @@ const plutoniumDailyStore = memoryStorage({
 });
 assert("studio reads plutonium dailyResult and parlay daily keys", studioFooterGames("2026-12-25", plutoniumDailyStore).filter((game) => game.done).length === 2);
 
-assert("html cache-busts css and js", html.includes("app.css?v=20261225e") && html.includes("app.js?v=20261225e"));
+assert("html cache-busts css and js", html.includes("app.css?v=20261225f") && html.includes("app.js?v=20261225f"));
 assert("html is branded SNOWLINE", html.includes("<title>SNOWLINE") && html.includes("https://plutonium.day/snowline"));
 assert(
   "html has OG and twitter tags",
-  html.includes('property="og:image" content="https://plutonium.day/snowline/og-image.png?v=20261225e"') &&
-    html.includes('name="twitter:image" content="https://plutonium.day/snowline/og-image.png?v=20261225e"') &&
+  html.includes('property="og:image" content="https://plutonium.day/snowline/og-image.png?v=20261225f"') &&
+    html.includes('name="twitter:image" content="https://plutonium.day/snowline/og-image.png?v=20261225f"') &&
     html.includes("twitter:card"),
 );
 assert(
@@ -488,6 +552,7 @@ assert("html frames the alpine launch diorama", html.includes('id="launch-scene"
 assert("html includes a splash challenge banner slot", html.includes('id="challenge-banner"') && html.includes("challenge-banner"));
 assert("app parses vs challenge scores and stamps verdicts", app.includes("readChallengeScore") && app.includes("challengeBannerText") && app.includes("challengeVerdict") && app.includes("challenge-verdict"));
 assert("css styles the 8-bit challenge banner and verdict", css.includes(".challenge-banner") && css.includes(".challenge-verdict.beat") && css.includes(".challenge-verdict.tie") && css.includes(".challenge-verdict.short"));
+assert("css bumps splash challenge banner size and line-height", css.includes(".challenge-banner") && css.includes("font-size: 0.52rem") && css.includes("line-height: 1.75") && css.includes("font-size: 0.48rem"));
 assert("css makes DROP IN a full-width gold CTA", css.includes("max-width: 340px") && css.includes(".launchpad .drop-in-btn"));
 assert("css demotes skip wipeout", css.includes(".ghost-btn.skip") && css.includes("#24364c"));
 assert("app renders pixel diorama and slope", app.includes("alpineDioramaSvg") && app.includes("slopeSceneSvg"));

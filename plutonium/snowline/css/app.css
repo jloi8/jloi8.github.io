@@ -447,8 +447,8 @@ body[data-phase="launch"] #app {
   max-width: 400px;
   padding: 10px 12px;
   font-family: var(--hud);
-  font-size: 0.4rem;
-  line-height: 1.55;
+  font-size: 0.52rem;
+  line-height: 1.75;
   letter-spacing: 0.02em;
   text-align: center;
   color: var(--ink);
@@ -1112,7 +1112,7 @@ body.keyboard-up .actions { margin-top: 0; }
   .brand { font-size: 0.52rem; }
   .chip-btn { font-size: 0.36rem; padding: 0 6px; }
   .stage-status { font-size: 0.34rem; }
-  .challenge-banner { font-size: 0.36rem; padding: 8px 10px; }
+  .challenge-banner { font-size: 0.48rem; line-height: 1.75; padding: 10px 12px; }
   .challenge-verdict { font-size: 0.4rem; }
 }
 

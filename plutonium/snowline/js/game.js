@@ -82,6 +82,29 @@ export function practiceSeed(nonce = Date.now()) {
   return hashString(`snowline-practice:${nonce}`);
 }
 
+export function cycleSeed(cycle) {
+  return hashString(`snowline-cycle:${cycle}`);
+}
+
+export function dayIndexForDate(isoDate) {
+  const [year, month, day] = String(isoDate).split("-").map(Number);
+  const [ey, em, ed] = EPOCH.split("-").map(Number);
+  const start = Date.UTC(ey, em - 1, ed);
+  const current = Date.UTC(year, month - 1, day);
+  return Math.round((current - start) / 86400000);
+}
+
+export function daysPerCycle(catalog = SONG_BANK, count = SONGS_PER_RUN) {
+  return Math.max(1, Math.floor(catalog.length / count));
+}
+
+export function cycleAndSlot(dayIndex, cycleLength) {
+  const length = Math.max(1, cycleLength);
+  const cycle = Math.floor(dayIndex / length);
+  const slot = dayIndex - cycle * length;
+  return { cycle, slot };
+}
+
 export function artistKey(artist) {
   return String(artist || "")
     .toLowerCase()
@@ -90,9 +113,50 @@ export function artistKey(artist) {
     .trim();
 }
 
+function avoidCycleBoundaryOverlap(deck, previousLastIds, count) {
+  const forbidden = new Set(previousLastIds);
+  const next = deck.slice();
+  const replacements = [];
+  for (let i = count; i < next.length; i += 1) {
+    if (!forbidden.has(next[i].id)) replacements.push(i);
+  }
+  let replacementIndex = 0;
+  for (let i = 0; i < count; i += 1) {
+    if (!forbidden.has(next[i].id)) continue;
+    const swapWith = replacements[replacementIndex];
+    replacementIndex += 1;
+    if (swapWith == null) break;
+    [next[i], next[swapWith]] = [next[swapWith], next[i]];
+  }
+  return next;
+}
+
+const cycleDeckCache = new Map();
+
+export function shuffledCycleDeck(cycle, catalog = SONG_BANK, count = SONGS_PER_RUN) {
+  const cacheKey = `${cycle}:${count}:${catalog.length}:${catalog[0]?.id || ""}:${catalog[catalog.length - 1]?.id || ""}`;
+  if (cycleDeckCache.has(cacheKey)) return cycleDeckCache.get(cacheKey);
+  const rng = mulberry32(cycleSeed(cycle));
+  let deck = shuffle(catalog, rng);
+  if (cycle > 0) {
+    const previous = shuffledCycleDeck(cycle - 1, catalog, count);
+    const cycleLength = daysPerCycle(catalog, count);
+    const previousLast = previous.slice((cycleLength - 1) * count, cycleLength * count);
+    deck = avoidCycleBoundaryOverlap(
+      deck,
+      previousLast.map((song) => song.id),
+      count,
+    );
+  }
+  cycleDeckCache.set(cacheKey, deck);
+  return deck;
+}
+
 export function pickDailySongs(isoDate, catalog = SONG_BANK, count = SONGS_PER_RUN) {
-  const rng = mulberry32(dailySeed(isoDate));
-  return pickUniqueArtistSongs(catalog, rng, count);
+  const cycleLength = daysPerCycle(catalog, count);
+  const { cycle, slot } = cycleAndSlot(dayIndexForDate(isoDate), cycleLength);
+  const deck = shuffledCycleDeck(cycle, catalog, count);
+  return deck.slice(slot * count, slot * count + count);
 }
 
 export function pickPracticeSongs(seed, catalog = SONG_BANK, count = SONGS_PER_RUN) {
