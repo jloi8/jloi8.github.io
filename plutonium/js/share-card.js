@@ -1,4 +1,4 @@
-import { DEEP_SPACE_SCORE, PLANETS, PLUTO_SCORE } from "./board.js?v=20261224a";
+import { DEEP_SPACE_SCORE, PLANETS, PLUTO_SCORE } from "./board.js?v=20261224b";
 import {
   ASTRO_PALETTE,
   ASTRO_ROWS,
@@ -6,9 +6,8 @@ import {
   ROCKET_ROWS,
   drawAstroSantaHat,
   drawPixelSprite,
-  drawRocketSantaHat,
-} from "./launchpad.js?v=20261224a";
-import { roundWasHit } from "./share.js?v=20261224a";
+} from "./launchpad.js?v=20261224b";
+import { roundWasHit } from "./share.js?v=20261224b";
 
 export const SHARE_CARD_WIDTH = 1080;
 export const SHARE_CARD_HEIGHT = 1920;
@@ -164,7 +163,6 @@ function drawRocket(ctx, x, y) {
       px(ctx, originX + c * scale, originY + r * scale, scale, scale, fill);
     }
   }
-  drawRocketSantaHat(ctx, originX, originY, scale);
   px(ctx, x - 6, originY + ROCKET_ROWS.length * scale, 12, 10, PALETTE.ivory);
   px(ctx, x - 10, originY + ROCKET_ROWS.length * scale + 10, 20, 10, PALETTE.gold);
   px(ctx, x - 8, originY + ROCKET_ROWS.length * scale + 20, 16, 8, "#ffe9a0");
@@ -226,7 +224,7 @@ export function renderShareCard(canvas, data = {}) {
   const dateLabel = data.dateLabel || "";
 
   drawStarfield(ctx);
-  drawShareAstronaut(ctx, 78, 52, 6);
+  drawShareAstronaut(ctx, 78, 68, 6);
   drawPixelText(ctx, "PLUTONIUM", SHARE_CARD_WIDTH / 2, 110, 52, PALETTE.gold);
   if (dateLabel) drawPixelText(ctx, dateLabel, SHARE_CARD_WIDTH / 2, 178, 18, PALETTE.muted);
   drawPixelText(ctx, rankTitle.toUpperCase(), SHARE_CARD_WIDTH / 2, 246, 26, PALETTE.mint);

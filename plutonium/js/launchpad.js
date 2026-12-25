@@ -1,4 +1,4 @@
-import { shouldWearSantaHat } from "./board.js?v=20261224a";
+import { shouldWearSantaHat } from "./board.js?v=20261224b";
 
 const OUTLINE = "#0e0929";
 
@@ -83,45 +83,41 @@ export const ASTRO_ROWS = [
 
 export const SANTA_HAT_PALETTE = {
   K: OUTLINE,
-  R: "#ff4d5a",
-  D: "#d63a48",
-  W: "#fff8e7",
+  R: "#ef4444",
+  D: "#b91c1c",
+  H: "#f87171",
+  W: "#f8fafc",
+  S: "#e2e8f0",
 };
 
-// Tilted cap; last two rows are the white trim that sits on the helmet.
+// Soft slouchy cap. Rows 6-7 are the plump fur brim; the pom-pom hangs off the drooped tip.
+export const ASTRO_SANTA_HAT_BRIM_ROW = 6;
 export const ASTRO_SANTA_HAT_ROWS = [
-  "..............WW..",
-  ".............WWWW.",
-  "............KRRRK.",
-  "...........KRRRDK.",
-  "..........KRRRRDK.",
-  ".........KRRRRRDK.",
-  "........KRRRRRRDK.",
-  ".......KWWWWWWWWWK",
-  ".......KKKKKKKKKKK",
+  "......KKKKK..........",
+  ".....KRRRRRK.........",
+  "....KRRHRRRRK........",
+  "....KRRRRRRRDK.......",
+  ".....KRRRRRRDDK......",
+  "......KRRRRRDDDK.....",
+  "..KWWWWWWWWWWKRRDDK..",
+  "..KSSWWWWWWSSKKRDK...",
+  "...............KWWK..",
+  "..............KWWWWK.",
+  "...............KWWK..",
+  "................KK...",
 ];
 
-// Smaller hat for the rocket nose / cockpit window.
-export const ROCKET_SANTA_HAT_ROWS = [
-  ".............WW..",
-  "............WWWW.",
-  "...........KRRRK.",
-  "..........KRRRDK.",
-  ".........KRRRRDK.",
-  "........KWWWWWWWK",
-  "........KKKKKKKKK",
-];
+function astroSantaHatOrigin(ox, oy, scale) {
+  return {
+    hatOx: ox,
+    hatOy: oy - ASTRO_SANTA_HAT_BRIM_ROW * scale,
+  };
+}
 
 export function astroSantaHatMarkup(ox, oy, scale) {
   if (!shouldWearSantaHat()) return "";
-  const hatOy = oy - (ASTRO_SANTA_HAT_ROWS.length - 2) * scale;
-  return `<g class="santa-hat" shape-rendering="crispEdges">${sprite(ASTRO_SANTA_HAT_ROWS, SANTA_HAT_PALETTE, ox - scale, hatOy, scale)}</g>`;
-}
-
-export function rocketSantaHatMarkup(ox, oy, scale) {
-  if (!shouldWearSantaHat()) return "";
-  const hatOy = oy - (ROCKET_SANTA_HAT_ROWS.length - 2) * scale;
-  return `<g class="santa-hat" shape-rendering="crispEdges">${sprite(ROCKET_SANTA_HAT_ROWS, SANTA_HAT_PALETTE, ox, hatOy, scale)}</g>`;
+  const { hatOx, hatOy } = astroSantaHatOrigin(ox, oy, scale);
+  return `<g class="santa-hat" shape-rendering="crispEdges">${sprite(ASTRO_SANTA_HAT_ROWS, SANTA_HAT_PALETTE, hatOx, hatOy, scale)}</g>`;
 }
 
 export function drawPixelSprite(ctx, rows, palette, ox, oy, scale) {
@@ -138,14 +134,8 @@ export function drawPixelSprite(ctx, rows, palette, ox, oy, scale) {
 
 export function drawAstroSantaHat(ctx, ox, oy, scale) {
   if (!shouldWearSantaHat()) return;
-  const hatOy = oy - (ASTRO_SANTA_HAT_ROWS.length - 2) * scale;
-  drawPixelSprite(ctx, ASTRO_SANTA_HAT_ROWS, SANTA_HAT_PALETTE, ox - scale, hatOy, scale);
-}
-
-export function drawRocketSantaHat(ctx, ox, oy, scale) {
-  if (!shouldWearSantaHat()) return;
-  const hatOy = oy - (ROCKET_SANTA_HAT_ROWS.length - 2) * scale;
-  drawPixelSprite(ctx, ROCKET_SANTA_HAT_ROWS, SANTA_HAT_PALETTE, ox, hatOy, scale);
+  const { hatOx, hatOy } = astroSantaHatOrigin(ox, oy, scale);
+  drawPixelSprite(ctx, ASTRO_SANTA_HAT_ROWS, SANTA_HAT_PALETTE, hatOx, hatOy, scale);
 }
 
 export const ROCKET_PALETTE = {
@@ -267,7 +257,6 @@ export function launchRocketMarkup() {
           ${rect(26, 108, 12, 8, "#ff6b5a")}
         </g>
         ${sprite(ROCKET_ROWS, ROCKET_PALETTE, 0, 0, 4)}
-        ${rocketSantaHatMarkup(0, 0, 4)}
       </svg>
     </div>`;
 }
@@ -283,7 +272,6 @@ export function ascentRocketMarkup() {
         ${rect(26, 108, 12, 8, "#ff6b5a")}
       </g>
       ${sprite(ROCKET_ROWS, ROCKET_PALETTE, 0, 0, 4)}
-      ${rocketSantaHatMarkup(0, 0, 4)}
     </svg>`;
 }
 
