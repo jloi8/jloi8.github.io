@@ -443,12 +443,13 @@ body[data-phase="launch"] #app {
 
 .challenge-banner {
   margin: 0;
-  max-width: 340px;
+  width: min(400px, 100%);
+  max-width: 400px;
   padding: 10px 12px;
   font-family: var(--hud);
-  font-size: 0.42rem;
+  font-size: 0.4rem;
   line-height: 1.55;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.02em;
   text-align: center;
   color: var(--ink);
   background: var(--gold);
