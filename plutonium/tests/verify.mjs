@@ -283,10 +283,11 @@ assert("July is outside Santa hat season", !isSantaHatSeason(new Date("2026-07-0
 assert("hat=1 overrides the calendar and forces the hat on", shouldWearSantaHat(new Date("2026-07-04T16:00:00.000Z"), "?hat=1") && santaHatOverride("?hat=1") === true);
 assert("hat=0 overrides the calendar and forces the hat off", !shouldWearSantaHat(new Date("2026-12-24T17:00:00.000Z"), "?hat=0") && santaHatOverride("hat=0") === false);
 assert("Santa hat helper uses New York calendar dates", /timeZone: "America\/New_York"/.test(boardSource) && /export function isSantaHatSeason/.test(boardSource) && /month === "12"/.test(boardSource));
-assert("index.html cache-busts CSS and JS", /href="\.\/css\/app\.css\?v=20261224a"/.test(htmlSource) && /src="\.\/js\/app\.js\?v=20261224a"/.test(htmlSource));
+assert("index.html cache-busts CSS and JS", /href="\.\/css\/app\.css\?v=20261224b"/.test(htmlSource) && /src="\.\/js\/app\.js\?v=20261224b"/.test(htmlSource));
 assert("launchpad and portrait astronauts can wear the Santa hat", /astroSantaHatMarkup/.test(launchpadSource) && /astroSantaHatMarkup/.test(planetsSource) && /santa-hat/.test(launchpadSource));
-assert("rocket sprites can wear the Santa hat", /rocketSantaHatMarkup/.test(launchpadSource) && /rocketSantaHatMarkup/.test(planetsSource) && /drawRocketSantaHat/.test(shareCardSource));
-assert("share card draws the chibi astronaut", /drawShareAstronaut/.test(shareCardSource) && /ASTRO_ROWS/.test(shareCardSource));
+assert("Santa hat is a slouchy brim with a side pom-pom", /#ef4444/.test(launchpadSource) && /#f8fafc/.test(launchpadSource) && /ASTRO_SANTA_HAT_BRIM_ROW/.test(launchpadSource) && /KWWWWWWWWWWK/.test(launchpadSource) && /KRRRRRDDDK/.test(launchpadSource) && /KWWWWK/.test(launchpadSource));
+assert("rocket sprites never wear a Santa hat", !/rocketSantaHatMarkup/.test(launchpadSource) && !/rocketSantaHatMarkup/.test(planetsSource) && !/drawRocketSantaHat/.test(shareCardSource) && !/ROCKET_SANTA_HAT_ROWS/.test(launchpadSource));
+assert("share card draws the chibi astronaut", /drawShareAstronaut/.test(shareCardSource) && /ASTRO_ROWS/.test(shareCardSource) && /drawAstroSantaHat/.test(shareCardSource));
 
 console.log("\n== Share wager squares ==");
 assert("share square count is one per 10 wagered points", [10, 20, 30, 40, 50, 60, 70, 80].every((wager) => shareSquareCount(wager) === wager / 10));
@@ -842,7 +843,7 @@ assert("Journey Log card spaces sections across the viewport", /\.flight-log \{[
 assert("flight log shows a portrait, rank, and journey strip", /flightPortrait/.test(appSource) && /rank-title/.test(appSource) && /class="journey"/.test(appSource) && /Orbital Stargazer/.test(boardSource));
 assert("Journey Log squares show wager numbers with green hits and coral misses", /row\.correct \? "hit" : "miss"/.test(appSource) && /\$\{wager\}<\/i>/.test(appSource) && /\.leg\.hit \{ background: #52e396/.test(cssSource) && /\.leg\.miss \{ background: #ff6b5a/.test(cssSource) && !/\.leg\.hit\.easy/.test(cssSource) && !/\.leg\.hit\.medium/.test(cssSource) && !/\.leg\.hit\.hard/.test(cssSource) && !/\.leg\.hit::after/.test(cssSource));
 assert("finale rank title sits without the blue kicker eyebrow", !/rank-kicker/.test(appSource) && !/rank-kicker/.test(cssSource) && !/Red dust trail/.test(appSource));
-assert("finale portrait pulls the astronaut and planet closer", /viewBox="0 0 148 80"/.test(planetsSource) && /transform="translate\(28 22\)"/.test(planetsSource) && /class="portrait-astro"/.test(planetsSource) && /planetArt\(planet, 96, 42, true\)/.test(planetsSource));
+assert("finale portrait pulls the astronaut and planet closer", /viewBox="0 0 148 80"/.test(planetsSource) && /transform="translate\(28 26\)"/.test(planetsSource) && /class="portrait-astro"/.test(planetsSource) && /planetArt\(planet, 96, 42, true\)/.test(planetsSource));
 assert("finale astronaut floats around the planet", /@keyframes portrait-float/.test(cssSource) && /\.portrait-astro[\s\S]*animation:\s*portrait-float/.test(cssSource) && /translate\(4px, -5px\) rotate\(4deg\)/.test(cssSource));
 assert("reduced motion freezes the finale astronaut float", /prefers-reduced-motion:\s*reduce[\s\S]*\.portrait-astro/.test(cssSource));
 
