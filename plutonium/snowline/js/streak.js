@@ -1,6 +1,7 @@
 import { nyToday } from "./game.js";
 
-export const STREAK_STORE_KEY = "lyric_drop_streak_v1";
+export const STREAK_STORE_KEY = "snowline_streak_v1";
+export const LEGACY_STREAK_STORE_KEY = "lyric_drop_streak_v1";
 
 export function nyYesterday(date = new Date()) {
   const today = typeof date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : nyToday(date);
@@ -17,9 +18,9 @@ export function emptyStreak() {
   return { currentStreak: 0, bestStreak: 0, lastCompletedDate: "" };
 }
 
-export function readStreak(storage = globalThis.localStorage) {
+function parseStreak(raw) {
   try {
-    const parsed = JSON.parse(storage?.getItem(STREAK_STORE_KEY) || "{}");
+    const parsed = JSON.parse(raw || "{}");
     return {
       currentStreak: Math.max(0, Number(parsed?.currentStreak) || 0),
       bestStreak: Math.max(0, Number(parsed?.bestStreak) || 0),
@@ -28,6 +29,17 @@ export function readStreak(storage = globalThis.localStorage) {
   } catch {
     return emptyStreak();
   }
+}
+
+export function readStreak(storage = globalThis.localStorage) {
+  const current = parseStreak(storage?.getItem(STREAK_STORE_KEY));
+  if (current.lastCompletedDate || current.currentStreak || current.bestStreak) return current;
+  const legacy = parseStreak(storage?.getItem(LEGACY_STREAK_STORE_KEY));
+  if (legacy.lastCompletedDate || legacy.currentStreak || legacy.bestStreak) {
+    writeStreak(legacy, storage);
+    return legacy;
+  }
+  return current;
 }
 
 export function writeStreak(next, storage = globalThis.localStorage) {
@@ -91,8 +103,8 @@ export function formatCountdown(ms) {
   return `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
 }
 
-export function nextDropLabel(now = new Date()) {
-  return `NEXT DROP IN ${formatCountdown(msUntilNextNyMidnight(now))}`;
+export function nextLineLabel(now = new Date()) {
+  return `NEXT LINE IN ${formatCountdown(msUntilNextNyMidnight(now))}`;
 }
 
 export function streakLine(streak = readStreak()) {

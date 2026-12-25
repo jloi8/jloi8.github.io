@@ -1,4 +1,4 @@
-const MUTE_KEY = "lyric-drop-muted";
+const MUTE_KEY = "snowline-muted";
 
 let ctx = null;
 let master = null;
@@ -112,22 +112,26 @@ function ensureContext() {
   return ctx;
 }
 
-export async function unlockAudio() {
+export function unlockAudio() {
   setPlaybackSession();
   const audio = ensureContext();
   try {
     const tag = ensureHtmlUnlock();
     tag.muted = true;
-    await tag.play().catch(() => {});
-    tag.pause();
-    tag.currentTime = 0;
-    tag.muted = false;
+    const playAttempt = tag.play();
+    if (playAttempt && typeof playAttempt.then === "function") {
+      playAttempt.then(() => {
+        tag.pause();
+        tag.currentTime = 0;
+        tag.muted = false;
+      }).catch(() => {});
+    }
   } catch {
     // Gesture unlock can fail before first tap.
   }
   if (audio && audio.state !== "running") {
     try {
-      await audio.resume();
+      audio.resume();
     } catch {
       // Resume may still be blocked.
     }

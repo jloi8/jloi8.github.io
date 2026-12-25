@@ -1,6 +1,6 @@
 import { rankForElevation } from "./game.js";
 
-export const SHARE_URL = "https://plutonium.day/lyric";
+export const SHARE_URL = "https://plutonium.day/snowline";
 export const SHARE_HIT = "🟩";
 export const SHARE_MID = "🟨";
 export const SHARE_LOW = "🟧";
@@ -24,5 +24,5 @@ export function shareRoundRow(index, round) {
 export function buildShareText({ number, elevation, rounds }) {
   const rank = rankForElevation(elevation);
   const rows = Array.from({ length: 5 }, (_, i) => shareRoundRow(i, rounds?.[i]));
-  return [`⛷️ Lyric Drop #${number} · ${elevation}/500m · ${rank.name}`, ...rows, SHARE_URL].join("\n");
+  return [`🎿 SNOWLINE #${number} · ${elevation}/500 · ${rank.name}`, ...rows, SHARE_URL].join("\n");
 }
