@@ -578,6 +578,61 @@ assert(
   ),
 );
 
+function fourDigitYears(text) {
+  return [...String(text || "").matchAll(/\b\d{4}\b/g)].map((match) => match[0]);
+}
+
+function yearTokens(text) {
+  return [...String(text || "").matchAll(/\b\d{3,4}\b/g)].map((match) => match[0]);
+}
+
+const elProps = PROPS.filter((item) => item.kind === "el");
+const abProps = PROPS.filter((item) => item.kind === "ab");
+assert("rewrote the full earlier/later bank", elProps.length >= 70, `got ${elProps.length}`);
+assert(
+  "zero el prompts contain more than one 4-digit year",
+  elProps.every((item) => fourDigitYears(item.prompt).length <= 1),
+  elProps
+    .filter((item) => fourDigitYears(item.prompt).length > 1)
+    .map((item) => `${item.id}: ${item.prompt}`)
+    .join(" | "),
+);
+assert(
+  "zero el prompts leak the true year from fact",
+  elProps.every((item) => {
+    const promptYears = new Set(yearTokens(item.prompt));
+    const benchmarkYears = new Set(fourDigitYears(item.prompt));
+    return yearTokens(item.fact).every((year) => benchmarkYears.has(year) || !promptYears.has(year));
+  }),
+  elProps
+    .filter((item) => {
+      const promptYears = new Set(yearTokens(item.prompt));
+      const benchmarkYears = new Set(fourDigitYears(item.prompt));
+      return yearTokens(item.fact).some((year) => !benchmarkYears.has(year) && promptYears.has(year));
+    })
+    .map((item) => `${item.id}: ${item.prompt}`)
+    .join(" | "),
+);
+assert(
+  "every el fact still states the true year for the reveal",
+  elProps.every((item) => yearTokens(item.fact).length > 0 || /century|1300s/i.test(item.fact)),
+  elProps.filter((item) => yearTokens(item.fact).length === 0 && !/century|1300s/i.test(item.fact)).map((item) => item.id).join(","),
+);
+assert(
+  "zero ab prompts leak the correct option text",
+  abProps.every((item) => {
+    const answer = item.answer === 0 ? item.a : item.b;
+    return !String(item.prompt).toLowerCase().includes(String(answer).toLowerCase());
+  }),
+  abProps
+    .filter((item) => {
+      const answer = item.answer === 0 ? item.a : item.b;
+      return String(item.prompt).toLowerCase().includes(String(answer).toLowerCase());
+    })
+    .map((item) => `${item.id}: ${item.prompt}`)
+    .join(" | "),
+);
+
 function isoFromUtcOffset(startIso, offsetDays) {
   const [year, month, day] = startIso.split("-").map(Number);
   return new Date(Date.UTC(year, month - 1, day + offsetDays)).toISOString().slice(0, 10);
