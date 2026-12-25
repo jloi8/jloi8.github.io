@@ -40,8 +40,12 @@ export function daysBetween(fromIso, toIso) {
   return Math.round((to - from) / 86400000);
 }
 
+export function parlayDayIndex(dateStr = nyToday()) {
+  return daysBetween(PARLAY_EPOCH, dateStr);
+}
+
 export function parlayNumber(dateStr = nyToday()) {
-  return daysBetween(PARLAY_EPOCH, dateStr) + 1;
+  return parlayDayIndex(dateStr) + 1;
 }
 
 export function formatNyDate(dateStr = nyToday()) {
@@ -97,8 +101,89 @@ export function buildParlay(seedInput) {
   return { seed, categories, legs, propIds: legs.map((leg) => leg.id) };
 }
 
+function floorDiv(n, d) {
+  return Math.floor(n / d);
+}
+
+function categorySetForDay(dayIndex) {
+  const cycle = floorDiv(dayIndex, 2);
+  const slot = dayIndex - cycle * 2;
+  const rng = mulberry32(hashString(`parlay-cats:${cycle}`));
+  const shuffled = shuffle(CATEGORIES, rng);
+  return slot === 0 ? shuffled.slice(0, 5) : shuffled.slice(5);
+}
+
+function categoriesForDay(dayIndex) {
+  const picked = categorySetForDay(dayIndex);
+  const orderRng = mulberry32(hashString(`parlay-cat-order:${dayIndex}`));
+  return shuffle(picked, orderRng);
+}
+
+function dayUsesCategory(dayIndex, category) {
+  return categorySetForDay(dayIndex).includes(category);
+}
+
+function categoryAppearanceIndex(category, dayIndex) {
+  if (dayIndex >= 0) {
+    let appearance = 0;
+    for (let day = 0; day < dayIndex; day += 1) {
+      if (dayUsesCategory(day, category)) appearance += 1;
+    }
+    return appearance;
+  }
+  let later = 0;
+  for (let day = dayIndex + 1; day < 0; day += 1) {
+    if (dayUsesCategory(day, category)) later += 1;
+  }
+  return -1 - later;
+}
+
+function rawCategoryDeck(category, cycle) {
+  const pool = propsByCategory(category);
+  const rng = mulberry32(hashString(`parlay-deck:${category}:${cycle}`));
+  return shuffle(pool, rng);
+}
+
+function applyBoundaryGuard(deck, previousLastId) {
+  if (deck.length < 2 || deck[0].id !== previousLastId) return deck;
+  let swapAt = 1;
+  while (swapAt < deck.length - 1 && deck[swapAt].id === previousLastId) swapAt += 1;
+  const guarded = deck.slice();
+  [guarded[0], guarded[swapAt]] = [guarded[swapAt], guarded[0]];
+  return guarded;
+}
+
+function guardedCategoryDeck(category, cycle) {
+  const start = Math.min(cycle, -1);
+  let deck = rawCategoryDeck(category, start);
+  for (let next = start + 1; next <= cycle; next += 1) {
+    deck = applyBoundaryGuard(rawCategoryDeck(category, next), deck[deck.length - 1].id);
+  }
+  return deck;
+}
+
+function propForCategoryOnDay(category, dayIndex) {
+  const poolSize = propsByCategory(category).length;
+  const appearance = categoryAppearanceIndex(category, dayIndex);
+  const cycle = floorDiv(appearance, poolSize);
+  const offset = appearance - cycle * poolSize;
+  return guardedCategoryDeck(category, cycle)[offset];
+}
+
 export function buildDailyParlay(dateStr = nyToday()) {
-  return { date: dateStr, number: parlayNumber(dateStr), ...buildParlay(dailySeed(dateStr)) };
+  const seed = dailySeed(dateStr);
+  const dayIndex = parlayDayIndex(dateStr);
+  const rng = mulberry32(seed);
+  const categories = categoriesForDay(dayIndex);
+  const legs = categories.map((category, index) => decorateLeg(propForCategoryOnDay(category, dayIndex), rng, index));
+  return {
+    date: dateStr,
+    number: parlayNumber(dateStr),
+    seed,
+    categories,
+    legs,
+    propIds: legs.map((leg) => leg.id),
+  };
 }
 
 export function buildPracticeParlay(token) {
