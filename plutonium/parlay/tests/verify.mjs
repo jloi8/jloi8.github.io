@@ -29,7 +29,15 @@ import {
   rankForPayout,
   rideIt,
   simulateHits,
+  simulateWhatIf,
+  slipLegs,
+  slipTeaserLine,
   startRun,
+  startWhatIf,
+  bustStamp,
+  bustLostLabel,
+  canPeekRemaining,
+  multiplierLabel,
 } from "../js/game.js";
 import {
   formatCountdown,
@@ -39,12 +47,24 @@ import {
   emptyStreak,
 } from "../js/streak.js";
 import { SHARE_URL, buildShareText, shareLegSquares } from "../js/share.js";
-import { SHARE_CARD_FOOTER, SHARE_CARD_HEIGHT, SHARE_CARD_WIDTH } from "../js/share-card.js";
+import { SHARE_CARD_FOOTER, SHARE_CARD_HEIGHT, SHARE_CARD_WIDTH, shareCardHasPuzzleNumber } from "../js/share-card.js";
+import {
+  PLUTONIUM_STORE_KEY,
+  PLUTONIUM_STREAK_KEY,
+  PARLAY_DAILY_KEY,
+  PARLAY_STREAK_KEY,
+  studioFooterGames,
+  studioFooterHtml,
+  plutoniumCompletedToday,
+  parlayCompletedToday,
+} from "../js/studio.js";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const htmlSource = readFileSync(join(root, "index.html"), "utf8");
 const cssSource = readFileSync(join(root, "css/app.css"), "utf8");
 const appSource = readFileSync(join(root, "js/app.js"), "utf8");
+const shareCardSource = readFileSync(join(root, "js/share-card.js"), "utf8");
+const studioSource = readFileSync(join(root, "js/studio.js"), "utf8");
 
 let failed = 0;
 let passed = 0;
@@ -224,14 +244,14 @@ assert("NY midnight lands on the next NY date", nyToday(new Date(nextNyMidnightM
 const shareCash = buildShareText(cash3);
 assert("cash-out share text is spoiler-free", shareCash.includes("Cashed Out $750") && shareCash.includes("Frontier Gambler") && !shareCash.includes(parlay.legs[0].prompt));
 assert("share text includes the public URL", shareCash.includes(SHARE_URL));
-assert("share squares include all five multipliers", ["1.5×", "2×", "2.5×", "3×", "4×"].every((label) => shareLegSquares(cash3).includes(label)));
+assert("share squares include all five multipliers", ["1.5×", "2.0×", "2.5×", "3.0×", "4.0×"].every((label) => shareLegSquares(cash3).includes(label)));
 const shareBust = buildShareText(bust5);
 assert("bust share text records the lost pot", shareBust.includes("Busted on Leg 5") && shareBust.includes("$2,250"));
 
 assert("share card is 9:16", SHARE_CARD_WIDTH === 1080 && SHARE_CARD_HEIGHT === 1920);
 assert("share card footer has no puzzle number", SHARE_CARD_FOOTER === "plutonium.day/parlay");
 
-assert("index uses cache-bust query", htmlSource.includes("app.css?v=20261225a") && htmlSource.includes("app.js?v=20261225a"));
+assert("index uses cache-bust query", htmlSource.includes("app.css?v=20261225b") && htmlSource.includes("app.js?v=20261225b"));
 assert("OG tags point at plutonium.day/parlay", htmlSource.includes("https://plutonium.day/parlay") && htmlSource.includes("og-image.png"));
 assert("Twitter card tags are present", htmlSource.includes("twitter:card") && htmlSource.includes("summary_large_image"));
 assert("viewport uses dvh-friendly mobile meta", htmlSource.includes("viewport-fit=cover"));
@@ -248,6 +268,73 @@ assert("og-image.png exists", og.exists && og.png, JSON.stringify(og));
 assert("og-image.png is 1200x630", og.width === 1200 && og.height === 630, `${og.width}x${og.height}`);
 
 assert("LEG_COUNT is 5", LEG_COUNT === 5);
+
+const teaserRun = createRun({ mode: "daily", date: day, number: 1, parlay });
+const teaser = slipTeaserLine(teaserRun);
+assert("upfront slip teaser lists all five legs", slipLegs(teaserRun).length === 5);
+assert(
+  "upfront slip teaser shows categories and one-decimal multipliers",
+  parlay.legs.every((leg, index) => teaser.includes(`L${index + 1} ${multiplierLabel(MULTIPLIERS[index])} ${leg.category}`)),
+  teaser,
+);
+assert("slip teaser uses the compact middot ladder", teaser.includes(" · ") && teaser.startsWith("L1 1.5×"));
+assert("launch and live play render the 5-leg slip", appSource.includes("slipHtml(run)") && appSource.includes("slip-teaser") && cssSource.includes(".slip-teaser"));
+
+const liveHit = startRun(createRun({ mode: "daily", date: day, number: 1, parlay }));
+const afterHit = answerLeg(liveHit, currentLeg(liveHit).answer);
+assert("hit updates the slip with a check mark", slipLegs(afterHit)[0].mark === "✅" && slipLegs(afterHit)[0].status === "hit");
+assert("cash-out marks the locked leg with a money bag", slipLegs(cash3)[2].mark === "💰" && slipLegs(cash3)[2].status === "cash");
+assert("later legs stay blank after a cash-out", slipLegs(cash3)[3].mark === "" && slipLegs(cash3)[4].status === "ahead");
+assert("bust marks the missed leg with a skull", slipLegs(bust5)[4].mark === "💀" && slipLegs(bust5)[4].status === "bust");
+
+assert("cash-out after leg 3 can peek remaining legs", canPeekRemaining(cash3) && startWhatIf(cash3)?.legIndex === 3);
+assert("a sweep cannot peek remaining legs", !canPeekRemaining(sweep));
+assert("a bust cannot peek remaining legs", !canPeekRemaining(bust5));
+const lockedPayout = cash3.payout;
+const smart = simulateWhatIf(cash3, [false]);
+assert("what-if peek does not change the locked payout", smart.payout === lockedPayout && cash3.payout === 750);
+assert("what-if bust stamps SMART CALL", smart.verdict === "SMART CALL — Would've busted on Leg 4!", smart.verdict);
+const greedy = simulateWhatIf(cash3, [true, true]);
+assert("what-if sweep stamps LEFT ON THE TABLE", greedy.verdict === "LEFT $8,250 ON THE TABLE!", greedy.verdict);
+assert("what-if peek UI is on the cash-out scorecard", appSource.includes("PEEK REMAINING LEGS") && appSource.includes("SEE WHAT WOULD'VE HAPPENED") && appSource.includes("whatIfVerdict"));
+
+assert("leg 5 bust stamp is iconic", bustStamp(bust5) === "💀 BUSTED ON LEG 5");
+assert("leg 5 bust records the peak pot lost", bustLostLabel(bust5) === "-$2,250");
+assert("results screen renders the bust stamp", appSource.includes("bust-stamp") && appSource.includes("bustStamp(run)"));
+assert("share card draws the leg 5 bust stamp", shareCardSource.includes("bustStamp(run)") && shareCardSource.includes("bustLostLabel(run)"));
+assert("share card is a saloon ticket with cowboy and ticket ladder", shareCardSource.includes("SALOON PARLAY") && shareCardSource.includes("COWBOY_ROWS") && shareCardSource.includes("slipLegs"));
+assert("share card footer has no puzzle number", SHARE_CARD_FOOTER === "plutonium.day/parlay" && !shareCardHasPuzzleNumber(SHARE_CARD_FOOTER) && !shareCardSource.includes("Parlay #"));
+
+assert("Plutonium daily store key matches make-it-to-pluto-v1", PLUTONIUM_STORE_KEY === "make-it-to-pluto-v1");
+assert("Plutonium streak key matches plutonium_streak_v1", PLUTONIUM_STREAK_KEY === "plutonium_streak_v1");
+const studioStore = memoryStorage({
+  [PLUTONIUM_STREAK_KEY]: JSON.stringify({ lastCompletedDate: "2026-12-25" }),
+  [PARLAY_DAILY_KEY]: JSON.stringify({ date: "2026-12-25", completed: true }),
+});
+assert("Plutonium checkmark uses today's NY streak date", plutoniumCompletedToday("2026-12-25", studioStore));
+assert("Parlay checkmark uses today's completed daily", parlayCompletedToday("2026-12-25", studioStore));
+const plutoniumStoreOnly = memoryStorage({
+  [PLUTONIUM_STORE_KEY]: JSON.stringify({ dailyResult: { date: "2026-12-25", score: 120 } }),
+});
+assert("Plutonium checkmark also reads the dailyResult store", plutoniumCompletedToday("2026-12-25", plutoniumStoreOnly));
+assert("yesterday's Plutonium finish does not earn today's check", !plutoniumCompletedToday("2026-12-26", studioStore));
+const footer = studioFooterGames("2026-12-25", studioStore);
+assert("studio footer lists Plutonium, Lyric Drop, and Parlay", footer.map((game) => game.href).join() === "/,/lyric/,/parlay/");
+assert("studio footer checkmarks completed games", footer.find((game) => game.id === "plutonium").done && footer.find((game) => game.id === "parlay").done && !footer.find((game) => game.id === "lyric").done);
+const lyricStore = memoryStorage({
+  lyric_drop_streak_v1: JSON.stringify({ lastCompletedDate: "2026-12-25" }),
+});
+assert("Lyric Drop checkmark uses today's NY streak date", studioFooterGames("2026-12-25", lyricStore).find((game) => game.id === "lyric").done);
+assert("studio footer markup includes More on plutonium.day", studioFooterHtml("2026-12-25", studioStore).includes("More on plutonium.day") && studioFooterHtml("2026-12-25", studioStore).includes("✓"));
+assert("results render the studio cross-link footer", appSource.includes("studioFooterHtml") && cssSource.includes(".studio-footer"));
+assert("studio helper documents Plutonium keys", studioSource.includes("make-it-to-pluto-v1") && studioSource.includes("plutonium_streak_v1"));
+
+assert("CSS uses 2px pixel borders and hard shadows", cssSource.includes("border: 2px solid") && cssSource.includes("box-shadow: 3px 3px 0") && cssSource.includes("Press Start 2P"));
+assert("desktop app shell stays borderless and centered", /#app \{[\s\S]*border:\s*0/.test(cssSource) && /#app \{[\s\S]*box-shadow:\s*none/.test(cssSource) && cssSource.includes("--app-col: min(430px, 100%)"));
+assert("header controls share one pixel height", /--header-btn-h:\s*30px/.test(cssSource) && /\.top-actions \.chip-btn \{[\s\S]*height:\s*var\(--header-btn-h\)/.test(cssSource));
+assert("sound and help buttons are identical squares", /\.info-btn,\s*\.mute-btn \{[\s\S]*width:\s*var\(--header-btn-h\)/.test(cssSource) && /\.info-btn,\s*\.mute-btn \{[\s\S]*height:\s*var\(--header-btn-h\)/.test(cssSource));
+assert("status line stays a single uncluttered HUD row", cssSource.includes(".status-line") && cssSource.includes("white-space: nowrap") && htmlSource.includes('id="status-line"'));
+assert("cowboy sprite appears on launch, play, and scorecard", appSource.includes("cowboySvg(5)") && appSource.includes("cowboySvg(3)") && appSource.includes("cowboySvg(4)"));
 
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed) process.exit(1);

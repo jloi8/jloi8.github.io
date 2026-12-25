@@ -4,8 +4,13 @@ import {
   MULTIPLIERS,
   STARTING_STAKE,
   answerLeg,
+  answerWhatIf,
+  bustLostLabel,
+  bustStamp,
+  canPeekRemaining,
   cashOut,
   continueAfterReveal,
+  continueWhatIf,
   createRun,
   currentLeg,
   formatGold,
@@ -13,7 +18,12 @@ import {
   rankForPayout,
   resultHeadline,
   rideIt,
+  slipLegs,
+  slipTeaserLine,
   startRun,
+  startWhatIf,
+  whatIfCurrentLeg,
+  whatIfVerdict,
 } from "./game.js";
 import {
   addBankroll,
@@ -23,6 +33,7 @@ import {
   recordDailyCompletion,
   streakLine,
 } from "./streak.js";
+import { studioFooterHtml } from "./studio.js";
 import { buildShareText } from "./share.js";
 import { SHARE_CARD_FILENAME, canvasToBlob, renderShareCard } from "./share-card.js";
 import {
@@ -69,6 +80,7 @@ const state = {
   mode: "daily",
   date: nyToday(),
   run: null,
+  whatIf: null,
   practiceToken: 1,
   ftueStep: 0,
   ftueActive: false,
@@ -131,11 +143,14 @@ function setPhase(phase) {
 }
 
 function statusText(run) {
+  if (state.whatIf?.active) {
+    return `WHAT IF · PAYOUT LOCKED ${formatGold(run.payout)}`;
+  }
   if (!run || run.phase === "launch") {
     return state.mode === "practice" ? "PRACTICE · $100 STAKE" : `PARLAY #${parlayNumber(state.date)} · $100 STAKE`;
   }
   if (run.phase === "results") {
-    return run.busted ? `BUST · ${formatGold(0)}` : `PAID ${formatGold(run.payout)}`;
+    return run.busted ? `${bustStamp(run)} · ${bustLostLabel(run)}` : `PAID ${formatGold(run.payout)}`;
   }
   if (run.phase === "standoff") {
     return `POT ${formatGold(run.pot)} · STANDOFF · NEXT ${MULTIPLIERS[run.legIndex + 1]}×`;
@@ -165,6 +180,39 @@ function restoreOrCreateDaily() {
   return freshDailyRun();
 }
 
+function whatIfDisplayRun() {
+  const extra = state.whatIf?.hits || [];
+  return {
+    ...state.run,
+    cashIndex: Number.isInteger(state.run.cashIndex) ? state.run.cashIndex : state.run.hits.length - 1,
+    hits: [...state.run.hits, ...extra],
+  };
+}
+
+function slipHtml(run, liveIndex = null) {
+  const legs = slipLegs(run);
+  const rows = legs
+    .map((leg) => {
+      const live = liveIndex === leg.index ? " live" : "";
+      return `<li class="slip-row ${leg.status}${live}"><span>${leg.label}</span><span>${leg.multiplier}</span><span>${leg.category}</span><span>${leg.mark}</span></li>`;
+    })
+    .join("");
+  return `
+    <aside class="slip-teaser" id="slip-teaser" aria-label="Five-leg betting slip">
+      <p class="slip-kicker">Saloon slip · 5 legs</p>
+      <p class="slip-line" id="slip-line">${slipTeaserLine(run)}</p>
+      <ol class="slip-ladder">${rows}</ol>
+    </aside>
+  `;
+}
+
+function liveSlipIndex(run) {
+  if (!run || run.completed) return null;
+  if (run.phase === "leg" || run.phase === "reveal") return run.legIndex;
+  if (run.phase === "standoff") return run.legIndex + 1;
+  return null;
+}
+
 function renderLaunch() {
   const run = state.run;
   const dateLabel = state.mode === "practice" ? "Unlimited practice" : formatNyDate(state.date);
@@ -174,7 +222,8 @@ function renderLaunch() {
       <p class="launch-kicker">High Noon · Press Your Luck</p>
       <h1 class="launch-title">PARLAY</h1>
       <p class="launch-date">${dateLabel}</p>
-      <div class="launch-scene">${cowboySvg(6)}</div>
+      <div class="launch-scene">${cowboySvg(5)}</div>
+      ${slipHtml(run)}
       <p class="launch-copy">Five saloon props. One gold stake.<br />Cash out, or ride the whole pot.</p>
       <button class="deal-btn" id="deal-btn" type="button">${resume ? "BACK TO THE TABLE" : "DEAL ME IN"}</button>
     </section>
@@ -187,6 +236,8 @@ function renderLeg() {
   const leg = currentLeg(run);
   els.stage.innerHTML = `
     <section class="leg-card">
+      ${slipHtml(run, liveSlipIndex(run))}
+      <div class="cowboy-mini">${cowboySvg(3)}</div>
       <p class="leg-kicker">${leg.category} · ${leg.typeLabel}</p>
       <p class="leg-mult">${MULTIPLIERS[run.legIndex]}× TO ${formatGold(Math.round(run.pot * MULTIPLIERS[run.legIndex]))}</p>
       <div class="prop-card" id="prop-card">
@@ -209,6 +260,8 @@ function renderReveal() {
   const hit = run.lastHit;
   els.stage.innerHTML = `
     <section class="leg-card reveal-card ${hit ? "is-hit" : "is-bust"}">
+      ${slipHtml(run, liveSlipIndex(run))}
+      <div class="cowboy-mini">${cowboySvg(3)}</div>
       <p class="leg-kicker">${hit ? "HIT" : "BUST"} · ${leg.category}</p>
       <div class="prop-card flipping" id="prop-card">
         <p class="prop-prompt">${hit ? "THE POT GROWS" : "THE CYLINDER CLICKS"}</p>
@@ -225,6 +278,7 @@ function renderStandoff() {
   const preview = previewNext(state.run);
   els.stage.innerHTML = `
     <section class="standoff-card">
+      ${slipHtml(state.run, liveSlipIndex(state.run))}
       <p class="leg-kicker">THE STANDOFF</p>
       <div class="cowboy-mini">${cowboySvg(4)}</div>
       <p class="standoff-pot">POT ${formatGold(preview.currentPot)}</p>
@@ -242,13 +296,58 @@ function renderStandoff() {
   document.getElementById("ride-btn").addEventListener("click", onRide);
 }
 
-function ladderHtml(run) {
-  return MULTIPLIERS.map((mult, index) => {
-    const hit = run.hits[index];
-    const cls = hit === true ? "hit" : hit === false ? "bust" : "ahead";
-    const mark = hit === true ? (run.cashedOut && index === run.hits.length - 1 ? "CASH" : "HIT") : hit === false ? "BUST" : "—";
-    return `<li class="ladder-row ${cls}"><span>LEG ${index + 1}</span><span>${mult}×</span><span>${mark}</span></li>`;
-  }).reverse().join("");
+function renderWhatIf() {
+  const run = state.run;
+  const whatIf = state.whatIf;
+  if (whatIf.phase === "done") {
+    els.stage.innerHTML = `
+      <section class="whatif-card">
+        ${slipHtml(whatIfDisplayRun())}
+        <p class="whatif-kicker">What if peek</p>
+        <div class="cowboy-mini">${cowboySvg(4)}</div>
+        <p class="whatif-verdict" id="whatif-verdict">${whatIfVerdict(run, whatIf)}</p>
+        <p class="whatif-copy">Locked payout stays ${formatGold(run.payout)}.</p>
+        <button class="deal-btn" id="whatif-back" type="button">BACK TO SCORECARD</button>
+      </section>
+    `;
+    document.getElementById("whatif-back").addEventListener("click", closeWhatIf);
+    return;
+  }
+  const leg = whatIfCurrentLeg(run, whatIf);
+  if (whatIf.phase === "reveal") {
+    const hit = whatIf.lastHit;
+    els.stage.innerHTML = `
+      <section class="whatif-card reveal-card ${hit ? "is-hit" : "is-bust"}">
+        ${slipHtml(whatIfDisplayRun())}
+        <p class="whatif-kicker">WHAT IF · ${hit ? "HIT" : "BUST"}</p>
+        <div class="prop-card flipping">
+          <p class="prop-prompt">${hit ? "THE POT WOULD GROW" : "THE CYLINDER CLICKS"}</p>
+          <p class="prop-fact">${leg.fact}</p>
+        </div>
+        <button class="deal-btn" id="whatif-continue" type="button">${hit && whatIf.legIndex < 4 ? "NEXT WHAT-IF LEG" : "STAMP THE VERDICT"}</button>
+      </section>
+    `;
+    document.getElementById("whatif-continue").addEventListener("click", onWhatIfContinue);
+    return;
+  }
+  els.stage.innerHTML = `
+    <section class="whatif-card">
+      ${slipHtml(run, whatIf.legIndex)}
+      <p class="whatif-kicker">PEEK · LEG ${whatIf.legIndex + 1} · PAYOUT LOCKED</p>
+      <div class="cowboy-mini">${cowboySvg(3)}</div>
+      <p class="leg-kicker">${leg.category} · ${leg.typeLabel}</p>
+      <div class="prop-card">
+        <p class="prop-prompt">${leg.prompt}</p>
+      </div>
+      <div class="bet-row">
+        <button class="bet-btn" data-choice="0" type="button">${leg.options[0]}</button>
+        <button class="bet-btn" data-choice="1" type="button">${leg.options[1]}</button>
+      </div>
+    </section>
+  `;
+  els.stage.querySelectorAll(".bet-btn").forEach((btn) => {
+    btn.addEventListener("click", () => onWhatIfPick(Number(btn.dataset.choice)));
+  });
 }
 
 function renderResults() {
@@ -256,25 +355,36 @@ function renderResults() {
   const rank = rankForPayout(run.payout).title;
   const streak = readStreak();
   const bankroll = readBankroll();
+  const peek = canPeekRemaining(run)
+    ? `<button class="peek-btn" id="peek-btn" type="button">PEEK REMAINING LEGS</button>
+       <button class="text-btn" id="peek-alt-btn" type="button">SEE WHAT WOULD'VE HAPPENED</button>`
+    : "";
+  const bustBlock = run.busted
+    ? `<p class="bust-stamp" id="bust-stamp">${bustStamp(run)}</p><p class="bust-lost" id="bust-lost">${bustLostLabel(run)}</p>`
+    : `<h2 class="wanted-title">${resultHeadline(run)}</h2>`;
   els.stage.innerHTML = `
     <section class="wanted-card ${run.busted ? "is-bust" : "is-win"}">
-      <p class="wanted-kicker">WANTED POSTER</p>
+      <p class="wanted-kicker">SALOON TICKET</p>
       <div class="cowboy-mini">${cowboySvg(4)}</div>
-      <h2 class="wanted-title">${resultHeadline(run)}</h2>
+      ${bustBlock}
       <p class="wanted-rank">${rank}</p>
-      <ol class="ladder">${ladderHtml(run)}</ol>
+      ${slipHtml(run)}
+      ${peek}
       <p class="wanted-meta">${streakLine(streak)} · BANK ${formatGold(bankroll)}</p>
       <p class="countdown" id="countdown">${state.mode === "daily" ? nextParlayLabel() : "PRACTICE NEVER CLOSES"}</p>
       <div class="share-row">
         <button class="deal-btn" id="copy-btn" type="button">COPY SHARE</button>
-        <button class="ride-btn" id="card-btn" type="button">SAVE POSTER</button>
+        <button class="ride-btn" id="card-btn" type="button">SAVE TICKET</button>
       </div>
       ${state.mode === "practice" ? `<button class="text-btn" id="again-btn" type="button">DEAL ANOTHER</button>` : ""}
+      ${studioFooterHtml(state.mode === "daily" ? state.date : nyToday())}
     </section>
   `;
   document.getElementById("copy-btn").addEventListener("click", onCopyShare);
   document.getElementById("card-btn").addEventListener("click", onSaveCard);
   document.getElementById("again-btn")?.addEventListener("click", startPractice);
+  document.getElementById("peek-btn")?.addEventListener("click", onPeek);
+  document.getElementById("peek-alt-btn")?.addEventListener("click", onPeek);
   startCountdown();
 }
 
@@ -291,12 +401,13 @@ function startCountdown() {
 
 function render() {
   const run = state.run;
-  const phase = run?.phase || "launch";
+  const phase = state.whatIf?.active ? "whatif" : run?.phase || "launch";
   setPhase(phase);
   els.status.textContent = statusText(run);
   els.practiceBtn.textContent = state.mode === "practice" ? "TODAY" : "PRACTICE";
   syncMuteUi();
-  if (phase === "launch") renderLaunch();
+  if (state.whatIf?.active) renderWhatIf();
+  else if (phase === "launch") renderLaunch();
   else if (phase === "leg") renderLeg();
   else if (phase === "reveal") renderReveal();
   else if (phase === "standoff") renderStandoff();
@@ -307,6 +418,7 @@ function render() {
 function onDeal() {
   unlockAudio();
   sfxClick();
+  state.whatIf = null;
   if (state.run.completed) {
     render();
     return;
@@ -355,6 +467,33 @@ function onRide() {
   render();
 }
 
+function onPeek() {
+  sfxClick();
+  state.whatIf = startWhatIf(state.run);
+  render();
+}
+
+function onWhatIfPick(choice) {
+  if (!state.whatIf || state.whatIf.phase !== "leg") return;
+  sfxFlip();
+  state.whatIf = answerWhatIf(state.run, state.whatIf, choice);
+  render();
+}
+
+function onWhatIfContinue() {
+  sfxClick();
+  state.whatIf = continueWhatIf(state.run, state.whatIf);
+  if (state.whatIf?.done && state.whatIf.bustedAt) sfxBust();
+  else if (state.whatIf?.done) sfxCoin();
+  render();
+}
+
+function closeWhatIf() {
+  sfxClick();
+  state.whatIf = null;
+  render();
+}
+
 function settleRun() {
   if (state.run.mode !== "daily") return;
   recordDailyCompletion({ mode: "daily", todayNY: state.date });
@@ -398,12 +537,13 @@ async function onSaveCard() {
   a.download = SHARE_CARD_FILENAME;
   a.click();
   URL.revokeObjectURL(url);
-  toast("Wanted poster saved");
+  toast("Saloon ticket saved");
 }
 
 function startPractice() {
   state.mode = "practice";
   state.practiceToken += 1;
+  state.whatIf = null;
   const parlay = buildPracticeParlay(`p${state.practiceToken}-${Date.now()}`);
   state.run = startRun(createRun({ mode: "practice", date: "practice", number: 0, parlay }));
   hideSheets();
@@ -413,6 +553,7 @@ function startPractice() {
 function goDaily() {
   state.mode = "daily";
   state.date = nyToday();
+  state.whatIf = null;
   state.run = restoreOrCreateDaily();
   hideSheets();
   render();
@@ -438,7 +579,7 @@ const FTUE_STEPS = [
 ];
 
 function maybeStartFtue() {
-  if (ftueDone() || state.mode !== "daily") {
+  if (ftueDone() || state.mode !== "daily" || state.whatIf?.active) {
     hideFtue();
     return;
   }
@@ -530,6 +671,8 @@ window.PARLAY = {
   getState: () => state,
   buildShareText,
   renderShareCard: () => renderShareCard(els.shareCanvas, state.run),
+  slipTeaserLine: () => slipTeaserLine(state.run),
+  studioFooterHtml,
 };
 
 boot();

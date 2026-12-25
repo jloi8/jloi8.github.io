@@ -8,10 +8,11 @@ export const SHARE_AHEAD = "⬜";
 
 export function shareLegSquares(run) {
   return MULTIPLIERS.map((mult, index) => {
-    const label = mult === 2 || mult === 3 || mult === 4 ? `${mult}×` : `${mult}×`;
+    const label = `${Number(mult).toFixed(1)}×`;
     const hit = run?.hits?.[index];
     if (hit === true) {
-      const cashedHere = run.cashedOut && index === run.hits.length - 1;
+      const cashAt = Number.isInteger(run.cashIndex) && run.cashIndex >= 0 ? run.cashIndex : run.hits.length - 1;
+    const cashedHere = run.cashedOut && index === cashAt;
       return `${cashedHere ? SHARE_CASHOUT : SHARE_HIT}${label}`;
     }
     if (hit === false) return `${SHARE_BUST}${label}`;
