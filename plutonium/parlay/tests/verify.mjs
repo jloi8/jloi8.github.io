@@ -37,7 +37,11 @@ import {
   bustStamp,
   bustLostLabel,
   canPeekRemaining,
+  canReorderLegs,
   multiplierLabel,
+  moveLeg,
+  rideRiskCopy,
+  hydrateRun,
 } from "../js/game.js";
 import {
   formatCountdown,
@@ -47,6 +51,16 @@ import {
   emptyStreak,
 } from "../js/streak.js";
 import { SHARE_URL, buildShareText, shareLegSquares } from "../js/share.js";
+import {
+  GAME_ID,
+  betterThanPercent,
+  clampScore,
+  groupBucketsByPayout,
+  loadDailyStats,
+  normalizeDailyStats,
+  percentileHeadline,
+  shareTopLine,
+} from "../js/api.js";
 import { SHARE_CARD_FOOTER, SHARE_CARD_HEIGHT, SHARE_CARD_WIDTH, shareCardHasPuzzleNumber } from "../js/share-card.js";
 import {
   PLUTONIUM_STORE_KEY,
@@ -65,6 +79,8 @@ const cssSource = readFileSync(join(root, "css/app.css"), "utf8");
 const appSource = readFileSync(join(root, "js/app.js"), "utf8");
 const shareCardSource = readFileSync(join(root, "js/share-card.js"), "utf8");
 const studioSource = readFileSync(join(root, "js/studio.js"), "utf8");
+const apiSource = readFileSync(join(root, "js/api.js"), "utf8");
+const shareSource = readFileSync(join(root, "js/share.js"), "utf8");
 
 let failed = 0;
 let passed = 0;
@@ -194,12 +210,12 @@ assert("startRun opens leg 1", run.phase === "leg" && run.legIndex === 0 && run.
 
 const first = currentLeg(run);
 run = answerLeg(run, first.answer);
-assert("hit reveal keeps the grown pot", run.phase === "reveal" && run.lastHit === true && run.pot === 150);
-run = continueAfterReveal(run);
-assert("hit on leg 1 opens the standoff", run.phase === "standoff");
+assert("hit on leg 1 opens the combined standoff", run.phase === "standoff" && run.lastHit === true && run.pot === 150);
+assert("legacy hit reveal hydrates into the standoff", hydrateRun({ ...run, phase: "reveal" }).phase === "standoff");
 const preview = previewNext(run);
 assert("standoff preview hides the question", preview && preview.category && preview.typeLabel && preview.multiplier === 2 && !preview.prompt);
 assert("standoff preview shows next pot", preview.nextPot === 300);
+assert("ride copy names the dollar swing", rideRiskCopy(preview) === `RISK $150 ON ${preview.category.toUpperCase()} TO WIN $300`);
 
 const cashed = cashOut(run);
 assert("cash out after leg 1 locks $150", cashed.completed && cashed.cashedOut && cashed.payout === 150 && cashed.phase === "results");
@@ -251,7 +267,7 @@ assert("bust share text records the lost pot", shareBust.includes("Busted on Leg
 assert("share card is 9:16", SHARE_CARD_WIDTH === 1080 && SHARE_CARD_HEIGHT === 1920);
 assert("share card footer has no puzzle number", SHARE_CARD_FOOTER === "plutonium.day/parlay");
 
-assert("index uses cache-bust query", htmlSource.includes("app.css?v=20261225b") && htmlSource.includes("app.js?v=20261225b"));
+assert("index uses cache-bust query", htmlSource.includes("app.css?v=20261225c") && htmlSource.includes("app.js?v=20261225c"));
 assert("OG tags point at plutonium.day/parlay", htmlSource.includes("https://plutonium.day/parlay") && htmlSource.includes("og-image.png"));
 assert("Twitter card tags are present", htmlSource.includes("twitter:card") && htmlSource.includes("summary_large_image"));
 assert("viewport uses dvh-friendly mobile meta", htmlSource.includes("viewport-fit=cover"));
@@ -293,9 +309,9 @@ assert("a bust cannot peek remaining legs", !canPeekRemaining(bust5));
 const lockedPayout = cash3.payout;
 const smart = simulateWhatIf(cash3, [false]);
 assert("what-if peek does not change the locked payout", smart.payout === lockedPayout && cash3.payout === 750);
-assert("what-if bust stamps SMART CALL", smart.verdict === "SMART CALL — Would've busted on Leg 4!", smart.verdict);
+assert("what-if bust stamps a dodged bust", smart.verdict === "Dodged a Leg 4 bust", smart.verdict);
 const greedy = simulateWhatIf(cash3, [true, true]);
-assert("what-if sweep stamps LEFT ON THE TABLE", greedy.verdict === "LEFT $8,250 ON THE TABLE!", greedy.verdict);
+assert("what-if sweep stamps money left on the table", greedy.verdict === "Left $8,250 on the table", greedy.verdict);
 assert("what-if peek UI is on the cash-out scorecard", appSource.includes("PEEK REMAINING LEGS") && appSource.includes("SEE WHAT WOULD'VE HAPPENED") && appSource.includes("whatIfVerdict"));
 
 assert("leg 5 bust stamp is iconic", bustStamp(bust5) === "💀 BUSTED ON LEG 5");
@@ -319,12 +335,15 @@ const plutoniumStoreOnly = memoryStorage({
 assert("Plutonium checkmark also reads the dailyResult store", plutoniumCompletedToday("2026-12-25", plutoniumStoreOnly));
 assert("yesterday's Plutonium finish does not earn today's check", !plutoniumCompletedToday("2026-12-26", studioStore));
 const footer = studioFooterGames("2026-12-25", studioStore);
-assert("studio footer lists Plutonium, Lyric Drop, and Parlay", footer.map((game) => game.href).join() === "/,/lyric/,/parlay/");
-assert("studio footer checkmarks completed games", footer.find((game) => game.id === "plutonium").done && footer.find((game) => game.id === "parlay").done && !footer.find((game) => game.id === "lyric").done);
+assert("studio footer lists Plutonium, Snowline, and Parlay", footer.map((game) => game.href).join() === "/,/snowline/,/parlay/");
+assert("studio footer checkmarks completed games", footer.find((game) => game.id === "plutonium").done && footer.find((game) => game.id === "parlay").done && !footer.find((game) => game.id === "snowline").done);
 const lyricStore = memoryStorage({
   lyric_drop_streak_v1: JSON.stringify({ lastCompletedDate: "2026-12-25" }),
 });
-assert("Lyric Drop checkmark uses today's NY streak date", studioFooterGames("2026-12-25", lyricStore).find((game) => game.id === "lyric").done);
+const snowlineStore = memoryStorage({
+  snowline_streak_v1: JSON.stringify({ lastCompletedDate: "2026-12-25" }),
+});
+assert("Snowline checkmark uses today's NY streak date", studioFooterGames("2026-12-25", snowlineStore).find((game) => game.id === "snowline").done);
 assert("studio footer markup includes More on plutonium.day", studioFooterHtml("2026-12-25", studioStore).includes("More on plutonium.day") && studioFooterHtml("2026-12-25", studioStore).includes("✓"));
 assert("results render the studio cross-link footer", appSource.includes("studioFooterHtml") && cssSource.includes(".studio-footer"));
 assert("studio helper documents Plutonium keys", studioSource.includes("make-it-to-pluto-v1") && studioSource.includes("plutonium_streak_v1"));
@@ -335,6 +354,69 @@ assert("header controls share one pixel height", /--header-btn-h:\s*30px/.test(c
 assert("sound and help buttons are identical squares", /\.info-btn,\s*\.mute-btn \{[\s\S]*width:\s*var\(--header-btn-h\)/.test(cssSource) && /\.info-btn,\s*\.mute-btn \{[\s\S]*height:\s*var\(--header-btn-h\)/.test(cssSource));
 assert("status line stays a single uncluttered HUD row", cssSource.includes(".status-line") && cssSource.includes("white-space: nowrap") && htmlSource.includes('id="status-line"'));
 assert("cowboy sprite appears on launch, play, and scorecard", appSource.includes("cowboySvg(5)") && appSource.includes("cowboySvg(3)") && appSource.includes("cowboySvg(4)"));
+
+const orderRun = createRun({ mode: "daily", date: day, number: 1, parlay });
+assert("intro slip can be reordered before the deal", canReorderLegs(orderRun));
+const swapped = moveLeg(orderRun, 0, 1);
+assert("moving leg 1 down swaps the first two categories", swapped.parlay.legs[0].category === orderRun.parlay.legs[1].category && swapped.parlay.legs[1].category === orderRun.parlay.legs[0].category);
+assert("dealt runs lock the slip order", !canReorderLegs(startRun(swapped)) && moveLeg(startRun(swapped), 0, 1).parlay.legs[0].id === swapped.parlay.legs[0].id);
+
+assert("hit standoff UI skips the extra continue click", appSource.includes("HIT · +") && appSource.includes("CASH OUT") && appSource.includes("RIDE FOR") && !appSource.includes("TO THE STANDOFF"));
+assert("leg 5 sweep goes to the final ticket", appSource.includes("5/5 CLEAN SWEEP") && appSource.includes("FINAL TICKET"));
+assert("ride button uses crystal-clear risk copy", appSource.includes("rideRiskCopy") && appSource.includes("ride-risk"));
+assert("FTUE skip uses dark saloon ink", cssSource.includes("#ftue-skip") && cssSource.includes("#5e3422") && cssSource.includes("#1b100c"));
+assert("header titles get a pixel drop shadow", cssSource.includes("text-shadow: 2px 2px 0 #1b100c"));
+assert("splash hides the duplicate top header", cssSource.includes('body[data-phase="launch"] .topbar'));
+assert("saloon floor frames mesa, doors, felt, and coin stack", htmlSource.includes("saloon-floor") && appSource.includes("coinStackSvg") && appSource.includes("mesaSvg") && appSource.includes("saloonDoorsSvg"));
+assert("desktop sun square is removed", cssSource.includes(".sun-glow") && /\.sun-glow \{[\s\S]*display:\s*none/.test(cssSource));
+assert("slip rows use readable pixel type and padding", cssSource.includes(".slip-row") && cssSource.includes("font-size: 0.42rem") && cssSource.includes("padding: 7px 8px"));
+assert("intro slip exposes tap reorder arrows", appSource.includes("slip-arrow") && appSource.includes("moveLeg") && cssSource.includes(".slip-arrow"));
+
+assert("parlay score API is namespaced", GAME_ID === "parlay" && apiSource.includes('game: GAME_ID') && apiSource.includes("game=${encodeURIComponent(GAME_ID)}"));
+assert("scores clamp to the $0-$9000 bank", clampScore(-20) === 0 && clampScore(12000) === 9000 && clampScore(750) === 750);
+assert("offline or empty stats stay hidden", normalizeDailyStats({ ok: true, totalPlayers: 0, buckets: {} }, 150) === null);
+const liveStats = normalizeDailyStats({
+  ok: true,
+  date: day,
+  score: 750,
+  totalPlayers: 8,
+  percentile: 62,
+  topPercent: 38,
+  buckets: { 0: 2, 150: 1, 300: 1, 750: 3, 2250: 1 },
+}, 750);
+assert("live stats normalize for the daily ticket", liveStats && liveStats.totalPlayers === 8 && betterThanPercent(liveStats) === 62);
+assert("histogram groups parlay payouts", groupBucketsByPayout(liveStats.buckets).join() === "2,1,1,3,1,0");
+assert("percentile headline talks about players today", percentileHeadline(liveStats) === "BETTER THAN 62% OF PLAYERS TODAY");
+assert("share top line uses live percentile", shareTopLine(liveStats) === "Top 38%");
+const shareTop = buildShareText(cash3, { stats: liveStats });
+assert("share headline puts Top X% on line 1", shareTop.split("\n")[0].includes("Top 38%") && shareTop.split("\n")[0].includes("Cashed Out $750"));
+assert("share card draws live Top X% when present", shareCardSource.includes("shareTopLine") && shareCardSource.includes("topLine"));
+assert("practice never posts a daily score", appSource.includes('state.mode !== "daily"') && appSource.includes("loadDailyStats") && appSource.includes("revealDailyPercentile"));
+assert("results render the daily histogram when stats arrive", appSource.includes("BETTER THAN") || apiSource.includes("BETTER THAN") && appSource.includes("daily-rank") && cssSource.includes(".daily-rank-bar.you"));
+assert("studio source now lists Snowline", studioSource.includes('id: "snowline"') && studioSource.includes("/snowline/") && !studioSource.includes("Lyric Drop"));
+assert("share helper keeps Top X% on the headline", shareSource.includes("line1") && shareSource.includes("topLine"));
+
+const posted = [];
+const fakeFetch = async (url, options = {}) => {
+  posted.push({ url: String(url), method: options.method || "GET", body: options.body || null });
+  return {
+    ok: true,
+    json: async () => ({
+      ok: true,
+      date: day,
+      score: 750,
+      totalPlayers: 8,
+      percentile: 62,
+      topPercent: 38,
+      buckets: { 750: 3 },
+    }),
+  };
+};
+const scoreStore = memoryStorage();
+const firstLoad = await loadDailyStats(day, 750, { fetchImpl: fakeFetch, storage: scoreStore });
+assert("first daily finish posts the parlay score once", firstLoad?.score === 750 && posted.filter((row) => row.method === "POST").length === 1 && posted[0].body.includes('"game":"parlay"'));
+const secondLoad = await loadDailyStats(day, 750, { fetchImpl: fakeFetch, storage: scoreStore });
+assert("refreshing the ticket fetches stats instead of posting again", secondLoad?.totalPlayers === 8 && posted.filter((row) => row.method === "POST").length === 1 && posted.some((row) => row.method === "GET" && row.url.includes("game=parlay")));
 
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed) process.exit(1);

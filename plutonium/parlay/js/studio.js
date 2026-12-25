@@ -12,7 +12,7 @@ export const SNOWLINE_STREAK_KEY = "snowline_streak_v1";
 
 export const STUDIO_GAMES = [
   { id: "plutonium", name: "Plutonium", href: "/" },
-  { id: "lyric", name: "Lyric Drop", href: "/lyric/" },
+  { id: "snowline", name: "Snowline", href: "/snowline/" },
   { id: "parlay", name: "Parlay", href: "/parlay/" },
 ];
 
@@ -59,7 +59,7 @@ export function snowlineCompletedToday(today = nyToday(), storage = globalThis.l
 export function studioCompletionMap(today = nyToday(), storage = globalThis.localStorage) {
   return {
     plutonium: plutoniumCompletedToday(today, storage),
-    lyric: lyricCompletedToday(today, storage) || snowlineCompletedToday(today, storage),
+    snowline: snowlineCompletedToday(today, storage),
     parlay: parlayCompletedToday(today, storage),
   };
 }

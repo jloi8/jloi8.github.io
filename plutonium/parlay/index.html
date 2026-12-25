@@ -40,7 +40,7 @@
       href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Silkscreen:wght@400;700&family=Space+Mono:wght@400;700&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="./css/app.css?v=20261225b" />
+    <link rel="stylesheet" href="./css/app.css?v=20261225c" />
     <link
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Crect width='16' height='16' fill='%232a1810'/%3E%3Crect x='2' y='3' width='12' height='3' fill='%23c9842a'/%3E%3Crect x='5' y='6' width='6' height='5' fill='%23f0c7a0'/%3E%3Crect x='4' y='11' width='8' height='3' fill='%233d6b8a'/%3E%3C/svg%3E"
@@ -90,6 +90,15 @@
       <p class="status-line" id="status-line">PARLAY · $100 STAKE</p>
 
       <main class="stage" id="stage"></main>
+      <div class="saloon-floor" id="saloon-floor" aria-hidden="true">
+        <div class="mesa-sil" id="mesa-sil"></div>
+        <div class="felt-rim"></div>
+        <div class="floor-cast">
+          <div class="saloon-doors" id="saloon-doors"></div>
+          <div class="floor-cowboy" id="floor-cowboy"></div>
+          <div class="coin-stack" id="coin-stack"></div>
+        </div>
+      </div>
     </div>
 
     <div class="sheet hidden" id="practice-sheet" role="dialog" aria-modal="true" aria-labelledby="practice-title">
@@ -107,7 +116,7 @@
         <ol class="howto">
           <li>
             <span class="howto-num">1</span>
-            <p><b>Start with a $100 gold stake</b> and face five daily props. Every rider sees the same saloon card.</p>
+            <p><b>Start with a $100 gold stake</b> and face five daily props. Reorder the slip so a shaky category rides Leg 1.</p>
           </li>
           <li>
             <span class="howto-num">2</span>
@@ -141,6 +150,6 @@
 
     <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
     <canvas id="share-canvas" width="1080" height="1920" aria-hidden="true"></canvas>
-    <script type="module" src="./js/app.js?v=20261225b"></script>
+    <script type="module" src="./js/app.js?v=20261225c"></script>
   </body>
 </html>

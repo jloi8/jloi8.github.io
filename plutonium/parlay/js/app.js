@@ -1,4 +1,4 @@
-import { cowboySvg, logoSvg } from "./sprites.js";
+import { cowboySvg, coinStackSvg, logoSvg, mesaSvg, saloonDoorsSvg } from "./sprites.js";
 import { buildDailyParlay, buildPracticeParlay, formatNyDate, nyToday, parlayNumber } from "./daily.js";
 import {
   MULTIPLIERS,
@@ -8,16 +8,23 @@ import {
   bustLostLabel,
   bustStamp,
   canPeekRemaining,
+  canReorderLegs,
   cashOut,
+  coinStackLevel,
   continueAfterReveal,
   continueWhatIf,
   createRun,
   currentLeg,
   formatGold,
+  hitGain,
+  hydrateRun,
+  moveLeg,
+  potBeforeHit,
   previewNext,
   rankForPayout,
   resultHeadline,
   rideIt,
+  rideRiskCopy,
   slipLegs,
   slipTeaserLine,
   startRun,
@@ -36,6 +43,15 @@ import {
 import { studioFooterHtml } from "./studio.js";
 import { buildShareText } from "./share.js";
 import { SHARE_CARD_FILENAME, canvasToBlob, renderShareCard } from "./share-card.js";
+import {
+  PAYOUT_BARS,
+  betterThanPercent,
+  groupBucketsByPayout,
+  loadDailyStats,
+  payoutBarIndex,
+  percentileHeadline,
+  shareTopLine,
+} from "./api.js";
 import {
   bindAudioUnlock,
   isMuted,
@@ -74,6 +90,11 @@ const els = {
   ftueSkip: document.getElementById("ftue-skip"),
   shareCanvas: document.getElementById("share-canvas"),
   brandMark: document.getElementById("brand-mark"),
+  saloonFloor: document.getElementById("saloon-floor"),
+  mesaSil: document.getElementById("mesa-sil"),
+  saloonDoors: document.getElementById("saloon-doors"),
+  floorCowboy: document.getElementById("floor-cowboy"),
+  coinStack: document.getElementById("coin-stack"),
 };
 
 const state = {
@@ -86,6 +107,9 @@ const state = {
   ftueActive: false,
   revealTimer: 0,
   countdownTimer: 0,
+  dailyStats: null,
+  percentileToken: 0,
+  percentileAnim: 0,
 };
 
 function loadDailyStore() {
@@ -175,7 +199,7 @@ function freshDailyRun() {
 function restoreOrCreateDaily() {
   const saved = loadDailyStore();
   if (saved && saved.date === state.date && saved.parlay?.legs?.length === 5) {
-    return saved;
+    return hydrateRun(saved);
   }
   return freshDailyRun();
 }
@@ -189,21 +213,39 @@ function whatIfDisplayRun() {
   };
 }
 
-function slipHtml(run, liveIndex = null) {
+function slipHtml(run, liveIndex = null, { reorder = false } = {}) {
   const legs = slipLegs(run);
+  const canMove = reorder && canReorderLegs(run);
   const rows = legs
     .map((leg) => {
       const live = liveIndex === leg.index ? " live" : "";
-      return `<li class="slip-row ${leg.status}${live}"><span>${leg.label}</span><span>${leg.multiplier}</span><span>${leg.category}</span><span>${leg.mark}</span></li>`;
+      const arrows = canMove
+        ? `<span class="slip-move">
+            <button class="slip-arrow" data-index="${leg.index}" data-dir="-1" type="button" aria-label="Move ${leg.category} up" ${leg.index === 0 ? "disabled" : ""}>▲</button>
+            <button class="slip-arrow" data-index="${leg.index}" data-dir="1" type="button" aria-label="Move ${leg.category} down" ${leg.index === legs.length - 1 ? "disabled" : ""}>▼</button>
+          </span>`
+        : "";
+      return `<li class="slip-row ${leg.status}${live}${canMove ? " reorderable" : ""}"><span>${leg.label}</span><span>${leg.multiplier}</span><span>${leg.category}</span><span>${leg.mark}</span>${arrows}</li>`;
     })
     .join("");
   return `
-    <aside class="slip-teaser" id="slip-teaser" aria-label="Five-leg betting slip">
-      <p class="slip-kicker">Saloon slip · 5 legs</p>
+    <aside class="slip-teaser${canMove ? " is-reorder" : ""}" id="slip-teaser" aria-label="Five-leg betting slip">
+      <p class="slip-kicker">${canMove ? "Saloon slip · reorder legs" : "Saloon slip · 5 legs"}</p>
       <p class="slip-line" id="slip-line">${slipTeaserLine(run)}</p>
       <ol class="slip-ladder">${rows}</ol>
     </aside>
   `;
+}
+
+function bindSlipReorder() {
+  els.stage.querySelectorAll(".slip-arrow").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      sfxClick();
+      state.run = moveLeg(state.run, Number(btn.dataset.index), Number(btn.dataset.dir));
+      persist();
+      render();
+    });
+  });
 }
 
 function liveSlipIndex(run) {
@@ -213,22 +255,90 @@ function liveSlipIndex(run) {
   return null;
 }
 
+function floorPot(run) {
+  if (!run) return STARTING_STAKE;
+  if (run.completed) return run.busted ? 0 : run.payout;
+  return run.pot || STARTING_STAKE;
+}
+
+function renderSaloonFloor() {
+  if (!els.saloonFloor) return;
+  const pot = floorPot(state.run);
+  if (els.mesaSil && !els.mesaSil.dataset.ready) {
+    els.mesaSil.innerHTML = mesaSvg();
+    els.mesaSil.dataset.ready = "1";
+  }
+  if (els.saloonDoors && !els.saloonDoors.dataset.ready) {
+    els.saloonDoors.innerHTML = saloonDoorsSvg();
+    els.saloonDoors.dataset.ready = "1";
+  }
+  if (els.floorCowboy) els.floorCowboy.innerHTML = cowboySvg(3);
+  if (els.coinStack) {
+    els.coinStack.dataset.level = String(coinStackLevel(pot || STARTING_STAKE));
+    els.coinStack.innerHTML = coinStackSvg(coinStackLevel(Math.max(pot, STARTING_STAKE)), 3);
+    els.coinStack.setAttribute("aria-label", `Pot ${formatGold(pot)}`);
+  }
+}
+
 function renderLaunch() {
   const run = state.run;
   const dateLabel = state.mode === "practice" ? "Unlimited practice" : formatNyDate(state.date);
   const resume = run.phase !== "launch" && !run.completed;
+  const reorder = !resume && canReorderLegs(run);
   els.stage.innerHTML = `
     <section class="launchpad">
       <p class="launch-kicker">High Noon · Press Your Luck</p>
       <h1 class="launch-title">PARLAY</h1>
       <p class="launch-date">${dateLabel}</p>
+      <div class="launch-tools">
+        <button class="chip-btn" id="launch-practice" type="button">${state.mode === "practice" ? "TODAY" : "PRACTICE"}</button>
+        <button class="chip-btn mute-btn" id="launch-mute" type="button" aria-pressed="false" aria-label="Mute sound">
+          <svg class="speaker-icon speaker-on" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+            <rect x="2" y="6" width="3" height="4" fill="currentColor"/>
+            <rect x="5" y="5" width="2" height="6" fill="currentColor"/>
+            <rect x="7" y="3" width="2" height="10" fill="currentColor"/>
+            <rect x="10" y="5" width="1" height="6" fill="currentColor"/>
+            <rect x="12" y="3" width="1" height="10" fill="currentColor"/>
+            <rect x="14" y="2" width="1" height="12" fill="currentColor"/>
+          </svg>
+          <svg class="speaker-icon speaker-off hidden" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+            <rect x="1" y="6" width="3" height="4" fill="currentColor"/>
+            <rect x="4" y="5" width="2" height="6" fill="currentColor"/>
+            <rect x="6" y="3" width="2" height="10" fill="currentColor"/>
+            <rect x="10" y="4" width="2" height="2" fill="currentColor"/>
+            <rect x="12" y="6" width="2" height="2" fill="currentColor"/>
+            <rect x="10" y="10" width="2" height="2" fill="currentColor"/>
+            <rect x="12" y="8" width="2" height="2" fill="currentColor"/>
+            <rect x="14" y="4" width="2" height="2" fill="currentColor"/>
+            <rect x="14" y="10" width="2" height="2" fill="currentColor"/>
+            <rect x="9" y="7" width="2" height="2" fill="currentColor"/>
+          </svg>
+        </button>
+        <button class="chip-btn info-btn" id="launch-info" type="button" aria-label="How to play">?</button>
+      </div>
       <div class="launch-scene">${cowboySvg(5)}</div>
-      ${slipHtml(run)}
-      <p class="launch-copy">Five saloon props. One gold stake.<br />Cash out, or ride the whole pot.</p>
+      ${slipHtml(run, null, { reorder })}
+      <p class="launch-copy">${reorder ? "Tap ▲▼ to put a shaky category on Leg 1.<br />Cash out, or ride the whole pot." : "Five saloon props. One gold stake.<br />Cash out, or ride the whole pot."}</p>
       <button class="deal-btn" id="deal-btn" type="button">${resume ? "BACK TO THE TABLE" : "DEAL ME IN"}</button>
     </section>
   `;
   document.getElementById("deal-btn").addEventListener("click", onDeal);
+  document.getElementById("launch-practice").addEventListener("click", () => {
+    sfxClick();
+    if (state.mode === "practice") goDaily();
+    else els.practiceSheet.classList.remove("hidden");
+  });
+  document.getElementById("launch-mute").addEventListener("click", () => {
+    toggleMute();
+    syncMuteUi();
+    sfxClick();
+  });
+  document.getElementById("launch-info").addEventListener("click", () => {
+    sfxClick();
+    els.helpSheet.classList.remove("hidden");
+  });
+  bindSlipReorder();
+  syncMuteUi();
 }
 
 function renderLeg() {
@@ -258,6 +368,20 @@ function renderReveal() {
   const run = state.run;
   const leg = currentLeg(run);
   const hit = run.lastHit;
+  if (hit && run.legIndex >= 4) {
+    els.stage.innerHTML = `
+      <section class="leg-card reveal-card is-hit sweep-card">
+        ${slipHtml(run, liveSlipIndex(run))}
+        <p class="hit-banner" id="hit-banner">🏆 5/5 CLEAN SWEEP · ${formatGold(run.pot)}!</p>
+        <p class="prop-fact sweep-fact">${leg.fact}</p>
+        <p class="pot-ticker" id="pot-ticker">${formatGold(potBeforeHit(run.legIndex))} → ${formatGold(run.pot)}</p>
+        <button class="deal-btn" id="continue-btn" type="button">FINAL TICKET</button>
+      </section>
+    `;
+    document.getElementById("continue-btn").addEventListener("click", onContinueReveal);
+    animatePotTicker(potBeforeHit(run.legIndex), run.pot);
+    return;
+  }
   els.stage.innerHTML = `
     <section class="leg-card reveal-card ${hit ? "is-hit" : "is-bust"}">
       ${slipHtml(run, liveSlipIndex(run))}
@@ -268,32 +392,33 @@ function renderReveal() {
         <p class="prop-fact">${leg.fact}</p>
       </div>
       <p class="reveal-pot">${hit ? formatGold(run.pot) : "POT BUSTED"}</p>
-      <button class="deal-btn" id="continue-btn" type="button">${hit && run.legIndex < 4 ? "TO THE STANDOFF" : "SEE THE POSTER"}</button>
+      <button class="deal-btn" id="continue-btn" type="button">SEE THE POSTER</button>
     </section>
   `;
   document.getElementById("continue-btn").addEventListener("click", onContinueReveal);
 }
 
 function renderStandoff() {
-  const preview = previewNext(state.run);
+  const run = state.run;
+  const preview = previewNext(run);
+  const fact = preview?.fact || currentLeg(run)?.fact || "";
   els.stage.innerHTML = `
-    <section class="standoff-card">
-      ${slipHtml(state.run, liveSlipIndex(state.run))}
-      <p class="leg-kicker">THE STANDOFF</p>
-      <div class="cowboy-mini">${cowboySvg(4)}</div>
-      <p class="standoff-pot">POT ${formatGold(preview.currentPot)}</p>
-      <div class="preview-card">
-        <p class="preview-label">NEXT LEG</p>
-        <p class="preview-cat">${preview.category}</p>
-        <p class="preview-type">${preview.typeLabel}</p>
-        <p class="preview-mult">${preview.multiplier}× → ${formatGold(preview.nextPot)}</p>
-      </div>
-      <button class="cash-btn" id="cash-btn" type="button">💰 CASH OUT (${formatGold(preview.currentPot)})</button>
-      <button class="ride-btn" id="ride-btn" type="button">🤠 RIDE IT (Risk ${formatGold(preview.currentPot)} for ${formatGold(preview.nextPot)})</button>
+    <section class="standoff-card hit-standoff">
+      ${slipHtml(run, liveSlipIndex(run))}
+      <p class="hit-banner" id="hit-banner">✓ HIT · +${formatGold(hitGain(run) || preview?.gain || 0)}</p>
+      <p class="prop-fact hit-fact">${fact}</p>
+      <p class="pot-ticker" id="pot-ticker">${formatGold(preview.previousPot)} → ${formatGold(preview.currentPot)}</p>
+      <p class="ride-risk" id="ride-risk">${rideRiskCopy(preview)}</p>
+      <button class="cash-btn" id="cash-btn" type="button">CASH OUT ${formatGold(preview.currentPot)}</button>
+      <button class="ride-btn" id="ride-btn" type="button">
+        <span>RIDE FOR ${formatGold(preview.nextPot)} (${Number(preview.multiplier).toFixed(1)}×)</span>
+        <span class="ride-next">NEXT: ${String(preview.category || "").toUpperCase()} · ${Number(preview.multiplier).toFixed(1)}×</span>
+      </button>
     </section>
   `;
   document.getElementById("cash-btn").addEventListener("click", onCashOut);
   document.getElementById("ride-btn").addEventListener("click", onRide);
+  animatePotTicker(preview.previousPot, preview.currentPot);
 }
 
 function renderWhatIf() {
@@ -350,6 +475,27 @@ function renderWhatIf() {
   });
 }
 
+function percentileBarsMarkup(stats) {
+  const counts = groupBucketsByPayout(stats?.buckets);
+  const you = payoutBarIndex(stats?.score ?? state.run?.payout ?? 0);
+  const peak = Math.max(1, ...counts);
+  return PAYOUT_BARS.map((bar, index) => {
+    const height = Math.max(10, Math.round((counts[index] / peak) * 100));
+    const mine = index === you;
+    return `<i class="daily-rank-bar${mine ? " you" : ""}" data-payout="${bar.score}" title="${bar.label}" style="--bar:${height}%"><b></b>${mine ? `<em class="daily-rank-marker" aria-hidden="true"></em>` : ""}<span>${bar.short}</span></i>`;
+  }).join("");
+}
+
+function dailyRankHtml(stats) {
+  if (!stats) return "";
+  return `
+    <aside class="daily-rank" id="daily-rank" aria-live="polite">
+      <p class="daily-rank-headline" id="daily-rank-headline">${percentileHeadline(stats, 0)}</p>
+      <div class="daily-rank-bars" id="daily-rank-bars" role="img" aria-label="Today's payout histogram">${percentileBarsMarkup(stats)}</div>
+    </aside>
+  `;
+}
+
 function renderResults() {
   const run = state.run;
   const rank = rankForPayout(run.payout).title;
@@ -359,16 +505,20 @@ function renderResults() {
     ? `<button class="peek-btn" id="peek-btn" type="button">PEEK REMAINING LEGS</button>
        <button class="text-btn" id="peek-alt-btn" type="button">SEE WHAT WOULD'VE HAPPENED</button>`
     : "";
+  const whatIfLine = run.whatIfLine ? `<p class="whatif-summary" id="whatif-summary">${run.whatIfLine}</p>` : "";
   const bustBlock = run.busted
     ? `<p class="bust-stamp" id="bust-stamp">${bustStamp(run)}</p><p class="bust-lost" id="bust-lost">${bustLostLabel(run)}</p>`
     : `<h2 class="wanted-title">${resultHeadline(run)}</h2>`;
+  const statsBlock = state.mode === "daily" ? dailyRankHtml(state.dailyStats) : "";
   els.stage.innerHTML = `
     <section class="wanted-card ${run.busted ? "is-bust" : "is-win"}">
       <p class="wanted-kicker">SALOON TICKET</p>
       <div class="cowboy-mini">${cowboySvg(4)}</div>
       ${bustBlock}
       <p class="wanted-rank">${rank}</p>
+      ${whatIfLine}
       ${slipHtml(run)}
+      ${statsBlock}
       ${peek}
       <p class="wanted-meta">${streakLine(streak)} · BANK ${formatGold(bankroll)}</p>
       <p class="countdown" id="countdown">${state.mode === "daily" ? nextParlayLabel() : "PRACTICE NEVER CLOSES"}</p>
@@ -386,6 +536,7 @@ function renderResults() {
   document.getElementById("peek-btn")?.addEventListener("click", onPeek);
   document.getElementById("peek-alt-btn")?.addEventListener("click", onPeek);
   startCountdown();
+  if (state.mode === "daily") revealDailyPercentile();
 }
 
 function startCountdown() {
@@ -399,6 +550,91 @@ function startCountdown() {
   state.countdownTimer = setInterval(tick, 1000);
 }
 
+function prefersReducedMotion() {
+  return Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches);
+}
+
+function animatePotTicker(from, to) {
+  const node = document.getElementById("pot-ticker");
+  if (!node) return;
+  if (prefersReducedMotion()) {
+    node.textContent = `${formatGold(from)} → ${formatGold(to)}`;
+    return;
+  }
+  const start = performance.now();
+  const duration = 520;
+  const step = (now) => {
+    const t = Math.min(1, (now - start) / duration);
+    const shown = Math.round(from + (to - from) * t);
+    node.textContent = `${formatGold(from)} → ${formatGold(shown)}`;
+    if (t < 1) requestAnimationFrame(step);
+    else node.textContent = `${formatGold(from)} → ${formatGold(to)}`;
+  };
+  requestAnimationFrame(step);
+}
+
+function stopPercentileAnim() {
+  if (state.percentileAnim) cancelAnimationFrame(state.percentileAnim);
+  state.percentileAnim = 0;
+}
+
+function animatePercentileCard(stats) {
+  const card = document.getElementById("daily-rank");
+  const kicker = document.getElementById("daily-rank-headline");
+  if (!card || !stats) return;
+  stopPercentileAnim();
+  const target = betterThanPercent(stats);
+  card.classList.add("ready");
+  if (prefersReducedMotion()) {
+    if (kicker) kicker.textContent = percentileHeadline(stats, target);
+    return;
+  }
+  const started = performance.now();
+  const step = (now) => {
+    const t = Math.min(1, (now - started) / 900);
+    const shown = Math.round(target * t);
+    if (kicker) kicker.textContent = percentileHeadline(stats, shown);
+    if (t < 1) state.percentileAnim = requestAnimationFrame(step);
+    else {
+      state.percentileAnim = 0;
+      if (kicker) kicker.textContent = percentileHeadline(stats, target);
+    }
+  };
+  state.percentileAnim = requestAnimationFrame(step);
+}
+
+async function revealDailyPercentile() {
+  if (state.mode !== "daily" || !state.run?.completed) return;
+  const token = (state.percentileToken += 1);
+  const date = state.date;
+  const score = state.run.payout;
+  let stats = state.dailyStats;
+  if (!stats) {
+    try {
+      stats = await loadDailyStats(date, score);
+    } catch {
+      stats = null;
+    }
+  }
+  if (token !== state.percentileToken || state.mode !== "daily" || state.run?.phase !== "results") return;
+  if (!stats) {
+    state.dailyStats = null;
+    document.getElementById("daily-rank")?.remove();
+    return;
+  }
+  state.dailyStats = stats;
+  state.run.dailyStats = stats;
+  persist();
+  if (!document.getElementById("daily-rank")) {
+    const card = document.createElement("div");
+    card.innerHTML = dailyRankHtml(stats);
+    const slip = document.getElementById("slip-teaser");
+    if (slip) slip.after(card.firstElementChild);
+    else document.querySelector(".wanted-card")?.appendChild(card.firstElementChild);
+  }
+  requestAnimationFrame(() => animatePercentileCard(stats));
+}
+
 function render() {
   const run = state.run;
   const phase = state.whatIf?.active ? "whatif" : run?.phase || "launch";
@@ -406,6 +642,7 @@ function render() {
   els.status.textContent = statusText(run);
   els.practiceBtn.textContent = state.mode === "practice" ? "TODAY" : "PRACTICE";
   syncMuteUi();
+  renderSaloonFloor();
   if (state.whatIf?.active) renderWhatIf();
   else if (phase === "launch") renderLaunch();
   else if (phase === "leg") renderLeg();
@@ -483,6 +720,11 @@ function onWhatIfPick(choice) {
 function onWhatIfContinue() {
   sfxClick();
   state.whatIf = continueWhatIf(state.run, state.whatIf);
+  if (state.whatIf?.done) {
+    const line = whatIfVerdict(state.run, state.whatIf);
+    state.run = { ...state.run, whatIfLine: line };
+    persist();
+  }
   if (state.whatIf?.done && state.whatIf.bustedAt) sfxBust();
   else if (state.whatIf?.done) sfxCoin();
   render();
@@ -503,8 +745,16 @@ function settleRun() {
   }
 }
 
+function shareExtras() {
+  return {
+    stats: state.dailyStats || state.run?.dailyStats,
+    topLine: shareTopLine(state.dailyStats || state.run?.dailyStats),
+    whatIfLine: state.run?.whatIfLine || "",
+  };
+}
+
 async function onCopyShare() {
-  const text = buildShareText(state.run);
+  const text = buildShareText(state.run, shareExtras());
   try {
     await navigator.clipboard.writeText(text);
     toast("Copied spoiler-free share");
@@ -519,7 +769,7 @@ async function onSaveCard() {
   } catch {
     // Canvas can still draw with fallback fonts.
   }
-  renderShareCard(els.shareCanvas, state.run);
+  renderShareCard(els.shareCanvas, state.run, shareExtras());
   const blob = await canvasToBlob(els.shareCanvas);
   if (!blob) return;
   const file = new File([blob], SHARE_CARD_FILENAME, { type: "image/png" });
@@ -544,6 +794,7 @@ function startPractice() {
   state.mode = "practice";
   state.practiceToken += 1;
   state.whatIf = null;
+  state.dailyStats = null;
   const parlay = buildPracticeParlay(`p${state.practiceToken}-${Date.now()}`);
   state.run = startRun(createRun({ mode: "practice", date: "practice", number: 0, parlay }));
   hideSheets();
@@ -554,7 +805,9 @@ function goDaily() {
   state.mode = "daily";
   state.date = nyToday();
   state.whatIf = null;
+  state.dailyStats = null;
   state.run = restoreOrCreateDaily();
+  if (state.run?.dailyStats) state.dailyStats = state.run.dailyStats;
   hideSheets();
   render();
 }
@@ -566,10 +819,12 @@ function hideSheets() {
 
 function syncMuteUi() {
   const muted = isMuted();
-  els.muteBtn.classList.toggle("muted", muted);
-  els.muteBtn.setAttribute("aria-pressed", muted ? "true" : "false");
-  els.muteBtn.querySelector(".speaker-on").classList.toggle("hidden", muted);
-  els.muteBtn.querySelector(".speaker-off").classList.toggle("hidden", !muted);
+  document.querySelectorAll(".mute-btn").forEach((btn) => {
+    btn.classList.toggle("muted", muted);
+    btn.setAttribute("aria-pressed", muted ? "true" : "false");
+    btn.querySelector(".speaker-on")?.classList.toggle("hidden", muted);
+    btn.querySelector(".speaker-off")?.classList.toggle("hidden", !muted);
+  });
 }
 
 const FTUE_STEPS = [
@@ -669,8 +924,8 @@ function boot() {
 
 window.PARLAY = {
   getState: () => state,
-  buildShareText,
-  renderShareCard: () => renderShareCard(els.shareCanvas, state.run),
+  buildShareText: (run = state.run) => buildShareText(run, shareExtras()),
+  renderShareCard: () => renderShareCard(els.shareCanvas, state.run, shareExtras()),
   slipTeaserLine: () => slipTeaserLine(state.run),
   studioFooterHtml,
 };

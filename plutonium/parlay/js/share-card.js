@@ -1,4 +1,5 @@
-import { MULTIPLIERS, bustLostLabel, bustStamp, formatGold, multiplierLabel, rankForPayout, slipLegs } from "./game.js";
+import { MULTIPLIERS, bustLostLabel, bustStamp, formatGold, multiplierLabel, rankForPayout, slipLegs, whatIfShareLine } from "./game.js";
+import { shareTopLine } from "./api.js";
 import { COIN_PALETTE, COIN_ROWS, COWBOY_PALETTE, COWBOY_ROWS, drawPixelSprite } from "./sprites.js";
 
 export const SHARE_CARD_WIDTH = 1080;
@@ -82,7 +83,7 @@ export function shareCardHasPuzzleNumber(text) {
   return /#\s*\d+/.test(String(text || ""));
 }
 
-export function renderShareCard(canvas, run) {
+export function renderShareCard(canvas, run, extras = {}) {
   const ctx = canvas.getContext("2d");
   canvas.width = SHARE_CARD_WIDTH;
   canvas.height = SHARE_CARD_HEIGHT;
@@ -111,11 +112,17 @@ export function renderShareCard(canvas, run) {
     else drawText(ctx, "FULL SWEEP", 540, 668, 20, PALETTE.wood);
   }
 
+  const topLine = extras.topLine || shareTopLine(extras.stats || run?.dailyStats);
+  const whatIf = extras.whatIfLine || whatIfShareLine(run);
+  if (topLine) drawText(ctx, topLine.toUpperCase(), 540, run?.busted ? 716 : 700, 18, PALETTE.wood);
+  if (whatIf) drawText(ctx, whatIf.toUpperCase(), 540, run?.busted ? 742 : 724, 16, PALETTE.ink);
+
   const legs = slipLegs(run);
-  const ladderTop = run?.busted ? 740 : 720;
+  const extra = Boolean(topLine || whatIf);
+  const ladderTop = run?.busted ? (extra ? 772 : 740) : extra ? 752 : 720;
   for (let i = MULTIPLIERS.length - 1; i >= 0; i -= 1) {
     const row = MULTIPLIERS.length - 1 - i;
-    const y = ladderTop + row * 168;
+    const y = ladderTop + row * (extra ? 156 : 168);
     const leg = legs[i];
     const fill = leg.status === "hit" ? "#d9f2c8" : leg.status === "cash" ? "#ffe9a0" : leg.status === "bust" ? "#f3c2b8" : "#efe0b8";
     px(ctx, 180, y, 720, 148, PALETTE.ink);
