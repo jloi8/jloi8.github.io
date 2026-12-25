@@ -10,6 +10,7 @@ import {
   titlesMatch,
 } from "../js/matcher.js";
 import {
+  EPOCH,
   LEDGE_POINTS,
   MAX_ELEVATION,
   MILESTONES,
@@ -20,6 +21,8 @@ import {
   createRun,
   dailySeed,
   dropLedge,
+  formatDisplayDate,
+  formatLaunchDate,
   hydrateRun,
   maskedTitle,
   nyToday,
@@ -33,6 +36,14 @@ import {
   submitGuess,
   unlockedClues,
 } from "../js/game.js";
+import {
+  GAME_ID,
+  betterThanPercent,
+  groupBucketsByRank,
+  normalizeDailyStats,
+  percentileHeadline,
+  shareTopPercent,
+} from "../js/api.js";
 import {
   formatCountdown,
   msUntilNextNyMidnight,
@@ -58,6 +69,11 @@ const html = readFileSync(join(root, "index.html"), "utf8");
 const css = readFileSync(join(root, "css/app.css"), "utf8");
 const app = readFileSync(join(root, "js/app.js"), "utf8");
 const previewSrc = readFileSync(join(root, "js/preview.js"), "utf8");
+const apiSrc = readFileSync(join(root, "js/api.js"), "utf8");
+const songsSrc = readFileSync(join(root, "js/songs.js"), "utf8");
+const spritesSrc = readFileSync(join(root, "js/sprites.js"), "utf8");
+const shareSrc = readFileSync(join(root, "js/share.js"), "utf8");
+const studioSrc = readFileSync(join(root, "js/studio.js"), "utf8");
 const lyricHtml = readFileSync(join(root, "../lyric/index.html"), "utf8");
 
 let passed = 0;
@@ -124,6 +140,38 @@ assert(
   "lyric clues are non-empty",
   SONG_BANK.every((song) => song.lyric1.trim().length > 3 && song.lyric2.trim().length > 3),
 );
+
+function titleNeedles(song) {
+  const raw = [song.title, song.title.replace(/\(.*\)/, ""), song.title.replace(/^\.+/, ""), ...(song.aliases || [])];
+  const needles = new Set();
+  for (const value of raw) {
+    const normalized = normalizeText(String(value).replace(/4/g, "for"));
+    if (normalized) needles.add(normalized);
+    const compact = normalizeText(value).replace(/\s+/g, "");
+    if (compact.length >= 5) needles.add(compact);
+  }
+  return [...needles];
+}
+
+function lyricSpoilsTitle(lyric, song) {
+  const hay = normalizeText(String(lyric).replace(/4/g, "for"));
+  const compact = hay.replace(/\s+/g, "");
+  return titleNeedles(song).some((needle) => {
+    if (needle.length <= 3) return new RegExp(`(?:^| )${needle}(?: |$)`).test(hay);
+    return hay.includes(needle) || compact.includes(needle.replace(/\s+/g, ""));
+  });
+}
+
+assert(
+  "lyric1 never contains the song title",
+  SONG_BANK.every((song) => !lyricSpoilsTitle(song.lyric1, song)),
+  SONG_BANK.filter((song) => lyricSpoilsTitle(song.lyric1, song)).map((song) => song.id).join(","),
+);
+assert(
+  "lyric2 is not an instant title giveaway",
+  SONG_BANK.every((song) => !lyricSpoilsTitle(song.lyric2, song)),
+  SONG_BANK.filter((song) => lyricSpoilsTitle(song.lyric2, song)).map((song) => song.id).join(","),
+);
 assert(
   "catalog spans pop hip-hop rock and r&b",
   ["Pop", "Hip-Hop", "Rock", "R&B"].every((genre) => SONG_BANK.some((song) => song.genre === genre)),
@@ -158,8 +206,12 @@ for (let i = 0; i < 40; i += 1) {
 assert("daily runs never duplicate songs", uniqueOk);
 assert("daily runs never duplicate artists", artistOk);
 
-assert("puzzle number starts at epoch", puzzleNumber("2026-01-01") === 1);
+assert("launch epoch is Christmas 2026", EPOCH === "2026-12-25");
+assert("puzzle number starts at epoch", puzzleNumber("2026-12-25") === 1);
+assert("next day is Snowline #2", puzzleNumber("2026-12-26") === 2);
 assert("nyToday returns ISO date", /^\d{4}-\d{2}-\d{2}$/.test(nyToday(new Date("2026-12-25T16:00:00Z"))));
+assert("display date is human readable", formatDisplayDate("2026-12-25") === "Friday, Dec 25");
+assert("launch date matches glacier descent framing", formatLaunchDate("2026-12-25") === "FRIDAY, DEC 25 · GLACIER DESCENT");
 
 const lights = SONG_BANK.find((song) => song.id === "blinding-lights");
 assert("autocomplete finds title fragments", autocompleteSongs("blind", SONG_BANK).some((song) => song.id === "blinding-lights"));
@@ -242,11 +294,19 @@ assert("next line label includes countdown", nextLineLabel(new Date("2026-12-25T
 assert("ms until NY midnight is positive", msUntilNextNyMidnight(new Date("2026-12-25T16:00:00Z")) > 0);
 
 const share = buildShareText({
-  number: 359,
+  number: 1,
   elevation: 420,
   rounds: [{ points: 100 }, { points: 80 }, { points: 60 }, { points: 40 }, { points: 0 }],
 });
-assert("share text is branded SNOWLINE", share.includes("🎿 SNOWLINE #359 · 420/500 · Double Black"));
+assert("share text is branded Snowline #1", share.includes("🏔️ Snowline #1 · 420/500 · Double Black"));
+const shareTop = buildShareText({
+  number: 1,
+  elevation: 440,
+  rounds: [{ points: 100 }, { points: 80 }, { points: 80 }, { points: 80 }, { points: 100 }],
+  topPercent: 8,
+  totalPlayers: 40,
+});
+assert("share headline puts Top X% on line 1", shareTop.split("\n")[0] === "🏔️ Snowline #1 · 440/500 · Top 8%");
 assert("share text includes the live URL", share.includes(SHARE_URL) && SHARE_URL === "https://plutonium.day/snowline");
 assert("share squares map elevations", squaresForPoints(100).length === 10 && squaresForPoints(0).includes("⬛"));
 assert("share card is 9:16", SHARE_CARD_WIDTH === 1080 && SHARE_CARD_HEIGHT === 1920);
@@ -326,9 +386,29 @@ assert("footer copy is More on plutonium.day", footer.includes("More on plutoniu
 assert("footer checkmarks completed games", (footer.match(/studio-check/g) || []).length === 2);
 assert("footer links studio routes", footer.includes('href="/"') && footer.includes('href="/snowline/"') && footer.includes('href="/parlay/"'));
 
-assert("html cache-busts css and js", html.includes("app.css?v=20261225b") && html.includes("app.js?v=20261225b"));
+assert("html cache-busts css and js", html.includes("app.css?v=20261225c") && html.includes("app.js?v=20261225c"));
 assert("html is branded SNOWLINE", html.includes("<title>SNOWLINE") && html.includes("https://plutonium.day/snowline"));
-assert("html has OG and twitter tags", html.includes("og:image") && html.includes("twitter:card") && html.includes("https://plutonium.day/snowline/og-image.png"));
+assert(
+  "html has OG and twitter tags",
+  html.includes('property="og:image" content="https://plutonium.day/snowline/og-image.png?v=20261225c"') &&
+    html.includes('name="twitter:image" content="https://plutonium.day/snowline/og-image.png?v=20261225c"') &&
+    html.includes("twitter:card"),
+);
+assert(
+  "html uses tight OG copy",
+  html.includes("Guess 5 daily songs from their lyrics. Fewer clues, higher score — hear the track on every reveal."),
+);
+assert("html frames the alpine launch diorama", html.includes('id="launch-scene"') && html.includes('id="launch-diorama"') && html.includes("DROP IN"));
+assert("css makes DROP IN a full-width gold CTA", css.includes("max-width: 340px") && css.includes(".launchpad .drop-in-btn"));
+assert("css demotes skip wipeout", css.includes(".ghost-btn.skip") && css.includes("#24364c"));
+assert("app renders pixel diorama and slope", app.includes("alpineDioramaSvg") && app.includes("slopeSceneSvg") && app.includes("backdropPeaksSvg"));
+assert("sprites draw stepped peaks pines and a summit flag", spritesSrc.includes("steppedPeak") && spritesSrc.includes("pixelPine") && spritesSrc.includes("summitFlag"));
+assert("reveal badge is centered landed or wipeout", app.includes("✓ LANDED") && app.includes("✕ WIPEOUT") && app.includes("reveal-badge") && app.includes("snow-sparkle"));
+assert("daily stats post snowline scores", apiSrc.includes('game: GAME_ID') && apiSrc.includes('GAME_ID = "snowline"') && apiSrc.includes("/api/score") && apiSrc.includes("game=${GAME_ID}"));
+assert("practice never submits daily scores", app.includes('run.mode !== "daily"') && app.includes("loadDailyStats"));
+assert("results histogram copy is runs today", app.includes("percentileHeadline") && apiSrc.includes("BETTER THAN ${n}% OF RUNS TODAY"));
+assert("studio footer lists Plutonium Snowline and Parlay", studioSrc.includes('href: "/"') && studioSrc.includes('href: "/snowline/"') && studioSrc.includes('href: "/parlay/"'));
+assert("share source puts Top X% on the headline", shareSrc.includes("Top ${Math.round(top)}%") && shareSrc.includes("🏔️ Snowline #"));
 assert("html has practice speaker and help", html.includes("practice-btn") && html.includes("mute-btn") && html.includes("info-btn"));
 assert("html keeps status outside wrapping header", html.includes('id="stage-status"') && html.includes('class="topbar"'));
 assert("css uses visualViewport height", css.includes("--vv-height") && css.includes("100dvh"));
@@ -338,8 +418,26 @@ assert("app persists daily runs", app.includes("snowline_run_v1") || app.include
 assert("app renders studio footer", app.includes("studioFooterHtml"));
 assert("lyric index redirects to snowline", lyricHtml.includes('content="0; url=/snowline/"') && lyricHtml.includes("window.location.replace('/snowline/')"));
 
+const stats = normalizeDailyStats({
+  ok: true,
+  date: "2026-12-25",
+  score: 420,
+  totalPlayers: 40,
+  percentile: 82,
+  topPercent: 8,
+  buckets: { 100: 4, 200: 8, 420: 3, 500: 1 },
+});
+assert("stats normalize live snowline payloads", stats?.totalPlayers === 40 && stats.topPercent === 8);
+assert("better-than uses live percentile", betterThanPercent(stats) === 82);
+assert("percentile headline says runs today", percentileHeadline(stats) === "BETTER THAN 82% OF RUNS TODAY");
+assert("share top percent needs a live field", shareTopPercent(stats) === 8);
+assert("empty player counts stay hidden", normalizeDailyStats({ ok: true, totalPlayers: 0, buckets: {} }) === null);
+assert("rank buckets group snowline scores", groupBucketsByRank({ 80: 2, 420: 5 })[0] === 2 && groupBucketsByRank({ 80: 2, 420: 5 })[4] === 5);
+assert("game id is snowline", GAME_ID === "snowline");
+assert("songs source no longer uses title-drop lyric2 for blinding lights", !songsSrc.includes("I'm blinded by the lights"));
+
 const og = pngInfo(join(root, "og-image.png"));
-assert("og-image.png exists and is a PNG", og.png && og.width >= 1200 && og.height >= 630, JSON.stringify(og));
+assert("og-image.png exists and is a PNG", og.png && og.width === 1200 && og.height === 630, JSON.stringify(og));
 
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed) process.exit(1);

@@ -3,7 +3,7 @@ import { SONG_BANK, songById } from "./songs.js";
 import { isCorrectGuess } from "./matcher.js";
 
 export const TIMEZONE = "America/New_York";
-export const EPOCH = "2026-01-01";
+export const EPOCH = "2026-12-25";
 export const SONGS_PER_RUN = 5;
 export const LEDGE_POINTS = [100, 80, 60, 40, 20];
 export const MAX_ELEVATION = 500;
@@ -53,9 +53,25 @@ export function nyToday(date = new Date()) {
 
 export function puzzleNumber(isoDate) {
   const [year, month, day] = String(isoDate).split("-").map(Number);
-  const start = Date.UTC(2026, 0, 1);
+  const [ey, em, ed] = EPOCH.split("-").map(Number);
+  const start = Date.UTC(ey, em - 1, ed);
   const current = Date.UTC(year, month - 1, day);
   return Math.max(1, Math.round((current - start) / 86400000) + 1);
+}
+
+export function formatDisplayDate(isoDate) {
+  const [year, month, day] = String(isoDate).split("-").map(Number);
+  const utcNoon = Date.UTC(year, month - 1, day, 16, 0, 0);
+  return new Intl.DateTimeFormat("en-US", {
+    timeZone: TIMEZONE,
+    weekday: "long",
+    month: "short",
+    day: "numeric",
+  }).format(new Date(utcNoon));
+}
+
+export function formatLaunchDate(isoDate) {
+  return `${formatDisplayDate(isoDate).toUpperCase()} · GLACIER DESCENT`;
 }
 
 export function dailySeed(isoDate) {

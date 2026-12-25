@@ -21,8 +21,15 @@ export function shareRoundRow(index, round) {
   return `${index + 1} ${squaresForPoints(points)} ${points}`;
 }
 
-export function buildShareText({ number, elevation, rounds }) {
+export function shareHeadline({ number, elevation, topPercent, totalPlayers }) {
   const rank = rankForElevation(elevation);
+  const players = Number(totalPlayers) || 0;
+  const top = Number(topPercent);
+  const topBit = players >= 5 && Number.isFinite(top) ? ` · Top ${Math.round(top)}%` : ` · ${rank.name}`;
+  return `🏔️ Snowline #${number} · ${elevation}/500${topBit}`;
+}
+
+export function buildShareText({ number, elevation, rounds, topPercent, totalPlayers }) {
   const rows = Array.from({ length: 5 }, (_, i) => shareRoundRow(i, rounds?.[i]));
-  return [`🎿 SNOWLINE #${number} · ${elevation}/500 · ${rank.name}`, ...rows, SHARE_URL].join("\n");
+  return [shareHeadline({ number, elevation, topPercent, totalPlayers }), ...rows, SHARE_URL].join("\n");
 }

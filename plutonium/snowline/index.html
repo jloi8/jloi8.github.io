@@ -12,7 +12,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta
       name="description"
-      content="Daily 8-bit alpine lyric guessing. Drop the glacier, name the song, chase First Tracks."
+      content="Guess 5 daily songs from their lyrics. Fewer clues, higher score — hear the track on every reveal."
     />
     <title>SNOWLINE — Daily Alpine Lyric Game</title>
     <link rel="canonical" href="https://plutonium.day/snowline" />
@@ -22,25 +22,25 @@
     <meta property="og:title" content="SNOWLINE — Daily Alpine Lyric Game" />
     <meta
       property="og:description"
-      content="Daily 8-bit alpine lyric guessing. Drop the glacier, name the song, chase First Tracks."
+      content="Guess 5 daily songs from their lyrics. Fewer clues, higher score — hear the track on every reveal."
     />
-    <meta property="og:image" content="https://plutonium.day/snowline/og-image.png" />
+    <meta property="og:image" content="https://plutonium.day/snowline/og-image.png?v=20261225c" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="SNOWLINE — Daily Alpine Lyric Game" />
     <meta
       name="twitter:description"
-      content="Daily 8-bit alpine lyric guessing. Drop the glacier, name the song, chase First Tracks."
+      content="Guess 5 daily songs from their lyrics. Fewer clues, higher score — hear the track on every reveal."
     />
-    <meta name="twitter:image" content="https://plutonium.day/snowline/og-image.png" />
+    <meta name="twitter:image" content="https://plutonium.day/snowline/og-image.png?v=20261225c" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Silkscreen:wght@400;700&family=Space+Mono:wght@400;700&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="./css/app.css?v=20261225b" />
+    <link rel="stylesheet" href="./css/app.css?v=20261225c" />
     <link
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Crect width='16' height='16' fill='%2312243f'/%3E%3Crect x='2' y='10' width='12' height='4' fill='%23f7fcff'/%3E%3Crect x='4' y='6' width='3' height='4' fill='%23e85d4c'/%3E%3Crect x='8' y='4' width='4' height='6' fill='%232f6fbf'/%3E%3Crect x='3' y='13' width='10' height='1' fill='%237ee7f2'/%3E%3C/svg%3E"
@@ -48,12 +48,7 @@
   </head>
   <body data-phase="launch">
     <canvas id="snow" class="snow" aria-hidden="true"></canvas>
-    <div class="peaks" aria-hidden="true">
-      <i class="peak peak-a"></i>
-      <i class="peak peak-b"></i>
-      <i class="peak peak-c"></i>
-      <i class="snowfield"></i>
-    </div>
+    <div class="peaks" id="peaks" aria-hidden="true"></div>
     <div id="app">
       <header class="topbar">
         <button class="brand-btn" id="home-logo" type="button" aria-label="Return to today's run">
@@ -100,12 +95,13 @@
     <section class="launchpad hidden" id="launchpad" aria-label="Launchpad">
       <p class="launch-kicker">Daily alpine lyric run</p>
       <h1 class="launch-title">SNOWLINE</h1>
-      <p class="launch-date" id="launch-date">Today · Glacier Descent</p>
-      <div class="launch-scene" aria-hidden="true">
-        <div class="launch-skier" id="launch-skier"></div>
+      <p class="launch-date" id="launch-date">FRIDAY, DEC 25 · GLACIER DESCENT</p>
+      <div class="launch-scene" id="launch-scene" aria-hidden="true">
+        <canvas id="launch-snow" class="launch-snow"></canvas>
+        <div class="launch-diorama" id="launch-diorama"></div>
       </div>
       <p class="launch-copy">Five songs. Start at the summit. Name the track before the mountain runs out.</p>
-      <button class="primary-btn" id="drop-in-btn" type="button">DROP IN</button>
+      <button class="primary-btn drop-in-btn" id="drop-in-btn" type="button">DROP IN</button>
     </section>
 
     <div class="sheet hidden" id="help-sheet" role="dialog" aria-modal="true" aria-labelledby="help-title">
@@ -149,6 +145,6 @@
 
     <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
     <canvas id="share-canvas" class="hidden" width="1080" height="1920" aria-hidden="true"></canvas>
-    <script type="module" src="./js/app.js?v=20261225b"></script>
+    <script type="module" src="./js/app.js?v=20261225c"></script>
   </body>
 </html>

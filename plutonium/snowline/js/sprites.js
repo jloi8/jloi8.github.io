@@ -59,3 +59,103 @@ export function skierSvg(scale = 4) {
   });
   return `<svg class="skier-svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" shape-rendering="crispEdges" aria-hidden="true">${rects}</svg>`;
 }
+
+function rect(x, y, w, h, fill) {
+  return `<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}"/>`;
+}
+
+function steppedPeak(originX, baseY, width, height, body, snow, outline) {
+  const steps = 9;
+  let markup = "";
+  for (let i = 0; i < steps; i += 1) {
+    const t = i / (steps - 1);
+    const slabW = Math.max(8, Math.round(width * (0.16 + 0.84 * t)));
+    const slabH = Math.max(6, Math.round(height / steps));
+    const x = originX + Math.round((width - slabW) / 2);
+    const y = baseY - height + i * slabH;
+    markup += rect(x, y, slabW, slabH + 1, body);
+    markup += rect(x, y, 3, slabH + 1, outline);
+    markup += rect(x + slabW - 3, y, 3, slabH + 1, outline);
+    if (i < 3) {
+      const snowW = Math.max(8, slabW - 10);
+      markup += rect(x + Math.round((slabW - snowW) / 2), y, snowW, Math.max(3, Math.round(slabH / 2)), snow);
+    }
+  }
+  return markup;
+}
+
+function pixelPine(x, y, scale = 3) {
+  const leaf = "#1f6b4a";
+  const dark = "#144832";
+  const trunk = "#6b3f24";
+  const snow = "#f7fcff";
+  return [
+    rect(x + 3 * scale, y, 2 * scale, scale, snow),
+    rect(x + 2 * scale, y + scale, 4 * scale, 2 * scale, leaf),
+    rect(x + 2 * scale, y + scale, scale, 2 * scale, dark),
+    rect(x + scale, y + 3 * scale, 6 * scale, 2 * scale, leaf),
+    rect(x + scale, y + 3 * scale, scale, 2 * scale, dark),
+    rect(x, y + 5 * scale, 8 * scale, 2 * scale, leaf),
+    rect(x, y + 5 * scale, scale, 2 * scale, dark),
+    rect(x + 3 * scale, y + 7 * scale, 2 * scale, 3 * scale, trunk),
+  ].join("");
+}
+
+function summitFlag(x, y, scale = 3) {
+  return [
+    rect(x, y, scale, 10 * scale, "#102033"),
+    rect(x + scale, y, 6 * scale, 2 * scale, "#e85d4c"),
+    rect(x + scale, y + 2 * scale, 5 * scale, 2 * scale, "#ffb347"),
+    rect(x + scale, y + 4 * scale, 4 * scale, scale, "#f7fcff"),
+  ].join("");
+}
+
+export function alpineDioramaSvg() {
+  const skier = skierSvg(5).replace(/^<svg[^>]*>/, "").replace(/<\/svg>$/, "");
+  return `<svg class="launch-scene-svg" viewBox="0 0 320 180" width="320" height="180" preserveAspectRatio="xMidYMid slice" role="img" aria-label="8-bit alpine summit with a chibi skier" shape-rendering="crispEdges">
+    <rect x="0" y="0" width="320" height="180" fill="#12243f"/>
+    <rect x="0" y="0" width="320" height="78" fill="#1d3d66"/>
+    ${rect(18, 16, 3, 3, "#f7fcff")}
+    ${rect(54, 28, 3, 3, "#ffd27a")}
+    ${rect(92, 12, 3, 3, "#7ee7f2")}
+    ${rect(140, 22, 3, 3, "#f7fcff")}
+    ${rect(188, 14, 3, 3, "#ffd27a")}
+    ${rect(236, 30, 3, 3, "#7ee7f2")}
+    ${rect(286, 18, 3, 3, "#f7fcff")}
+    ${rect(40, 48, 3, 3, "#7ee7f2")}
+    ${rect(260, 52, 3, 3, "#f7fcff")}
+    ${steppedPeak(8, 132, 92, 78, "#9bb8cc", "#f7fcff", "#102033")}
+    ${steppedPeak(86, 138, 128, 108, "#d5e6f2", "#f7fcff", "#102033")}
+    ${steppedPeak(198, 136, 110, 88, "#b7cfe0", "#f7fcff", "#102033")}
+    ${rect(0, 132, 320, 18, "#e7f2f9")}
+    ${rect(0, 150, 320, 30, "#f7fcff")}
+    ${pixelPine(28, 112, 3)}
+    ${pixelPine(58, 118, 2)}
+    ${pixelPine(250, 114, 3)}
+    ${pixelPine(286, 120, 2)}
+    ${summitFlag(148, 28, 3)}
+    <g transform="translate(122 78)">${skier}</g>
+  </svg>`;
+}
+
+export function slopeSceneSvg() {
+  return `<svg class="slope-scene-svg" viewBox="0 0 320 200" width="320" height="200" preserveAspectRatio="xMidYMax meet" aria-hidden="true" shape-rendering="crispEdges">
+    ${steppedPeak(-8, 148, 120, 108, "#c5d9ea", "#f7fcff", "#102033")}
+    ${steppedPeak(208, 152, 128, 116, "#d5e6f2", "#f7fcff", "#102033")}
+    ${pixelPine(22, 118, 3)}
+    ${pixelPine(54, 128, 3)}
+    ${pixelPine(86, 122, 2)}
+    ${pixelPine(236, 124, 3)}
+    ${pixelPine(272, 132, 3)}
+    ${rect(0, 156, 320, 44, "#d7e8f4")}
+  </svg>`;
+}
+
+export function backdropPeaksSvg() {
+  return `<svg class="peaks-svg" viewBox="0 0 360 180" width="360" height="180" preserveAspectRatio="xMidYMax slice" aria-hidden="true" shape-rendering="crispEdges">
+    ${steppedPeak(-10, 150, 140, 110, "#c5d9ea", "#f7fcff", "#9bb8cc")}
+    ${steppedPeak(90, 158, 180, 140, "#e7f2f9", "#f7fcff", "#c5d9ea")}
+    ${steppedPeak(230, 152, 150, 118, "#d0e3f0", "#f7fcff", "#9bb8cc")}
+    ${rect(0, 150, 360, 30, "#f7fcff")}
+  </svg>`;
+}
