@@ -29,7 +29,45 @@ export function shareHeadline({ number, elevation, topPercent, totalPlayers }) {
   return `🏔️ Snowline #${number} · ${elevation}/500 · ${rank.name}${topBit}`;
 }
 
+export function clampShareScore(score) {
+  const value = Math.round(Number(score) || 0);
+  return Math.max(0, Math.min(500, value));
+}
+
+export function shareUrlForScore(score) {
+  return `${SHARE_URL}/?vs=${clampShareScore(score)}`;
+}
+
+export function parseChallengeScore(raw) {
+  if (raw == null) return null;
+  const text = String(raw).trim();
+  if (!/^\d+$/.test(text)) return null;
+  const value = Number(text);
+  if (!Number.isInteger(value) || value < 0 || value > 500) return null;
+  return value;
+}
+
+export function readChallengeScore(search = "") {
+  try {
+    return parseChallengeScore(new URLSearchParams(String(search || "")).get("vs"));
+  } catch {
+    return null;
+  }
+}
+
+export function challengeBannerText(score) {
+  return `YOUR FRIEND SCORED ${score}/500 — CAN YOU BEAT IT?`;
+}
+
+export function challengeVerdict(playerScore, target) {
+  const player = clampShareScore(playerScore);
+  const goal = clampShareScore(target);
+  if (player > goal) return { kind: "beat", text: "✓ BEAT THE CHALLENGE" };
+  if (player === goal) return { kind: "tie", text: "TIED THE CHALLENGE" };
+  return { kind: "short", text: `FELL SHORT OF ${goal}/500` };
+}
+
 export function buildShareText({ number, elevation, rounds, topPercent, totalPlayers }) {
   const rows = Array.from({ length: 5 }, (_, i) => shareRoundRow(i, rounds?.[i]));
-  return [shareHeadline({ number, elevation, topPercent, totalPlayers }), ...rows, SHARE_URL].join("\n");
+  return [shareHeadline({ number, elevation, topPercent, totalPlayers }), ...rows, shareUrlForScore(elevation)].join("\n");
 }

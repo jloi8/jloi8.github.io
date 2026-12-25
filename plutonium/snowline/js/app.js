@@ -1,6 +1,6 @@
-import { SONG_BANK, songById } from "./songs.js?v=20261225d";
-import { AUTOCOMPLETE_CATALOG } from "./catalog.js?v=20261225d";
-import { autocompleteSongs } from "./matcher.js?v=20261225d";
+import { SONG_BANK, songById } from "./songs.js?v=20261225e";
+import { AUTOCOMPLETE_CATALOG } from "./catalog.js?v=20261225e";
+import { autocompleteSongs } from "./matcher.js?v=20261225e";
 import {
   CLUE_LABELS,
   FTUE_KEY,
@@ -23,7 +23,7 @@ import {
   statusLine,
   submitGuess,
   unlockedClues,
-} from "./game.js?v=20261225d";
+} from "./game.js?v=20261225e";
 import {
   formatCountdown,
   msUntilNextNyMidnight,
@@ -31,9 +31,9 @@ import {
   readStreak,
   recordDailyCompletion,
   streakLine,
-} from "./streak.js?v=20261225d";
-import { buildShareText } from "./share.js?v=20261225d";
-import { SHARE_CARD_FILENAME, canvasToBlob, renderShareCard } from "./share-card.js?v=20261225d";
+} from "./streak.js?v=20261225e";
+import { buildShareText, challengeBannerText, challengeVerdict, readChallengeScore } from "./share.js?v=20261225e";
+import { SHARE_CARD_FILENAME, canvasToBlob, renderShareCard } from "./share-card.js?v=20261225e";
 import {
   isMuted,
   setMuted,
@@ -46,10 +46,10 @@ import {
   sfxWipeout,
   toggleMute,
   unlockAudio,
-} from "./audio.js?v=20261225d";
-import { getCachedPreview, pausePreparedPreview, playPreparedPreview, prefetchPreview } from "./preview.js?v=20261225d";
-import { alpineDioramaSvg, skierSvg, slopeSceneSvg } from "./sprites.js?v=20261225d";
-import { recordSnowlineDailyCompletion, studioFooterHtml } from "./studio.js?v=20261225d";
+} from "./audio.js?v=20261225e";
+import { getCachedPreview, pausePreparedPreview, playPreparedPreview, prefetchPreview } from "./preview.js?v=20261225e";
+import { alpineDioramaSvg, skierSvg, slopeSceneSvg } from "./sprites.js?v=20261225e";
+import { recordSnowlineDailyCompletion, studioFooterHtml } from "./studio.js?v=20261225e";
 import {
   SCORE_BUCKETS,
   betterThanPercent,
@@ -58,11 +58,12 @@ import {
   percentileHeadline,
   playerBucketIndex,
   shareTopPercent,
-} from "./api.js?v=20261225d";
+} from "./api.js?v=20261225e";
 
 const params = new URLSearchParams(location.search);
 const forcedDate = /^\d{4}-\d{2}-\d{2}$/.test(params.get("date") || "") ? params.get("date") : null;
 const qa = params.get("qa") === "1" || Boolean(params.get("shot"));
+const challengeScore = readChallengeScore(window.location.search);
 
 const els = {
   body: document.body,
@@ -71,6 +72,7 @@ const els = {
   dayLabel: document.getElementById("day-label"),
   launchpad: document.getElementById("launchpad"),
   launchDate: document.getElementById("launch-date"),
+  challengeBanner: document.getElementById("challenge-banner"),
   launchDiorama: document.getElementById("launch-diorama"),
   launchSnow: document.getElementById("launch-snow"),
   dropIn: document.getElementById("drop-in-btn"),
@@ -191,9 +193,30 @@ function prefetchCurrentSong() {
   if (song) prefetchPreview(song);
 }
 
+function syncChallengeBanner() {
+  const banner = els.challengeBanner;
+  if (!banner) return;
+  if (challengeScore == null) {
+    banner.textContent = "";
+    banner.classList.add("hidden");
+    banner.hidden = true;
+    return;
+  }
+  banner.textContent = challengeBannerText(challengeScore);
+  banner.classList.remove("hidden");
+  banner.hidden = false;
+}
+
+function challengeVerdictHtml() {
+  if (challengeScore == null) return "";
+  const verdict = challengeVerdict(run.elevation, challengeScore);
+  return `<p class="challenge-verdict ${verdict.kind}" id="challenge-verdict">${escapeHtml(verdict.text)}</p>`;
+}
+
 function renderLaunch() {
   setPhase("launch");
   els.launchDate.textContent = formatLaunchDate(run.date);
+  syncChallengeBanner();
   if (els.launchDiorama) els.launchDiorama.innerHTML = alpineDioramaSvg();
   document.body.dataset.phase = "launch";
   persist();
@@ -689,6 +712,7 @@ function renderResults() {
         <strong>${run.elevation}/500</strong>
         <p>${escapeHtml(rank.name)}</p>
       </div>
+      ${challengeVerdictHtml()}
       ${rows}
       <p class="streak">${streakLine(streak)}</p>
       <p class="countdown" id="countdown">${nextLineLabel()}</p>

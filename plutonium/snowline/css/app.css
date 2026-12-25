@@ -441,7 +441,24 @@ body[data-phase="launch"] #app {
   z-index: 2;
 }
 
-.launch-title, .launch-scene, .launchpad .primary-btn, .launch-kicker, .launch-date, .launch-copy {
+.challenge-banner {
+  margin: 0;
+  max-width: 340px;
+  padding: 10px 12px;
+  font-family: var(--hud);
+  font-size: 0.42rem;
+  line-height: 1.55;
+  letter-spacing: 0.03em;
+  text-align: center;
+  color: var(--ink);
+  background: var(--gold);
+  border: 3px solid var(--snow);
+  box-shadow: 3px 3px 0 var(--shadow);
+  position: relative;
+  z-index: 2;
+}
+
+.launch-title, .launch-scene, .launchpad .primary-btn, .launch-kicker, .launch-date, .launch-copy, .challenge-banner {
   position: relative;
   z-index: 2;
 }
@@ -883,6 +900,36 @@ body[data-phase="results"] .score-card { justify-content: space-between; overflo
   color: var(--ice);
 }
 
+.challenge-verdict {
+  align-self: center;
+  margin: 0;
+  padding: 10px 12px;
+  max-width: 100%;
+  font-family: var(--hud);
+  font-size: 0.46rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  line-height: 1.45;
+  text-align: center;
+  border: 3px solid var(--snow);
+  box-shadow: 3px 3px 0 var(--shadow);
+}
+.challenge-verdict.beat {
+  background: #1d4f48;
+  color: #9ff5e4;
+  border-color: var(--mint);
+}
+.challenge-verdict.tie {
+  background: #4a3a18;
+  color: var(--amber);
+  border-color: var(--gold);
+}
+.challenge-verdict.short {
+  background: #4a2424;
+  color: #ffb2a8;
+  border-color: var(--coral);
+}
+
 .result-row {
   display: flex;
   justify-content: space-between;
@@ -1064,6 +1111,8 @@ body.keyboard-up .actions { margin-top: 0; }
   .brand { font-size: 0.52rem; }
   .chip-btn { font-size: 0.36rem; padding: 0 6px; }
   .stage-status { font-size: 0.34rem; }
+  .challenge-banner { font-size: 0.36rem; padding: 8px 10px; }
+  .challenge-verdict { font-size: 0.4rem; }
 }
 
 @media (max-height: 700px) {

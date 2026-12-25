@@ -54,7 +54,16 @@ import {
   readStreak,
   recordDailyCompletion,
 } from "../js/streak.js";
-import { SHARE_URL, buildShareText, squaresForPoints } from "../js/share.js";
+import {
+  SHARE_URL,
+  buildShareText,
+  challengeBannerText,
+  challengeVerdict,
+  parseChallengeScore,
+  readChallengeScore,
+  shareUrlForScore,
+  squaresForPoints,
+} from "../js/share.js";
 import { SHARE_CARD_FOOTER, SHARE_CARD_HEIGHT, SHARE_CARD_WIDTH } from "../js/share-card.js";
 import {
   getCachedPreview,
@@ -156,6 +165,33 @@ assert("song ids are unique", new Set(SONG_BANK.map((song) => song.id)).size ===
 assert(
   "lyric clues are non-empty",
   SONG_BANK.every((song) => song.lyric1.trim().length > 3 && song.lyric2.trim().length > 3),
+);
+
+function lyricWordCount(lyric) {
+  return String(lyric || "")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean).length;
+}
+
+assert(
+  "every lyric1 has at least 4 words",
+  SONG_BANK.every((song) => lyricWordCount(song.lyric1) >= 4),
+  SONG_BANK.filter((song) => lyricWordCount(song.lyric1) < 4)
+    .map((song) => `${song.id}:${lyricWordCount(song.lyric1)}`)
+    .join(","),
+);
+assert(
+  "As It Was summit lyric is the longer gravity line",
+  SONG_BANK.find((song) => song.id === "as-it-was")?.lyric1 === "Holdin' me back, gravity's holdin' me back",
+);
+assert(
+  "Take On Me summit lyric is the longer talking-away line",
+  SONG_BANK.find((song) => song.id === "take-on-me")?.lyric1 === "We're talking away, I don't know what I'm to say",
+);
+assert(
+  "SICKO MODE summit lyric is the freezing-cold line",
+  SONG_BANK.find((song) => song.id === "sicko-mode")?.lyric1 === "Sun is down, freezin' cold",
 );
 
 function titleNeedles(song) {
@@ -338,6 +374,15 @@ const shareRankTop = buildShareText({
 });
 assert("share never drops ski-trail rank when percentile is live", shareRankTop.split("\n")[0] === "🏔️ Snowline #1 · 420/500 · Double Black · Top 11%");
 assert("share text includes the live URL", share.includes(SHARE_URL) && SHARE_URL === "https://plutonium.day/snowline");
+assert("share text appends a Beat My Score challenge URL", share.includes("https://plutonium.day/snowline/?vs=420"));
+assert("share URL helper stamps vs scores", shareUrlForScore(420) === "https://plutonium.day/snowline/?vs=420" && shareUrlForScore(0) === "https://plutonium.day/snowline/?vs=0");
+assert("challenge parser accepts 0 through 500", parseChallengeScore("0") === 0 && parseChallengeScore("420") === 420 && parseChallengeScore("500") === 500);
+assert("challenge parser ignores malformed vs values", parseChallengeScore("abc") == null && parseChallengeScore("-1") == null && parseChallengeScore("501") == null && parseChallengeScore("420.5") == null && parseChallengeScore("") == null && parseChallengeScore("4e2") == null);
+assert("challenge reader parses window search", readChallengeScore("?vs=420") === 420 && readChallengeScore("?date=2026-12-25&vs=80") === 80 && readChallengeScore("?vs=nope") == null && readChallengeScore("") == null);
+assert("challenge banner copy names the friend score", challengeBannerText(420) === "YOUR FRIEND SCORED 420/500 — CAN YOU BEAT IT?");
+assert("challenge verdict beats a lower friend score", challengeVerdict(421, 420).text === "✓ BEAT THE CHALLENGE" && challengeVerdict(421, 420).kind === "beat");
+assert("challenge verdict ties an equal friend score", challengeVerdict(420, 420).text === "TIED THE CHALLENGE" && challengeVerdict(420, 420).kind === "tie");
+assert("challenge verdict falls short of a higher friend score", challengeVerdict(400, 420).text === "FELL SHORT OF 420/500" && challengeVerdict(400, 420).kind === "short");
 assert("share squares map elevations", squaresForPoints(100).length === 10 && squaresForPoints(0).includes("⬛"));
 assert("share card is 9:16", SHARE_CARD_WIDTH === 1080 && SHARE_CARD_HEIGHT === 1920);
 assert("share card footer has no puzzle number", SHARE_CARD_FOOTER === "plutonium.day/snowline");
@@ -427,12 +472,12 @@ const plutoniumDailyStore = memoryStorage({
 });
 assert("studio reads plutonium dailyResult and parlay daily keys", studioFooterGames("2026-12-25", plutoniumDailyStore).filter((game) => game.done).length === 2);
 
-assert("html cache-busts css and js", html.includes("app.css?v=20261225d") && html.includes("app.js?v=20261225d"));
+assert("html cache-busts css and js", html.includes("app.css?v=20261225e") && html.includes("app.js?v=20261225e"));
 assert("html is branded SNOWLINE", html.includes("<title>SNOWLINE") && html.includes("https://plutonium.day/snowline"));
 assert(
   "html has OG and twitter tags",
-  html.includes('property="og:image" content="https://plutonium.day/snowline/og-image.png?v=20261225d"') &&
-    html.includes('name="twitter:image" content="https://plutonium.day/snowline/og-image.png?v=20261225d"') &&
+  html.includes('property="og:image" content="https://plutonium.day/snowline/og-image.png?v=20261225e"') &&
+    html.includes('name="twitter:image" content="https://plutonium.day/snowline/og-image.png?v=20261225e"') &&
     html.includes("twitter:card"),
 );
 assert(
@@ -440,6 +485,9 @@ assert(
   html.includes("Guess 5 daily songs from their lyrics. Fewer clues, higher score — hear the track on every reveal."),
 );
 assert("html frames the alpine launch diorama", html.includes('id="launch-scene"') && html.includes('id="launch-diorama"') && html.includes("DROP IN"));
+assert("html includes a splash challenge banner slot", html.includes('id="challenge-banner"') && html.includes("challenge-banner"));
+assert("app parses vs challenge scores and stamps verdicts", app.includes("readChallengeScore") && app.includes("challengeBannerText") && app.includes("challengeVerdict") && app.includes("challenge-verdict"));
+assert("css styles the 8-bit challenge banner and verdict", css.includes(".challenge-banner") && css.includes(".challenge-verdict.beat") && css.includes(".challenge-verdict.tie") && css.includes(".challenge-verdict.short"));
 assert("css makes DROP IN a full-width gold CTA", css.includes("max-width: 340px") && css.includes(".launchpad .drop-in-btn"));
 assert("css demotes skip wipeout", css.includes(".ghost-btn.skip") && css.includes("#24364c"));
 assert("app renders pixel diorama and slope", app.includes("alpineDioramaSvg") && app.includes("slopeSceneSvg"));
