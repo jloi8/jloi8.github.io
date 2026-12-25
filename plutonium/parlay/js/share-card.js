@@ -58,16 +58,20 @@ function drawText(ctx, text, x, y, size, color, align = "center") {
 function drawMark(ctx, status, x, y) {
   if (status === "hit") {
     px(ctx, x, y, 56, 56, PALETTE.hit);
-    px(ctx, x + 12, y + 28, 12, 12, PALETTE.cream);
-    px(ctx, x + 22, y + 36, 12, 12, PALETTE.cream);
-    px(ctx, x + 32, y + 20, 12, 16, PALETTE.cream);
+    px(ctx, x + 10, y + 28, 10, 10, PALETTE.cream);
+    px(ctx, x + 20, y + 36, 10, 10, PALETTE.cream);
+    px(ctx, x + 30, y + 26, 10, 10, PALETTE.cream);
+    px(ctx, x + 38, y + 16, 10, 12, PALETTE.cream);
   } else if (status === "cash") {
     px(ctx, x, y, 56, 56, PALETTE.gold);
-    px(ctx, x + 16, y + 16, 24, 24, PALETTE.wood);
+    px(ctx, x + 14, y + 14, 28, 28, "#ffe9a0");
+    px(ctx, x + 22, y + 22, 12, 12, PALETTE.wood);
   } else if (status === "bust") {
     px(ctx, x, y, 56, 56, PALETTE.bust);
-    px(ctx, x + 16, y + 12, 24, 20, PALETTE.cream);
-    px(ctx, x + 20, y + 32, 16, 12, PALETTE.cream);
+    px(ctx, x + 14, y + 10, 28, 22, PALETTE.cream);
+    px(ctx, x + 18, y + 16, 6, 6, PALETTE.ink);
+    px(ctx, x + 32, y + 16, 6, 6, PALETTE.ink);
+    px(ctx, x + 20, y + 34, 16, 10, PALETTE.cream);
   } else {
     px(ctx, x, y, 56, 56, PALETTE.paperDark);
     px(ctx, x + 8, y + 8, 40, 40, PALETTE.paper);

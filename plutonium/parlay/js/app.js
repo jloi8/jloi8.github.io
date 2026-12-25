@@ -296,16 +296,6 @@ function renderStandoff() {
   document.getElementById("ride-btn").addEventListener("click", onRide);
 }
 
-function ladderHtml(run) {
-  return slipLegs(run)
-    .map((leg) => {
-      const mark = leg.status === "hit" ? "HIT" : leg.status === "cash" ? "CASH" : leg.status === "bust" ? "BUST" : "—";
-      return `<li class="ladder-row ${leg.status}"><span>LEG ${leg.index + 1}</span><span>${leg.multiplier}</span><span>${mark}</span></li>`;
-    })
-    .reverse()
-    .join("");
-}
-
 function renderWhatIf() {
   const run = state.run;
   const whatIf = state.whatIf;
@@ -379,7 +369,6 @@ function renderResults() {
       ${bustBlock}
       <p class="wanted-rank">${rank}</p>
       ${slipHtml(run)}
-      <ol class="ladder">${ladderHtml(run)}</ol>
       ${peek}
       <p class="wanted-meta">${streakLine(streak)} · BANK ${formatGold(bankroll)}</p>
       <p class="countdown" id="countdown">${state.mode === "daily" ? nextParlayLabel() : "PRACTICE NEVER CLOSES"}</p>

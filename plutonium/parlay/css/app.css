@@ -74,12 +74,12 @@ body {
 
 .sun-glow {
   position: absolute;
-  right: 12%;
-  top: 10%;
-  width: 72px;
-  height: 72px;
+  right: 10px;
+  top: 58px;
+  width: 36px;
+  height: 36px;
   background: #ffd94a;
-  box-shadow: 0 0 0 8px #ffe9a0, 12px 0 0 #ffd94a, -12px 0 0 #ffd94a, 0 12px 0 #ffd94a, 0 -12px 0 #ffd94a;
+  box-shadow: 0 0 0 6px #ffe9a0, 8px 0 0 #ffd94a, -8px 0 0 #ffd94a, 0 8px 0 #ffd94a, 0 -8px 0 #ffd94a;
 }
 
 button, input { font: inherit; }
@@ -328,12 +328,11 @@ button, input { font: inherit; }
 .slip-kicker { color: var(--wood); margin-bottom: 4px; }
 
 .slip-line {
-  margin: 0 0 4px;
-  font-family: var(--hud);
-  font-size: 0.32rem;
-  line-height: 1.45;
-  color: var(--ink);
-  text-align: left;
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
 }
 
 .slip-ladder {
@@ -575,7 +574,7 @@ button, input { font: inherit; }
 }
 
 .studio-link.is-done { border-color: #7dcea0; }
-.studio-check { color: #52e396; font-size: 0.42rem; }
+.studio-check { color: #52e396; font-size: 0.48rem; font-weight: 700; }
 
 .sheet {
   position: fixed;
@@ -694,8 +693,8 @@ button, input { font: inherit; }
   .bet-btn { min-height: 56px; }
   .launch-copy { font-size: 0.7rem; }
   .prop-card { padding: 10px; }
-  .slip-line { display: none; }
   .cowboy-mini svg { width: 56px; height: auto; }
+  .wanted-card .cowboy-mini svg { width: 48px; height: auto; }
 }
 
 @media (max-height: 667px) {
@@ -724,6 +723,10 @@ button, input { font: inherit; }
   .top-actions { gap: 4px; }
   .topbar { gap: 6px; }
   .status-line { font-size: 0.34rem; }
+}
+
+@media (max-width: 699px) {
+  .sun-glow { display: none; }
 }
 
 @media (min-width: 700px) {
