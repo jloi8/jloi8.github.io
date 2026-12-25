@@ -9,10 +9,12 @@ import {
   assertDailyShape,
   buildDailyParlay,
   buildParlay,
+  buildPracticeParlay,
   dailySeed,
   daysBetween,
   nyToday,
   nyYesterday,
+  parlayDayIndex,
   parlayNumber,
 } from "../js/daily.js";
 import {
@@ -185,6 +187,8 @@ assert("daily has zero duplicate props", shape.uniqueProps);
 assert("daily props exist in the bank", shape.knownProps);
 assert("parlay #1 is the epoch date", parlayNumber("2026-12-25") === 1);
 assert("parlay number advances by day", parlayNumber("2026-12-26") === 2);
+assert("epoch dayIndex is 0", parlayDayIndex("2026-12-25") === 0);
+assert("day before epoch has negative dayIndex", parlayDayIndex("2026-12-24") === -1);
 assert("daysBetween counts calendar days", daysBetween("2026-12-25", "2026-12-31") === 6);
 assert("nyYesterday steps back one NY date", nyYesterday("2026-12-25") === "2026-12-24");
 assert("nyToday returns YYYY-MM-DD", /^\d{4}-\d{2}-\d{2}$/.test(nyToday()));
@@ -287,7 +291,7 @@ assert("bust share URL carries the busted leg", shareBust.includes("https://plut
 assert("share card is 9:16", SHARE_CARD_WIDTH === 1080 && SHARE_CARD_HEIGHT === 1920);
 assert("share card footer has no puzzle number", SHARE_CARD_FOOTER === "plutonium.day/parlay");
 
-assert("index uses cache-bust query", htmlSource.includes("app.css?v=20261225e") && htmlSource.includes("app.js?v=20261225e"));
+assert("index uses cache-bust query", htmlSource.includes("app.css?v=20261225f") && htmlSource.includes("app.js?v=20261225f"));
 assert("OG tags point at plutonium.day/parlay", htmlSource.includes("https://plutonium.day/parlay") && htmlSource.includes("og-image.png"));
 assert("Twitter card tags are present", htmlSource.includes("twitter:card") && htmlSource.includes("summary_large_image"));
 assert("viewport uses dvh-friendly mobile meta", htmlSource.includes("viewport-fit=cover"));
@@ -572,6 +576,113 @@ assert(
       typeof item.fact === "string" &&
       item.fact.trim().length > 0,
   ),
+);
+
+function fourDigitYears(text) {
+  return [...String(text || "").matchAll(/\b\d{4}\b/g)].map((match) => match[0]);
+}
+
+function yearTokens(text) {
+  return [...String(text || "").matchAll(/\b\d{3,4}\b/g)].map((match) => match[0]);
+}
+
+const elProps = PROPS.filter((item) => item.kind === "el");
+const abProps = PROPS.filter((item) => item.kind === "ab");
+assert("rewrote the full earlier/later bank", elProps.length >= 70, `got ${elProps.length}`);
+assert(
+  "zero el prompts contain more than one 4-digit year",
+  elProps.every((item) => fourDigitYears(item.prompt).length <= 1),
+  elProps
+    .filter((item) => fourDigitYears(item.prompt).length > 1)
+    .map((item) => `${item.id}: ${item.prompt}`)
+    .join(" | "),
+);
+assert(
+  "zero el prompts leak the true year from fact",
+  elProps.every((item) => {
+    const promptYears = new Set(yearTokens(item.prompt));
+    const benchmarkYears = new Set(fourDigitYears(item.prompt));
+    return yearTokens(item.fact).every((year) => benchmarkYears.has(year) || !promptYears.has(year));
+  }),
+  elProps
+    .filter((item) => {
+      const promptYears = new Set(yearTokens(item.prompt));
+      const benchmarkYears = new Set(fourDigitYears(item.prompt));
+      return yearTokens(item.fact).some((year) => !benchmarkYears.has(year) && promptYears.has(year));
+    })
+    .map((item) => `${item.id}: ${item.prompt}`)
+    .join(" | "),
+);
+assert(
+  "every el fact still states the true year for the reveal",
+  elProps.every((item) => yearTokens(item.fact).length > 0 || /century|1300s/i.test(item.fact)),
+  elProps.filter((item) => yearTokens(item.fact).length === 0 && !/century|1300s/i.test(item.fact)).map((item) => item.id).join(","),
+);
+assert(
+  "zero ab prompts leak the correct option text",
+  abProps.every((item) => {
+    const answer = item.answer === 0 ? item.a : item.b;
+    return !String(item.prompt).toLowerCase().includes(String(answer).toLowerCase());
+  }),
+  abProps
+    .filter((item) => {
+      const answer = item.answer === 0 ? item.a : item.b;
+      return String(item.prompt).toLowerCase().includes(String(answer).toLowerCase());
+    })
+    .map((item) => `${item.id}: ${item.prompt}`)
+    .join(" | "),
+);
+
+function isoFromUtcOffset(startIso, offsetDays) {
+  const [year, month, day] = startIso.split("-").map(Number);
+  return new Date(Date.UTC(year, month - 1, day + offsetDays)).toISOString().slice(0, 10);
+}
+
+const twentyOneIds = [];
+let twentyOneCatsOk = true;
+let twentyOneShapeOk = true;
+for (let i = 0; i < 21; i += 1) {
+  const date = isoFromUtcOffset("2026-12-25", i);
+  const board = buildDailyParlay(date);
+  const again = buildDailyParlay(date);
+  const boardShape = assertDailyShape(board);
+  if (!boardShape.fiveLegs || !boardShape.uniqueCategories || !boardShape.uniqueProps || !boardShape.knownProps) {
+    twentyOneShapeOk = false;
+  }
+  if (new Set(board.legs.map((leg) => leg.category)).size !== 5) twentyOneCatsOk = false;
+  if (JSON.stringify(board.propIds) !== JSON.stringify(again.propIds) || JSON.stringify(board.legs) !== JSON.stringify(again.legs)) {
+    twentyOneShapeOk = false;
+  }
+  twentyOneIds.push(...board.propIds);
+}
+assert("21 consecutive days keep 5 distinct categories", twentyOneCatsOk && twentyOneShapeOk);
+assert(
+  "21-day no-repeat window is 2026-12-25 through 2027-01-14",
+  isoFromUtcOffset("2026-12-25", 0) === "2026-12-25" && isoFromUtcOffset("2026-12-25", 20) === "2027-01-14",
+);
+assert(
+  "zero duplicate prop IDs across 21 consecutive days",
+  twentyOneIds.length === 105 && new Set(twentyOneIds).size === 105,
+  `got ${new Set(twentyOneIds).size} unique of ${twentyOneIds.length}`,
+);
+assert(
+  "daily picker is deterministic for the same date",
+  JSON.stringify(buildDailyParlay("2026-12-25").legs) === JSON.stringify(buildDailyParlay("2026-12-25").legs) &&
+    JSON.stringify(buildDailyParlay("2027-01-14").propIds) === JSON.stringify(buildDailyParlay("2027-01-14").propIds),
+);
+const preEpoch = buildDailyParlay("2026-12-24");
+const preEpochShape = assertDailyShape(preEpoch);
+assert(
+  "negative dayIndex still deals a valid 5-leg board",
+  parlayDayIndex("2026-12-24") === -1 && preEpochShape.fiveLegs && preEpochShape.uniqueCategories && preEpochShape.uniqueProps && preEpochShape.knownProps,
+);
+const practiceA = buildPracticeParlay("practice-a");
+const practiceB = buildPracticeParlay("practice-b");
+assert(
+  "practice mode still draws fresh 5-category slates",
+  assertDailyShape(practiceA).uniqueCategories &&
+    assertDailyShape(practiceB).uniqueCategories &&
+    practiceA.propIds.join() !== practiceB.propIds.join(),
 );
 
 const weekBoards = [];
