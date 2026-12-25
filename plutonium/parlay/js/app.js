@@ -43,6 +43,12 @@ import {
 } from "./streak.js";
 import { studioFooterHtml } from "./studio.js";
 import { buildShareText } from "./share.js";
+import {
+  challengeBanner,
+  challengeVerdict,
+  challengeVerdictKind,
+  parseChallenge,
+} from "./challenge.js";
 import { SHARE_CARD_FILENAME, canvasToBlob, renderShareCard } from "./share-card.js";
 import {
   PAYOUT_BARS,
@@ -111,6 +117,7 @@ const state = {
   dailyStats: null,
   percentileToken: 0,
   percentileAnim: 0,
+  challenge: null,
 };
 
 function loadDailyStore() {
@@ -282,14 +289,19 @@ function renderSaloonFloor() {
 
 function renderLaunch() {
   const run = state.run;
-  const dateLabel = state.mode === "practice" ? "Unlimited practice" : formatNyDate(state.date);
+  const dateLabel = state.mode === "practice" ? "UNLIMITED PRACTICE" : formatNyDate(state.date);
   const resume = run.phase !== "launch" && !run.completed;
   const reorder = !resume && canReorderLegs(run);
+  const challengeCopy = challengeBanner(state.challenge);
+  const challengeBlock = challengeCopy
+    ? `<p class="challenge-banner" id="challenge-banner">${challengeCopy}</p>`
+    : "";
   els.stage.innerHTML = `
     <section class="launchpad">
       <p class="launch-kicker">High Noon · Press Your Luck</p>
       <h1 class="launch-title">PARLAY</h1>
       <p class="launch-date">${dateLabel}</p>
+      ${challengeBlock}
       <div class="launch-scene">${cowboySvg(5)}</div>
       ${slipHtml(run, null, { reorder })}
       <p class="launch-copy">${reorder ? "Tap ▲▼ to put a shaky category on Leg 1.<br />Cash out, or ride the whole pot." : "Five saloon props. One gold stake.<br />Cash out, or ride the whole pot."}</p>
@@ -473,12 +485,18 @@ function renderResults() {
     ? `<p class="bust-stamp" id="bust-stamp">${bustStamp(run)}</p><p class="bust-lost" id="bust-lost">${bustLostLabel(run)}</p>`
     : `<h2 class="wanted-title">${resultHeadline(run)}</h2>`;
   const statsBlock = state.mode === "daily" ? dailyRankHtml(state.dailyStats) : "";
+  const vsVerdict = challengeVerdict(run, state.challenge);
+  const vsKind = challengeVerdictKind(run, state.challenge);
+  const challengeBlock = vsVerdict
+    ? `<p class="challenge-verdict is-${vsKind}" id="challenge-verdict">${vsVerdict}</p>`
+    : "";
   els.stage.innerHTML = `
     <section class="wanted-card ${run.busted ? "is-bust" : "is-win"}">
       <p class="wanted-kicker">SALOON TICKET</p>
       <div class="cowboy-mini">${cowboySvg(4)}</div>
       ${bustBlock}
       <p class="wanted-rank">${rank}</p>
+      ${challengeBlock}
       ${whatIfLine}
       ${slipHtml(run)}
       ${statsBlock}
@@ -900,6 +918,7 @@ function boot() {
   updateViewport();
   bind();
   const params = new URLSearchParams(location.search);
+  state.challenge = parseChallenge(location.search);
   if (params.get("practice") === "1") {
     startPractice();
     return;
@@ -917,6 +936,9 @@ window.PARLAY = {
   renderShareCard: () => renderShareCard(els.shareCanvas, state.run, shareExtras()),
   slipTeaserLine: () => slipTeaserLine(state.run),
   studioFooterHtml,
+  parseChallenge,
+  challengeBanner,
+  challengeVerdict,
 };
 
 boot();

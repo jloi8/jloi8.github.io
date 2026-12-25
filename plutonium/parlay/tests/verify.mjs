@@ -1,5 +1,7 @@
-import { existsSync, readFileSync, statSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { spawn } from "node:child_process";
+import { createReadStream, existsSync, readFileSync, statSync } from "node:fs";
+import { createServer } from "node:http";
+import { dirname, extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { hashString, mulberry32, shuffle } from "../js/rng.js";
 import { CATEGORIES, KIND_LABELS, PROPS, propsByCategory } from "../js/props.js";
@@ -53,6 +55,13 @@ import {
 } from "../js/streak.js";
 import { SHARE_URL, buildShareText, shareLegSquares } from "../js/share.js";
 import {
+  challengeBanner,
+  challengeShareUrl,
+  challengeVerdict,
+  parseChallenge,
+} from "../js/challenge.js";
+import { formatNyDate } from "../js/daily.js";
+import {
   GAME_ID,
   betterThanPercent,
   clampScore,
@@ -84,6 +93,7 @@ const audioSource = readFileSync(join(root, "js/audio.js"), "utf8");
 const studioSource = readFileSync(join(root, "js/studio.js"), "utf8");
 const apiSource = readFileSync(join(root, "js/api.js"), "utf8");
 const shareSource = readFileSync(join(root, "js/share.js"), "utf8");
+const challengeSource = readFileSync(join(root, "js/challenge.js"), "utf8");
 
 let failed = 0;
 let passed = 0;
@@ -161,7 +171,7 @@ const ouHlCount = PROPS.filter((p) => p.kind === "ou" || p.kind === "hl").length
 const abCount = PROPS.filter((p) => p.kind === "ab").length;
 assert("prop mix has 70+ over/under and higher/lower showdowns", ouHlCount >= 70, `got ${ouHlCount}`);
 assert("drier binary trivia is no longer the majority", abCount <= 60, `got ${abCount}`);
-assert("replaced capital trivia with stat showdowns", !propsSource.includes("What is the capital of Australia?") && propsSource.includes("Australia covers about 7.69 million km²"));
+assert("replaced capital trivia with stat showdowns", !propsSource.includes("What is the capital of Australia?") && propsSource.includes("Australia's total area — Over or Under 7 million km²?"));
 
 const day = "2026-12-25";
 const dailyA = buildDailyParlay(day);
@@ -268,14 +278,16 @@ assert("NY midnight lands on the next NY date", nyToday(new Date(nextNyMidnightM
 const shareCash = buildShareText(cash3);
 assert("cash-out share text is spoiler-free", shareCash.includes("Cashed Out $750") && shareCash.includes("Frontier Gambler") && !shareCash.includes(parlay.legs[0].prompt));
 assert("share text includes the public URL", shareCash.includes(SHARE_URL));
+assert("cash-out share URL carries the payout challenge", shareCash.includes("https://plutonium.day/parlay/?vs=750"));
 assert("share squares include all five multipliers", ["1.5×", "2.0×", "2.5×", "3.0×", "4.0×"].every((label) => shareLegSquares(cash3).includes(label)));
 const shareBust = buildShareText(bust5);
 assert("bust share text records the lost pot", shareBust.includes("Busted on Leg 5") && shareBust.includes("$2,250"));
+assert("bust share URL carries the busted leg", shareBust.includes("https://plutonium.day/parlay/?vs=bust5"));
 
 assert("share card is 9:16", SHARE_CARD_WIDTH === 1080 && SHARE_CARD_HEIGHT === 1920);
 assert("share card footer has no puzzle number", SHARE_CARD_FOOTER === "plutonium.day/parlay");
 
-assert("index uses cache-bust query", htmlSource.includes("app.css?v=20261225d") && htmlSource.includes("app.js?v=20261225d"));
+assert("index uses cache-bust query", htmlSource.includes("app.css?v=20261225e") && htmlSource.includes("app.js?v=20261225e"));
 assert("OG tags point at plutonium.day/parlay", htmlSource.includes("https://plutonium.day/parlay") && htmlSource.includes("og-image.png"));
 assert("Twitter card tags are present", htmlSource.includes("twitter:card") && htmlSource.includes("summary_large_image"));
 assert("viewport uses dvh-friendly mobile meta", htmlSource.includes("viewport-fit=cover"));
@@ -416,6 +428,168 @@ assert("practice never posts a daily score", appSource.includes('state.mode !== 
 assert("results render the daily histogram when stats arrive", appSource.includes("BETTER THAN") || apiSource.includes("BETTER THAN") && appSource.includes("daily-rank") && cssSource.includes(".daily-rank-bar.you"));
 assert("studio source now lists Snowline", studioSource.includes('id: "snowline"') && studioSource.includes("/snowline/") && !studioSource.includes("Lyric Drop"));
 assert("share helper keeps Top X% on the headline", shareSource.includes("line1") && shareSource.includes("topLine"));
+assert("splash date is uppercase studio style", formatNyDate("2026-12-25") === "FRIDAY, DEC 25");
+assert("challenge parser accepts payouts and busts", parseChallenge("?vs=1800")?.payout === 1800 && parseChallenge("vs=bust5")?.leg === 5 && parseChallenge("?vs=0")?.payout === 0);
+assert("challenge parser ignores malformed values", parseChallenge("?vs=9001") === null && parseChallenge("?vs=bust6") === null && parseChallenge("?vs=-3") === null && parseChallenge("?vs=12.5") === null && parseChallenge("?vs=abc") === null);
+assert("challenge banners match the three splash states", challengeBanner(parseChallenge("?vs=1800")) === "YOUR FRIEND CASHED OUT $1,800 — CAN YOU BEAT IT?" && challengeBanner(parseChallenge("?vs=bust5")) === "YOUR FRIEND BUSTED ON LEG 5 — DON'T CHOKE" && challengeBanner(parseChallenge("?vs=0")) === "YOUR FRIEND WALKED AWAY EMPTY — BEAT $0");
+assert("cash-out challenge URL uses the public slash path", challengeShareUrl(cash3) === "https://plutonium.day/parlay/?vs=750");
+assert("bust challenge URL names the failed leg", challengeShareUrl(bust5) === "https://plutonium.day/parlay/?vs=bust5");
+assert("higher payout beats a numeric challenge", challengeVerdict(sweep, parseChallenge("?vs=1800")) === "✓ BEAT THE CHALLENGE");
+assert("matching payout ties a numeric challenge", challengeVerdict(cash3, parseChallenge("?vs=750")) === "TIED THE CHALLENGE");
+assert("lower payout falls short of the challenge", challengeVerdict(cash3, parseChallenge("?vs=1800")) === "FELL SHORT OF $1,800");
+assert("any cash beats a busted friend", challengeVerdict(cash3, parseChallenge("?vs=bust5")) === "✓ BEAT THE CHALLENGE");
+assert("two busts stamp the shared choke line", challengeVerdict(bust5, parseChallenge("?vs=bust2")) === "BUSTED TOO — TRY TOMORROW");
+assert("splash and ticket render challenge UI", appSource.includes("challenge-banner") && appSource.includes("challenge-verdict") && cssSource.includes(".challenge-banner") && challengeSource.includes("parseChallenge"));
+
+const OU_TRUTH = {
+  "geo-canberra": [7.69, 7.692],
+  "geo-africa-countries": [54],
+  "geo-nile-continent": [6650],
+  "geo-fuji": [3776],
+  "geo-thames": [346],
+  "spt-marathon": [26.2, 42.195],
+  "spt-rim": [10],
+  "spt-soccer-90": [90],
+  "spt-stanley": [82],
+  "spt-shot-clock": [24],
+  "spt-golf-holes": [18],
+  "spt-tour": [21],
+  "spt-perfect-game": [27],
+  "spt-world-cup": [4],
+  "spt-olympic-pool": [50],
+  "spt-cricket": [5],
+  "spt-nba-minutes": [48],
+  "mov-psycho": [194],
+  "mov-casablanca": [2.92],
+  "mov-godfather": [175],
+  "mus-liverpool": [66],
+  "mus-guitar": [6],
+  "mus-piano": [88],
+  "mus-reggae": [30],
+  "mus-beethoven": [74],
+  "mus-octave": [8],
+  "mus-cd": [44.1, 44100],
+  "mus-strings-bass": [4],
+  "sci-boil": [100],
+  "sci-mercury": [8],
+  "sci-bones": [206],
+  "sci-gold": [79],
+  "sci-absolute-zero": [-273.15],
+  "sci-light": [299792, 300000],
+  "sci-circumference": [40075],
+  "sci-h2o": [60],
+  "sci-venus-day": [243, 225],
+  "sci-oxygen-atomic": [8],
+  "nat-cheetah": [100, 110],
+  "nat-octopus-arms": [8],
+  "nat-insect": [6],
+  "nat-ostrich": [1.4],
+  "tec-windows": [480],
+  "tec-byte": [8],
+  "tec-usb": [160, 144],
+};
+
+function numericTokens(text) {
+  return [...String(text || "").replace(/,/g, "").matchAll(/-?\d+(?:\.\d+)?/g)].map((match) => match[0]);
+}
+
+function promptLeaksTruth(prompt, truths) {
+  const hay = String(prompt || "").replace(/,/g, "");
+  return truths.some((truth) => {
+    const token = String(truth);
+    const escaped = token.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    return new RegExp(`(^|[^0-9.])${escaped}([^0-9.]|$)`).test(hay);
+  });
+}
+
+const ouProps = PROPS.filter((item) => item.kind === "ou");
+const hlProps = PROPS.filter((item) => item.kind === "hl");
+assert("rewrote the full spoiler-prone over/under bank", ouProps.length >= 45, `got ${ouProps.length}`);
+assert(
+  "zero ou or hl prompts use compared with",
+  PROPS.filter((item) => item.kind === "ou" || item.kind === "hl").every((item) => !/compared with/i.test(item.prompt)),
+);
+assert(
+  "every ou prop has a recorded truth value",
+  ouProps.every((item) => Array.isArray(OU_TRUTH[item.id]) && OU_TRUTH[item.id].length > 0),
+  ouProps.filter((item) => !OU_TRUTH[item.id]).map((item) => item.id).join(","),
+);
+assert(
+  "zero ou prompts leak the true answer value",
+  ouProps.every((item) => !promptLeaksTruth(item.prompt, OU_TRUTH[item.id] || [])),
+  ouProps.filter((item) => promptLeaksTruth(item.prompt, OU_TRUTH[item.id] || [])).map((item) => `${item.id}: ${item.prompt}`).join(" | "),
+);
+assert(
+  "ou answers still match OVER/UNDER against the posted line",
+  ouProps.every((item) => {
+    const lineMatch = String(item.prompt).replace(/,/g, "").replace(/−/g, "-").match(/Over or Under\s+\$?(-?\d+(?:\.\d+)?)/i);
+    if (!lineMatch) return false;
+    const line = Number(lineMatch[1]);
+    const truth = OU_TRUTH[item.id][0];
+    const shouldOver = truth > line;
+    return item.a === "OVER" && item.b === "UNDER" && item.answer === (shouldOver ? 0 : 1);
+  }),
+  ouProps
+    .filter((item) => {
+      const lineMatch = String(item.prompt).replace(/,/g, "").replace(/−/g, "-").match(/Over or Under\s+\$?(-?\d+(?:\.\d+)?)/i);
+      if (!lineMatch) return true;
+      const line = Number(lineMatch[1]);
+      const truth = OU_TRUTH[item.id]?.[0];
+      return item.answer !== (truth > line ? 0 : 1);
+    })
+    .map((item) => item.id)
+    .join(","),
+);
+assert(
+  "hl prompts hide the measured totals",
+  hlProps.every((item) => {
+    const facts = numericTokens(item.fact).filter((token) => token.length >= 2 || token.includes("."));
+    return facts.every((token) => !promptLeaksTruth(item.prompt, [token]));
+  }),
+  hlProps
+    .filter((item) =>
+      numericTokens(item.fact)
+        .filter((token) => token.length >= 2 || token.includes("."))
+        .some((token) => promptLeaksTruth(item.prompt, [token])),
+    )
+    .map((item) => item.id)
+    .join(","),
+);
+assert(
+  "hl options do not print the measured season lengths",
+  hlProps.every((item) => !/\d+\s*games/i.test(`${item.a} ${item.b}`)),
+);
+assert(
+  "every prop has valid id, cat, type, a, b, ans, and fact",
+  PROPS.every(
+    (item) =>
+      item.id &&
+      CATEGORIES.includes(item.category) &&
+      KIND_LABELS[item.kind] &&
+      item.a &&
+      item.b &&
+      (item.answer === 0 || item.answer === 1) &&
+      typeof item.fact === "string" &&
+      item.fact.trim().length > 0,
+  ),
+);
+
+const weekBoards = [];
+for (const date of ["2026-12-25", "2026-12-26", "2026-12-27", "2026-12-28", "2026-12-29", "2026-12-30", "2026-12-31"]) {
+  const board = buildDailyParlay(date);
+  const boardShape = assertDailyShape(board);
+  assert(`seeded board ${date} keeps five unique legs`, boardShape.fiveLegs && boardShape.uniqueCategories && boardShape.uniqueProps && boardShape.knownProps);
+  weekBoards.push({
+    date,
+    number: board.number,
+    legs: board.legs.map((leg) => `${leg.category} · ${leg.typeLabel} · ${leg.id} · ${leg.prompt}`),
+  });
+}
+console.log("\nSEEDED DAILY BOARDS 2026-12-25 through 2026-12-31");
+for (const board of weekBoards) {
+  console.log(`Parlay #${board.number} · ${board.date}`);
+  board.legs.forEach((line, index) => console.log(`  L${index + 1} ${line}`));
+}
 
 const posted = [];
 const fakeFetch = async (url, options = {}) => {
@@ -438,6 +612,171 @@ const firstLoad = await loadDailyStats(day, 750, { fetchImpl: fakeFetch, storage
 assert("first daily finish posts the parlay score once", firstLoad?.score === 750 && posted.filter((row) => row.method === "POST").length === 1 && posted[0].body.includes('"game":"parlay"'));
 const secondLoad = await loadDailyStats(day, 750, { fetchImpl: fakeFetch, storage: scoreStore });
 assert("refreshing the ticket fetches stats instead of posting again", secondLoad?.totalPlayers === 8 && posted.filter((row) => row.method === "POST").length === 1 && posted.some((row) => row.method === "GET" && row.url.includes("game=parlay")));
+
+const MIME = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".png": "image/png",
+  ".svg": "image/svg+xml",
+};
+
+function chromePath() {
+  return ["/usr/local/bin/google-chrome", "/usr/bin/google-chrome", "/usr/bin/google-chrome-stable", "/usr/bin/chromium", "/usr/bin/chromium-browser"].find((path) => existsSync(path)) || "";
+}
+
+function startStaticServer() {
+  const siteRoot = join(root, "..");
+  const server = createServer((req, res) => {
+    const url = new URL(req.url || "/", "http://127.0.0.1");
+    let filePath = join(siteRoot, decodeURIComponent(url.pathname));
+    if (url.pathname.endsWith("/")) filePath = join(filePath, "index.html");
+    if (!filePath.startsWith(siteRoot) || !existsSync(filePath) || !statSync(filePath).isFile()) {
+      res.writeHead(404);
+      res.end("not found");
+      return;
+    }
+    res.writeHead(200, { "content-type": MIME[extname(filePath)] || "application/octet-stream" });
+    createReadStream(filePath).pipe(res);
+  });
+  return new Promise((resolve) => {
+    server.listen(0, "127.0.0.1", () => resolve(server));
+  });
+}
+
+async function withChrome(run) {
+  const executable = chromePath();
+  if (!executable) {
+    assert("headless Chrome is available for challenge flow tests", false, "Chrome/Chromium not found");
+    return;
+  }
+  const port = 9333 + Math.floor(Math.random() * 200);
+  const chrome = spawn(executable, [
+    "--headless=new",
+    "--disable-gpu",
+    "--no-sandbox",
+    `--remote-debugging-port=${port}`,
+    `--user-data-dir=/tmp/parlay-verify-chrome-${port}`,
+    "about:blank",
+  ], { stdio: "ignore" });
+  try {
+    let version;
+    for (let i = 0; i < 40; i += 1) {
+      try {
+        version = await fetch(`http://127.0.0.1:${port}/json/version`).then((res) => res.json());
+        break;
+      } catch {
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      }
+    }
+    if (!version?.webSocketDebuggerUrl) throw new Error("Chrome debugger did not start");
+    await run(port);
+  } finally {
+    chrome.kill("SIGKILL");
+  }
+}
+
+async function openPage(port, url) {
+  const target = await fetch(`http://127.0.0.1:${port}/json/new?${encodeURIComponent(url)}`, { method: "PUT" }).then((res) => res.json());
+  const ws = new WebSocket(target.webSocketDebuggerUrl);
+  await new Promise((resolve, reject) => {
+    ws.addEventListener("open", resolve);
+    ws.addEventListener("error", reject);
+  });
+  let nextId = 0;
+  const pending = new Map();
+  const errors = [];
+  ws.addEventListener("message", (event) => {
+    const msg = JSON.parse(event.data);
+    if (msg.method === "Runtime.exceptionThrown") {
+      errors.push(msg.params?.exceptionDetails?.text || "exception");
+    }
+    if (msg.method === "Runtime.consoleAPICalled" && msg.params?.type === "error") {
+      errors.push((msg.params.args || []).map((arg) => arg.value || arg.description || "").join(" "));
+    }
+    if (msg.id && pending.has(msg.id)) {
+      const { resolve, reject } = pending.get(msg.id);
+      pending.delete(msg.id);
+      if (msg.error) reject(new Error(msg.error.message));
+      else resolve(msg.result);
+    }
+  });
+  const send = (method, params = {}) => new Promise((resolve, reject) => {
+    const id = ++nextId;
+    pending.set(id, { resolve, reject });
+    ws.send(JSON.stringify({ id, method, params }));
+  });
+  await send("Page.enable");
+  await send("Runtime.enable");
+  await send("Page.navigate", { url });
+  await new Promise((resolve) => setTimeout(resolve, 700));
+  const evaluate = async (expression) => {
+    const result = await send("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true });
+    if (result.exceptionDetails) throw new Error(result.exceptionDetails.text || "evaluate failed");
+    return result.result?.value;
+  };
+  return { send, evaluate, errors, close: () => ws.close() };
+}
+
+const staticServer = await startStaticServer();
+const staticPort = staticServer.address().port;
+try {
+  await withChrome(async (port) => {
+    const splash = await openPage(port, `http://127.0.0.1:${staticPort}/parlay/?skipftue=1`);
+    const splashState = await splash.evaluate(`({
+      date: document.querySelector(".launch-date")?.textContent || "",
+      banner: document.getElementById("challenge-banner")?.textContent || "",
+      errors: window.PARLAY ? 0 : 1
+    })`);
+    assert("headless splash loads with uppercase date and no challenge banner", splashState?.date === "FRIDAY, DEC 25" && !splashState?.banner && splash.errors.length === 0, JSON.stringify({ splashState, errors: splash.errors }));
+    splash.close();
+
+    const cash = await openPage(port, `http://127.0.0.1:${staticPort}/parlay/?vs=1800&skipftue=1`);
+    const cashBanner = await cash.evaluate(`document.getElementById("challenge-banner")?.textContent || ""`);
+    assert("headless ?vs=1800 renders the cash-out challenge banner", cashBanner === "YOUR FRIEND CASHED OUT $1,800 — CAN YOU BEAT IT?" && cash.errors.length === 0, cashBanner);
+    cash.close();
+
+    const bust = await openPage(port, `http://127.0.0.1:${staticPort}/parlay/?vs=bust5&skipftue=1`);
+    const bustBanner = await bust.evaluate(`document.getElementById("challenge-banner")?.textContent || ""`);
+    assert("headless ?vs=bust5 renders the bust challenge banner", bustBanner === "YOUR FRIEND BUSTED ON LEG 5 — DON'T CHOKE" && bust.errors.length === 0, bustBanner);
+    bust.close();
+
+    const empty = await openPage(port, `http://127.0.0.1:${staticPort}/parlay/?vs=0&skipftue=1`);
+    const emptyBanner = await empty.evaluate(`document.getElementById("challenge-banner")?.textContent || ""`);
+    assert("headless ?vs=0 renders the empty-wallet banner", emptyBanner === "YOUR FRIEND WALKED AWAY EMPTY — BEAT $0" && empty.errors.length === 0, emptyBanner);
+    empty.close();
+
+    const bad = await openPage(port, `http://127.0.0.1:${staticPort}/parlay/?vs=bust9&skipftue=1`);
+    const badBanner = await bad.evaluate(`document.getElementById("challenge-banner")?.textContent || ""`);
+    assert("headless malformed vs is ignored", !badBanner && bad.errors.length === 0, badBanner);
+    bad.close();
+
+    const play = await openPage(port, `http://127.0.0.1:${staticPort}/parlay/?vs=150&skipftue=1`);
+    await play.evaluate(`localStorage.clear()`);
+    await play.send("Page.reload");
+    await new Promise((resolve) => setTimeout(resolve, 700));
+    await play.evaluate(`document.getElementById("deal-btn")?.click()`);
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    const pick = await play.evaluate(`(() => {
+      const state = window.PARLAY.getState();
+      const answer = state.run.parlay.legs[0].answer;
+      document.querySelector('.bet-btn[data-choice="' + answer + '"]')?.click();
+      return answer;
+    })()`);
+    await new Promise((resolve) => setTimeout(resolve, 700));
+    await play.evaluate(`document.getElementById("cash-btn")?.click()`);
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    const ticket = await play.evaluate(`({
+      verdict: document.getElementById("challenge-verdict")?.textContent || "",
+      share: window.PARLAY.buildShareText(),
+      phase: window.PARLAY.getState().run.phase
+    })`);
+    assert("headless cash-out ticket ties a $150 challenge", ticket?.phase === "results" && ticket?.verdict === "TIED THE CHALLENGE" && String(ticket?.share || "").includes("?vs=150") && play.errors.length === 0, JSON.stringify({ pick, ticket, errors: play.errors }));
+    play.close();
+  });
+} finally {
+  staticServer.close();
+}
 
 console.log(`\n${passed} passed, ${failed} failed`);
 if (failed) process.exit(1);

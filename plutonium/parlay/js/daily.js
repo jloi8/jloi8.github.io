@@ -52,7 +52,9 @@ export function formatNyDate(dateStr = nyToday()) {
     weekday: "long",
     month: "short",
     day: "numeric",
-  }).format(utc);
+  })
+    .format(utc)
+    .toUpperCase();
 }
 
 export function dailySeed(dateStr) {

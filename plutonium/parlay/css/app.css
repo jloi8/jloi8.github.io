@@ -328,6 +328,44 @@ button, input { font: inherit; }
   font-family: var(--read);
 }
 
+.launch-date {
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.challenge-banner,
+.challenge-verdict {
+  margin: 0;
+  width: 100%;
+  padding: 8px 8px;
+  border: 2px solid var(--gold);
+  background: #3a2a10;
+  color: var(--gold);
+  font-family: var(--hud);
+  font-size: 0.42rem;
+  line-height: 1.55;
+  letter-spacing: 0.02em;
+  box-shadow: 3px 3px 0 var(--shadow);
+}
+
+.challenge-verdict.is-beat {
+  background: #143d24;
+  border-color: var(--gold);
+  color: #d9f2c8;
+}
+
+.challenge-verdict.is-tie {
+  background: #3a2a10;
+  border-color: var(--brass);
+  color: var(--gold);
+}
+
+.challenge-verdict.is-short {
+  background: #3a120c;
+  border-color: #ffb4a8;
+  color: #ffd65a;
+}
+
 .launch-scene, .cowboy-mini {
   image-rendering: pixelated;
   filter: drop-shadow(4px 4px 0 #2a1810);
