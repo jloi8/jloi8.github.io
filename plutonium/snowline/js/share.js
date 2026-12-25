@@ -25,8 +25,8 @@ export function shareHeadline({ number, elevation, topPercent, totalPlayers }) {
   const rank = rankForElevation(elevation);
   const players = Number(totalPlayers) || 0;
   const top = Number(topPercent);
-  const topBit = players >= 5 && Number.isFinite(top) ? ` · Top ${Math.round(top)}%` : ` · ${rank.name}`;
-  return `🏔️ Snowline #${number} · ${elevation}/500${topBit}`;
+  const topBit = players >= 5 && Number.isFinite(top) ? ` · Top ${Math.round(top)}%` : "";
+  return `🏔️ Snowline #${number} · ${elevation}/500 · ${rank.name}${topBit}`;
 }
 
 export function buildShareText({ number, elevation, rounds, topPercent, totalPlayers }) {

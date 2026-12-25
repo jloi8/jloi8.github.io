@@ -34,6 +34,70 @@ export const SKIER_ROWS = [
   "................",
 ];
 
+export const SKIER_CARVE_ROWS = [
+  ".......kkkk.....",
+  "......krrrrk....",
+  ".....krryyrrk...",
+  ".....kppppppk...",
+  ".....kpcyycpk...",
+  "......kppppk....",
+  ".....kkbbbbkk...",
+  "....kbbwbbwbbk..",
+  "...ykbwbbbbwbyk.",
+  "....ykbbbbbbky..",
+  ".....kbbkkbbk...",
+  ".....kd....dk...",
+  "....knn....nnk..",
+  "...knnnk..knnnk.",
+  "..kwwwwk..kwwwwk",
+  "................",
+];
+
+export const SKIER_JUMP_ROWS = [
+  ".y............y.",
+  ".yk..........ky.",
+  "..k..........k..",
+  "......kkkk......",
+  ".....krrrrk.....",
+  "....krryyrrk....",
+  "....kppppppk....",
+  "....kpcyycpk....",
+  ".....kppppk.....",
+  "....kkbbbbkk....",
+  "...kbbwbbwbbk...",
+  "....kbbbbbbk....",
+  "....kbbkkbbk....",
+  "....kd....dk....",
+  "...knn....nnk...",
+  "..kwwwwk..kwwwwk",
+];
+
+export const SKIER_TUMBLE_ROWS = [
+  "................",
+  "..kwwwwk........",
+  "...knnnk.kkkk...",
+  "....knn.krrrrk..",
+  ".....k.krryyrrk.",
+  "......kppppppk..",
+  ".....kpcyycpk...",
+  "....kkbbbbkk....",
+  "...kbbwbbwbbk...",
+  "..ykbwbbbbwbyk..",
+  "...ykbbbbbbky...",
+  "....kbbkkbbk....",
+  ".....kd..dk.....",
+  "......knn.nnk...",
+  ".....kwwwwkwwk..",
+  "................",
+];
+
+export const SKIER_POSES = {
+  idle: SKIER_ROWS,
+  carve: SKIER_CARVE_ROWS,
+  jump: SKIER_JUMP_ROWS,
+  tumble: SKIER_TUMBLE_ROWS,
+};
+
 export function drawPixelSprite(ctx, rows, palette, x, y, scale = 4) {
   for (let row = 0; row < rows.length; row += 1) {
     const line = rows[row];
@@ -46,18 +110,19 @@ export function drawPixelSprite(ctx, rows, palette, x, y, scale = 4) {
   }
 }
 
-export function skierSvg(scale = 4) {
+export function skierSvg(scale = 4, pose = "idle") {
+  const rows = SKIER_POSES[pose] || SKIER_ROWS;
   const w = 16 * scale;
   const h = 16 * scale;
   let rects = "";
-  SKIER_ROWS.forEach((line, row) => {
+  rows.forEach((line, row) => {
     [...line].forEach((ch, col) => {
       const color = SKIER_PALETTE[ch];
       if (!color) return;
       rects += `<rect x="${col * scale}" y="${row * scale}" width="${scale}" height="${scale}" fill="${color}"/>`;
     });
   });
-  return `<svg class="skier-svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" shape-rendering="crispEdges" aria-hidden="true">${rects}</svg>`;
+  return `<svg class="skier-svg skier-${pose}" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" shape-rendering="crispEdges" aria-hidden="true">${rects}</svg>`;
 }
 
 function rect(x, y, w, h, fill) {
@@ -151,11 +216,3 @@ export function slopeSceneSvg() {
   </svg>`;
 }
 
-export function backdropPeaksSvg() {
-  return `<svg class="peaks-svg" viewBox="0 0 360 180" width="360" height="180" preserveAspectRatio="xMidYMax slice" aria-hidden="true" shape-rendering="crispEdges">
-    ${steppedPeak(-10, 150, 140, 110, "#c5d9ea", "#f7fcff", "#9bb8cc")}
-    ${steppedPeak(90, 158, 180, 140, "#e7f2f9", "#f7fcff", "#c5d9ea")}
-    ${steppedPeak(230, 152, 150, 118, "#d0e3f0", "#f7fcff", "#9bb8cc")}
-    ${rect(0, 150, 360, 30, "#f7fcff")}
-  </svg>`;
-}

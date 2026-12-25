@@ -187,8 +187,22 @@ export function sfxClick() {
 }
 
 export function sfxCarve() {
-  noiseBurst({ dur: 0.18, gain: 0.07, hp: 1200 });
-  tone({ freq: 420, dur: 0.16, type: "triangle", gain: 0.05, slide: -180 });
+  noiseBurst({ dur: 0.2, gain: 0.08, hp: 1400 });
+  tone({ freq: 520, dur: 0.18, type: "triangle", gain: 0.055, slide: -240 });
+  tone({ freq: 280, dur: 0.12, type: "square", gain: 0.03, slide: -80, delay: 0.04 });
+}
+
+export function sfxSparkle() {
+  tone({ freq: 880, dur: 0.07, gain: 0.06 });
+  tone({ freq: 1174, dur: 0.08, gain: 0.06, delay: 0.06 });
+  tone({ freq: 1568, dur: 0.12, gain: 0.07, delay: 0.12 });
+  noiseBurst({ dur: 0.1, gain: 0.035, hp: 2400, delay: 0.02 });
+}
+
+export function sfxSnowThud() {
+  noiseBurst({ dur: 0.22, gain: 0.09, hp: 280 });
+  tone({ freq: 110, dur: 0.18, type: "triangle", gain: 0.07, slide: -40 });
+  tone({ freq: 72, dur: 0.16, type: "square", gain: 0.04, delay: 0.04 });
 }
 
 export function sfxWin() {
@@ -202,6 +216,7 @@ export function sfxMiss() {
 }
 
 export function sfxWipeout() {
+  sfxSnowThud();
   noiseBurst({ dur: 0.28, gain: 0.08, hp: 400 });
   tone({ freq: 140, dur: 0.3, type: "sawtooth", gain: 0.06, slide: -80 });
 }
