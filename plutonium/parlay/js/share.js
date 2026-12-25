@@ -1,7 +1,8 @@
 import { MULTIPLIERS, formatGold, rankForPayout, whatIfShareLine } from "./game.js";
 import { shareTopLine } from "./api.js";
+import { SHARE_URL, challengeShareUrl } from "./challenge.js";
 
-export const SHARE_URL = "https://plutonium.day/parlay";
+export { SHARE_URL };
 export const SHARE_HIT = "🟩";
 export const SHARE_CASHOUT = "💰";
 export const SHARE_BUST = "💀";
@@ -35,5 +36,5 @@ export function buildShareText(run, extras = {}) {
   const topLine = extras.topLine || shareTopLine(extras.stats || run?.dailyStats);
   const whatIf = extras.whatIfLine || whatIfShareLine(run);
   const line1 = topLine ? `${headline} · ${topLine}` : headline;
-  return [line1, shareLegSquares(run), ...(whatIf ? [whatIf] : []), SHARE_URL].join("\n");
+  return [line1, shareLegSquares(run), ...(whatIf ? [whatIf] : []), challengeShareUrl(run)].join("\n");
 }
