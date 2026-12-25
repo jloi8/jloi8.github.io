@@ -29,6 +29,25 @@ export function potAfterHit(legIndex, currentPot = STARTING_STAKE) {
   return Math.round(currentPot * mult);
 }
 
+export function potBeforeHit(legIndex) {
+  const index = Math.max(0, Math.min(POT_LADDER.length - 1, Number(legIndex) || 0));
+  return POT_LADDER[index];
+}
+
+export function hitGain(run) {
+  if (!run?.lastHit) return 0;
+  return Math.max(0, Math.round((run.pot || 0) - potBeforeHit(run.legIndex)));
+}
+
+export function coinStackLevel(pot) {
+  const gold = Math.max(0, Math.round(Number(pot) || 0));
+  let level = 1;
+  for (let i = 0; i < POT_LADDER.length; i += 1) {
+    if (gold >= POT_LADDER[i]) level = i + 1;
+  }
+  return Math.max(1, Math.min(POT_LADDER.length, level));
+}
+
 export function rankForPayout(payout) {
   const gold = Math.max(0, Number(payout) || 0);
   return RANKS.find((rank) => gold >= rank.min) || RANKS[RANKS.length - 1];
@@ -69,6 +88,44 @@ export function startRun(run) {
   return { ...run, phase: "leg", legIndex: 0, pot: STARTING_STAKE, peakPot: STARTING_STAKE };
 }
 
+export function canReorderLegs(run) {
+  return Boolean(
+    run &&
+      run.phase === "launch" &&
+      !run.completed &&
+      Array.isArray(run.parlay?.legs) &&
+      run.parlay.legs.length === LEG_COUNT &&
+      (!Array.isArray(run.hits) || run.hits.length === 0),
+  );
+}
+
+export function moveLeg(run, index, delta) {
+  if (!canReorderLegs(run)) return run;
+  const from = Number(index);
+  const to = from + Number(delta);
+  const legs = [...run.parlay.legs];
+  if (!Number.isInteger(from) || !Number.isInteger(to)) return run;
+  if (from < 0 || to < 0 || from >= legs.length || to >= legs.length || from === to) return run;
+  const [picked] = legs.splice(from, 1);
+  legs.splice(to, 0, picked);
+  const nextLegs = legs.map((leg, nextIndex) => ({ ...leg, index: nextIndex }));
+  return {
+    ...run,
+    parlay: {
+      ...run.parlay,
+      legs: nextLegs,
+      categories: nextLegs.map((leg) => leg.category),
+      propIds: nextLegs.map((leg) => leg.id),
+    },
+  };
+}
+
+export function rideRiskCopy(preview) {
+  if (!preview) return "";
+  const category = String(preview.category || "THE NEXT LEG").toUpperCase();
+  return `RISK ${formatGold(preview.currentPot)} ON ${category} TO WIN ${formatGold(preview.nextPot)}`;
+}
+
 export function answerLeg(run, choice) {
   if (!run || run.phase !== "leg") return run;
   const leg = currentLeg(run);
@@ -87,12 +144,15 @@ export function answerLeg(run, choice) {
     const pot = potAfterHit(run.legIndex, run.pot);
     next.pot = pot;
     next.peakPot = Math.max(run.peakPot, pot);
+    if (run.legIndex < LEG_COUNT - 1) next.phase = "standoff";
   }
   return next;
 }
 
 export function continueAfterReveal(run) {
-  if (!run || run.phase !== "reveal") return run;
+  if (!run) return run;
+  if (run.phase === "standoff") return run;
+  if (run.phase !== "reveal") return run;
   if (!run.lastHit) {
     return finishBust(run);
   }
@@ -100,6 +160,14 @@ export function continueAfterReveal(run) {
     return finishSweep(run);
   }
   return { ...run, phase: "standoff" };
+}
+
+export function hydrateRun(run) {
+  if (!run || typeof run !== "object") return run;
+  if (run.phase === "reveal" && run.lastHit && run.legIndex < LEG_COUNT - 1) {
+    return { ...run, phase: "standoff" };
+  }
+  return run;
 }
 
 export function cashOut(run) {
@@ -267,10 +335,15 @@ export function continueWhatIf(run, whatIf) {
 export function whatIfVerdict(run, whatIf) {
   if (!whatIf?.done) return "";
   if (whatIf.bustedAt) {
-    return `SMART CALL — Would've busted on Leg ${whatIf.bustedAt}!`;
+    return `Dodged a Leg ${whatIf.bustedAt} bust`;
   }
   const left = Math.max(0, Math.round((whatIf.pot || 0) - (run?.payout || 0)));
-  return `LEFT ${formatGold(left)} ON THE TABLE!`;
+  return `Left ${formatGold(left)} on the table`;
+}
+
+export function whatIfShareLine(run) {
+  const line = typeof run?.whatIfLine === "string" ? run.whatIfLine.trim() : "";
+  return line;
 }
 
 export function simulateWhatIf(run, outcomes) {
@@ -295,6 +368,9 @@ export function previewNext(run) {
     multiplier: MULTIPLIERS[nextIndex],
     nextPot: potAfterHit(nextIndex, run.pot),
     currentPot: run.pot,
+    previousPot: potBeforeHit(run.legIndex),
+    gain: Math.max(0, Math.round((run.pot || 0) - potBeforeHit(run.legIndex))),
+    fact: currentLeg(run)?.fact || "",
   };
 }
 

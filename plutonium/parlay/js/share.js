@@ -1,4 +1,5 @@
-import { MULTIPLIERS, formatGold, rankForPayout } from "./game.js";
+import { MULTIPLIERS, formatGold, rankForPayout, whatIfShareLine } from "./game.js";
+import { shareTopLine } from "./api.js";
 
 export const SHARE_URL = "https://plutonium.day/parlay";
 export const SHARE_HIT = "🟩";
@@ -12,7 +13,7 @@ export function shareLegSquares(run) {
     const hit = run?.hits?.[index];
     if (hit === true) {
       const cashAt = Number.isInteger(run.cashIndex) && run.cashIndex >= 0 ? run.cashIndex : run.hits.length - 1;
-    const cashedHere = run.cashedOut && index === cashAt;
+      const cashedHere = run.cashedOut && index === cashAt;
       return `${cashedHere ? SHARE_CASHOUT : SHARE_HIT}${label}`;
     }
     if (hit === false) return `${SHARE_BUST}${label}`;
@@ -20,7 +21,7 @@ export function shareLegSquares(run) {
   }).join(" ");
 }
 
-export function buildShareText(run) {
+export function buildShareText(run, extras = {}) {
   const rank = rankForPayout(run?.payout || 0).title;
   const number = run?.number || 1;
   let headline;
@@ -31,5 +32,8 @@ export function buildShareText(run) {
   } else {
     headline = `🤠 Parlay #${number} · Cashed Out ${formatGold(run?.payout || 0)} (${rank})`;
   }
-  return [headline, shareLegSquares(run), SHARE_URL].join("\n");
+  const topLine = extras.topLine || shareTopLine(extras.stats || run?.dailyStats);
+  const whatIf = extras.whatIfLine || whatIfShareLine(run);
+  const line1 = topLine ? `${headline} · ${topLine}` : headline;
+  return [line1, shareLegSquares(run), ...(whatIf ? [whatIf] : []), SHARE_URL].join("\n");
 }
