@@ -1,5 +1,6 @@
-import { SONG_BANK, songById } from "./songs.js?v=20261225c";
-import { autocompleteSongs } from "./matcher.js?v=20261225c";
+import { SONG_BANK, songById } from "./songs.js?v=20261225d";
+import { AUTOCOMPLETE_CATALOG } from "./catalog.js?v=20261225d";
+import { autocompleteSongs } from "./matcher.js?v=20261225d";
 import {
   CLUE_LABELS,
   FTUE_KEY,
@@ -22,7 +23,7 @@ import {
   statusLine,
   submitGuess,
   unlockedClues,
-} from "./game.js?v=20261225c";
+} from "./game.js?v=20261225d";
 import {
   formatCountdown,
   msUntilNextNyMidnight,
@@ -30,9 +31,9 @@ import {
   readStreak,
   recordDailyCompletion,
   streakLine,
-} from "./streak.js?v=20261225c";
-import { buildShareText } from "./share.js?v=20261225c";
-import { SHARE_CARD_FILENAME, canvasToBlob, renderShareCard } from "./share-card.js?v=20261225c";
+} from "./streak.js?v=20261225d";
+import { buildShareText } from "./share.js?v=20261225d";
+import { SHARE_CARD_FILENAME, canvasToBlob, renderShareCard } from "./share-card.js?v=20261225d";
 import {
   isMuted,
   setMuted,
@@ -40,14 +41,15 @@ import {
   sfxClick,
   sfxFanfare,
   sfxMiss,
+  sfxSparkle,
   sfxWin,
   sfxWipeout,
   toggleMute,
   unlockAudio,
-} from "./audio.js?v=20261225c";
-import { getCachedPreview, pausePreparedPreview, playPreparedPreview, prefetchPreview } from "./preview.js?v=20261225c";
-import { alpineDioramaSvg, backdropPeaksSvg, skierSvg, slopeSceneSvg } from "./sprites.js?v=20261225c";
-import { studioFooterHtml } from "./studio.js?v=20261225c";
+} from "./audio.js?v=20261225d";
+import { getCachedPreview, pausePreparedPreview, playPreparedPreview, prefetchPreview } from "./preview.js?v=20261225d";
+import { alpineDioramaSvg, skierSvg, slopeSceneSvg } from "./sprites.js?v=20261225d";
+import { recordSnowlineDailyCompletion, studioFooterHtml } from "./studio.js?v=20261225d";
 import {
   SCORE_BUCKETS,
   betterThanPercent,
@@ -56,7 +58,7 @@ import {
   percentileHeadline,
   playerBucketIndex,
   shareTopPercent,
-} from "./api.js?v=20261225c";
+} from "./api.js?v=20261225d";
 
 const params = new URLSearchParams(location.search);
 const forcedDate = /^\d{4}-\d{2}-\d{2}$/.test(params.get("date") || "") ? params.get("date") : null;
@@ -71,7 +73,6 @@ const els = {
   launchDate: document.getElementById("launch-date"),
   launchDiorama: document.getElementById("launch-diorama"),
   launchSnow: document.getElementById("launch-snow"),
-  peaks: document.getElementById("peaks"),
   dropIn: document.getElementById("drop-in-btn"),
   practice: document.getElementById("practice-btn"),
   mute: document.getElementById("mute-btn"),
@@ -109,6 +110,7 @@ let waveTimer = 0;
 let dailyStats = null;
 let percentileAnim = 0;
 let percentileToken = 0;
+let skiBusy = false;
 
 function todayKey() {
   return forcedDate || nyToday();
@@ -165,8 +167,7 @@ function updateViewport() {
   document.documentElement.style.setProperty("--vv-height", `${Math.round(height)}px`);
   document.documentElement.style.setProperty("--vv-offset-top", `${Math.round(offset)}px`);
   const keyboard = Boolean(vv && window.innerHeight - vv.height > 80);
-  const focused = document.activeElement && document.activeElement.id === "guess-input";
-  document.body.classList.toggle("keyboard-up", (keyboard || focused) && run.phase === "play");
+  document.body.classList.toggle("keyboard-up", keyboard && run.phase === "play");
 }
 
 function syncMuteUi() {
@@ -207,6 +208,7 @@ function mountainHtml(ledge) {
     <div class="slope-scene">${slopeSceneSvg()}</div>
     ${ledges}
     <div class="skier-wrap" id="skier" style="top:${top}%">${skierSvg(3)}</div>
+    <div class="snow-puff hidden" id="snow-puff" aria-hidden="true"></div>
   </div>`;
 }
 
@@ -252,7 +254,7 @@ function bindPlay() {
   selectedSongId = "";
   input.addEventListener("input", () => {
     selectedSongId = "";
-    const hits = autocompleteSongs(input.value, SONG_BANK, 7);
+    const hits = autocompleteSongs(input.value, AUTOCOMPLETE_CATALOG, 7);
     if (!hits.length) {
       list.classList.add("hidden");
       list.innerHTML = "";
@@ -270,7 +272,7 @@ function bindPlay() {
     const btn = event.target.closest(".song-option");
     if (!btn) return;
     selectedSongId = btn.dataset.id;
-    const song = songById(selectedSongId);
+    const song = songById(selectedSongId) || AUTOCOMPLETE_CATALOG.find((entry) => entry.id === selectedSongId);
     input.value = song ? song.title : input.value;
     list.classList.add("hidden");
   });
@@ -291,10 +293,84 @@ function bindPlay() {
 
 function currentGuessText() {
   if (selectedSongId) {
-    const song = songById(selectedSongId);
+    const song = songById(selectedSongId) || AUTOCOMPLETE_CATALOG.find((entry) => entry.id === selectedSongId);
     if (song) return song.title;
   }
   return document.getElementById("guess-input")?.value || "";
+}
+
+function prefersReducedMotion() {
+  return Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches);
+}
+
+function waitMs(ms) {
+  return new Promise((resolve) => setTimeout(resolve, prefersReducedMotion() ? 0 : ms));
+}
+
+function puffMarkup(count, spread) {
+  return Array.from({ length: count }, (_, i) => {
+    const dx = `${(i % 2 ? 1 : -1) * (8 + i * spread)}px`;
+    const dy = `${-10 - (i % 4) * 6}px`;
+    return `<i style="left:${10 + i * 8}px;top:${18 + (i % 3) * 6}px;--dx:${dx};--dy:${dy}"></i>`;
+  }).join("");
+}
+
+function setSkierPose(pose) {
+  const skier = document.getElementById("skier");
+  if (skier) skier.innerHTML = skierSvg(3, pose);
+}
+
+function spawnPuff(kind = "puff") {
+  const mountain = document.getElementById("mountain");
+  const skier = document.getElementById("skier");
+  if (!mountain || !skier) return;
+  mountain.querySelectorAll(".snow-puff, .snow-spray").forEach((node) => node.remove());
+  const puff = document.createElement("div");
+  puff.className = kind === "spray" ? "snow-spray" : "snow-puff";
+  puff.style.top = skier.style.top;
+  puff.innerHTML = puffMarkup(kind === "spray" ? 12 : 7, kind === "spray" ? 6 : 4);
+  mountain.appendChild(puff);
+}
+
+function keepMountainVisible() {
+  document.getElementById("guess-input")?.blur();
+  document.getElementById("song-list")?.classList.add("hidden");
+  document.body.classList.remove("keyboard-up");
+}
+
+async function animateCarveDrop(nextLedge) {
+  keepMountainVisible();
+  const skier = document.getElementById("skier");
+  if (!skier) return;
+  setSkierPose("carve");
+  skier.classList.add("is-carving");
+  spawnPuff("puff");
+  skier.style.top = `${8 + nextLedge * 16}%`;
+  await waitMs(400);
+  skier.classList.remove("is-carving");
+  setSkierPose("idle");
+}
+
+async function animateSolve() {
+  keepMountainVisible();
+  const skier = document.getElementById("skier");
+  if (!skier) return;
+  setSkierPose("jump");
+  skier.classList.add("is-jumping");
+  spawnPuff("spray");
+  await waitMs(640);
+  skier.classList.remove("is-jumping");
+}
+
+async function animateWipeout() {
+  keepMountainVisible();
+  const skier = document.getElementById("skier");
+  if (!skier) return;
+  setSkierPose("tumble");
+  skier.classList.add("is-tumbling");
+  spawnPuff("puff");
+  await waitMs(660);
+  skier.classList.remove("is-tumbling");
 }
 
 function startRevealAudioSync() {
@@ -320,15 +396,20 @@ function startRevealAudioSync() {
   return false;
 }
 
-function onGuess() {
+async function onGuess() {
+  if (skiBusy) return;
   sfxClick();
   const guess = currentGuessText();
   const result = submitGuess(run, guess, SONG_BANK);
   run = result.run;
   persist();
   if (result.correct) {
+    skiBusy = true;
     startRevealAudioSync();
     sfxWin();
+    sfxSparkle();
+    await animateSolve();
+    skiBusy = false;
     renderReveal();
     return;
   }
@@ -338,34 +419,52 @@ function onGuess() {
   }
   sfxMiss();
   if (run.phase === "reveal") {
+    skiBusy = true;
     startRevealAudioSync();
     sfxWipeout();
+    await animateWipeout();
+    skiBusy = false;
     renderReveal();
     return;
   }
+  skiBusy = true;
+  sfxCarve();
+  await animateCarveDrop(run.rounds[run.roundIndex].ledge);
+  skiBusy = false;
   renderPlay();
   document.getElementById("guess-wrap")?.classList.add("shake");
   showToast("Not quite — dropped a ledge");
 }
 
-function onDrop() {
+async function onDrop() {
+  if (skiBusy) return;
   sfxCarve();
   run = dropLedge(run);
   persist();
   if (run.phase === "reveal") {
+    skiBusy = true;
     startRevealAudioSync();
     sfxWipeout();
+    await animateWipeout();
+    skiBusy = false;
     renderReveal();
     return;
   }
+  skiBusy = true;
+  await animateCarveDrop(run.rounds[run.roundIndex].ledge);
+  skiBusy = false;
   renderPlay();
 }
 
-function onSkip() {
+async function onSkip() {
+  if (skiBusy) return;
+  skiBusy = true;
   startRevealAudioSync();
   sfxWipeout();
   run = skipSong(run);
   persist();
+  await animateWipeout();
+  skiBusy = false;
   renderReveal();
 }
 
@@ -571,7 +670,10 @@ function renderResults() {
   setPhase("results");
   hideFtue(false);
   stopPreview();
-  if (run.mode === "daily") recordDailyCompletion({ mode: "daily", todayNY: run.date });
+  if (run.mode === "daily") {
+    recordDailyCompletion({ mode: "daily", todayNY: run.date });
+    recordSnowlineDailyCompletion({ date: run.date, elevation: run.elevation });
+  }
   const rank = rankForElevation(run.elevation);
   const streak = readStreak();
   const rows = run.rounds
@@ -894,7 +996,6 @@ window.Snowline = {
 syncMuteUi();
 setMuted(isMuted());
 updateViewport();
-if (els.peaks) els.peaks.innerHTML = backdropPeaksSvg();
 if (els.launchDiorama) els.launchDiorama.innerHTML = alpineDioramaSvg();
 startSnow();
 bindChrome();

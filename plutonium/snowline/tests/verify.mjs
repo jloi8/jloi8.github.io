@@ -3,7 +3,9 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { hashString, mulberry32, shuffle } from "../js/rng.js";
 import { SONG_BANK } from "../js/songs.js";
+import { AUTOCOMPLETE_CATALOG } from "../js/catalog.js";
 import {
+  AUTOCOMPLETE_MIN_CHARS,
   autocompleteSongs,
   isCorrectGuess,
   normalizeText,
@@ -62,7 +64,20 @@ import {
   prefetchPreview,
   resetPreviewCache,
 } from "../js/preview.js";
-import { STUDIO_GAMES, completedToday, studioCompletion, studioFooterHtml } from "../js/studio.js";
+import {
+  PARLAY_DAILY_KEY,
+  PLUTONIUM_STORE_KEY,
+  PLUTONIUM_STREAK_KEY,
+  SNOWLINE_DAILY_KEY,
+  SNOWLINE_STREAK_KEY,
+  STUDIO_GAMES,
+  completedToday,
+  recordSnowlineDailyCompletion,
+  snowlineCompletedToday,
+  studioCompletion,
+  studioFooterGames,
+  studioFooterHtml,
+} from "../js/studio.js";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const html = readFileSync(join(root, "index.html"), "utf8");
@@ -74,6 +89,8 @@ const songsSrc = readFileSync(join(root, "js/songs.js"), "utf8");
 const spritesSrc = readFileSync(join(root, "js/sprites.js"), "utf8");
 const shareSrc = readFileSync(join(root, "js/share.js"), "utf8");
 const studioSrc = readFileSync(join(root, "js/studio.js"), "utf8");
+const audioSrc = readFileSync(join(root, "js/audio.js"), "utf8");
+const catalogSrc = readFileSync(join(root, "js/catalog.js"), "utf8");
 const lyricHtml = readFileSync(join(root, "../lyric/index.html"), "utf8");
 
 let passed = 0;
@@ -214,8 +231,13 @@ assert("display date is human readable", formatDisplayDate("2026-12-25") === "Fr
 assert("launch date matches glacier descent framing", formatLaunchDate("2026-12-25") === "FRIDAY, DEC 25 · GLACIER DESCENT");
 
 const lights = SONG_BANK.find((song) => song.id === "blinding-lights");
-assert("autocomplete finds title fragments", autocompleteSongs("blind", SONG_BANK).some((song) => song.id === "blinding-lights"));
-assert("autocomplete finds artist fragments", autocompleteSongs("weeknd", SONG_BANK).some((song) => song.id === "blinding-lights"));
+assert("autocomplete catalog has 160+ songs", AUTOCOMPLETE_CATALOG.length >= 160, `got ${AUTOCOMPLETE_CATALOG.length}`);
+assert("autocomplete stays closed under 2 characters", autocompleteSongs("b", AUTOCOMPLETE_CATALOG).length === 0 && autocompleteSongs(" ", AUTOCOMPLETE_CATALOG).length === 0);
+assert("autocomplete min chars is 2", AUTOCOMPLETE_MIN_CHARS === 2);
+assert("autocomplete finds title fragments", autocompleteSongs("blind", AUTOCOMPLETE_CATALOG).some((song) => song.id === "blinding-lights"));
+assert("autocomplete finds artist fragments", autocompleteSongs("weeknd", AUTOCOMPLETE_CATALOG).some((song) => song.id === "blinding-lights"));
+assert("common love query stays crowded", autocompleteSongs("love", AUTOCOMPLETE_CATALOG).length >= 4);
+assert("stay query does not collapse to one song", autocompleteSongs("stay", AUTOCOMPLETE_CATALOG).length >= 3);
 assert("feat punctuation does not block title match", titlesMatch("Uptown Funk", SONG_BANK.find((song) => song.id === "uptown-funk")));
 assert("fuzzy typed title counts as a win", isCorrectGuess("blinding light", lights, SONG_BANK));
 assert("exact title counts as a win", isCorrectGuess("Blinding Lights", lights, SONG_BANK));
@@ -306,7 +328,15 @@ const shareTop = buildShareText({
   topPercent: 8,
   totalPlayers: 40,
 });
-assert("share headline puts Top X% on line 1", shareTop.split("\n")[0] === "🏔️ Snowline #1 · 440/500 · Top 8%");
+assert("share headline keeps ski-trail rank and Top X%", shareTop.split("\n")[0] === "🏔️ Snowline #1 · 440/500 · Double Black · Top 8%");
+const shareRankTop = buildShareText({
+  number: 1,
+  elevation: 420,
+  rounds: [{ points: 100 }, { points: 80 }, { points: 60 }, { points: 40 }, { points: 0 }],
+  topPercent: 11,
+  totalPlayers: 40,
+});
+assert("share never drops ski-trail rank when percentile is live", shareRankTop.split("\n")[0] === "🏔️ Snowline #1 · 420/500 · Double Black · Top 11%");
 assert("share text includes the live URL", share.includes(SHARE_URL) && SHARE_URL === "https://plutonium.day/snowline");
 assert("share squares map elevations", squaresForPoints(100).length === 10 && squaresForPoints(0).includes("⬛"));
 assert("share card is 9:16", SHARE_CARD_WIDTH === 1080 && SHARE_CARD_HEIGHT === 1920);
@@ -385,13 +415,24 @@ const footer = studioFooterHtml("2026-12-25", studioStore);
 assert("footer copy is More on plutonium.day", footer.includes("More on plutonium.day"));
 assert("footer checkmarks completed games", (footer.match(/studio-check/g) || []).length === 2);
 assert("footer links studio routes", footer.includes('href="/"') && footer.includes('href="/snowline/"') && footer.includes('href="/parlay/"'));
+assert("footer marks Snowline active", footer.includes("is-active") && footer.includes("Snowline"));
+const dailyStudioStore = memoryStorage();
+recordSnowlineDailyCompletion({ date: "2026-12-25", elevation: 420, storage: dailyStudioStore });
+assert("snowline daily key records completed runs", snowlineCompletedToday("2026-12-25", dailyStudioStore));
+assert("shared snowline daily key matches parlay studio", SNOWLINE_DAILY_KEY === "snowline_daily_v1" && SNOWLINE_STREAK_KEY === "snowline_streak_v1");
+assert("studio helper documents shared keys", studioSrc.includes(PLUTONIUM_STORE_KEY) && studioSrc.includes(PLUTONIUM_STREAK_KEY) && studioSrc.includes(PARLAY_DAILY_KEY));
+const plutoniumDailyStore = memoryStorage({
+  [PLUTONIUM_STORE_KEY]: JSON.stringify({ dailyResult: { date: "2026-12-25", score: 120 } }),
+  [PARLAY_DAILY_KEY]: JSON.stringify({ date: "2026-12-25", completed: true }),
+});
+assert("studio reads plutonium dailyResult and parlay daily keys", studioFooterGames("2026-12-25", plutoniumDailyStore).filter((game) => game.done).length === 2);
 
-assert("html cache-busts css and js", html.includes("app.css?v=20261225c") && html.includes("app.js?v=20261225c"));
+assert("html cache-busts css and js", html.includes("app.css?v=20261225d") && html.includes("app.js?v=20261225d"));
 assert("html is branded SNOWLINE", html.includes("<title>SNOWLINE") && html.includes("https://plutonium.day/snowline"));
 assert(
   "html has OG and twitter tags",
-  html.includes('property="og:image" content="https://plutonium.day/snowline/og-image.png?v=20261225c"') &&
-    html.includes('name="twitter:image" content="https://plutonium.day/snowline/og-image.png?v=20261225c"') &&
+  html.includes('property="og:image" content="https://plutonium.day/snowline/og-image.png?v=20261225d"') &&
+    html.includes('name="twitter:image" content="https://plutonium.day/snowline/og-image.png?v=20261225d"') &&
     html.includes("twitter:card"),
 );
 assert(
@@ -401,14 +442,22 @@ assert(
 assert("html frames the alpine launch diorama", html.includes('id="launch-scene"') && html.includes('id="launch-diorama"') && html.includes("DROP IN"));
 assert("css makes DROP IN a full-width gold CTA", css.includes("max-width: 340px") && css.includes(".launchpad .drop-in-btn"));
 assert("css demotes skip wipeout", css.includes(".ghost-btn.skip") && css.includes("#24364c"));
-assert("app renders pixel diorama and slope", app.includes("alpineDioramaSvg") && app.includes("slopeSceneSvg") && app.includes("backdropPeaksSvg"));
+assert("app renders pixel diorama and slope", app.includes("alpineDioramaSvg") && app.includes("slopeSceneSvg"));
+assert("backdrop drops the stretched peak strip", !html.includes('id="peaks"') && !app.includes("backdropPeaksSvg") && html.includes("starfield") && html.includes("snow-floor"));
+assert("css paints a starry alpine night and flat snow floor", css.includes(".starfield") && css.includes(".snow-floor") && css.includes("#f7fcff"));
+assert("skier poses cover carve jump and tumble", spritesSrc.includes("SKIER_CARVE_ROWS") && spritesSrc.includes("SKIER_JUMP_ROWS") && spritesSrc.includes("SKIER_TUMBLE_ROWS"));
+assert("app animates carve solve and wipeout", app.includes("animateCarveDrop") && app.includes("animateSolve") && app.includes("animateWipeout") && app.includes("snow-puff"));
+assert("ski animations keep the mountain visible", app.includes("keepMountainVisible") && !app.includes('focused && run.phase === "play"'));
+assert("audio adds carve sparkle and snow thud", audioSrc.includes("sfxSparkle") && audioSrc.includes("sfxSnowThud") && audioSrc.includes("sfxCarve"));
+assert("autocomplete uses the expanded catalog after 2 chars", app.includes("AUTOCOMPLETE_CATALOG") && catalogSrc.includes("AUTOCOMPLETE_DISTRACTORS"));
+assert("results write the shared snowline daily key", app.includes("recordSnowlineDailyCompletion"));
 assert("sprites draw stepped peaks pines and a summit flag", spritesSrc.includes("steppedPeak") && spritesSrc.includes("pixelPine") && spritesSrc.includes("summitFlag"));
 assert("reveal badge is centered landed or wipeout", app.includes("✓ LANDED") && app.includes("✕ WIPEOUT") && app.includes("reveal-badge") && app.includes("snow-sparkle"));
 assert("daily stats post snowline scores", apiSrc.includes('game: GAME_ID') && apiSrc.includes('GAME_ID = "snowline"') && apiSrc.includes("/api/score") && apiSrc.includes("game=${GAME_ID}"));
 assert("practice never submits daily scores", app.includes('run.mode !== "daily"') && app.includes("loadDailyStats"));
 assert("results histogram copy is runs today", app.includes("percentileHeadline") && apiSrc.includes("BETTER THAN ${n}% OF RUNS TODAY"));
 assert("studio footer lists Plutonium Snowline and Parlay", studioSrc.includes('href: "/"') && studioSrc.includes('href: "/snowline/"') && studioSrc.includes('href: "/parlay/"'));
-assert("share source puts Top X% on the headline", shareSrc.includes("Top ${Math.round(top)}%") && shareSrc.includes("🏔️ Snowline #"));
+assert("share source keeps rank and Top X% on the headline", shareSrc.includes("Top ${Math.round(top)}%") && shareSrc.includes("${rank.name}") && shareSrc.includes("🏔️ Snowline #"));
 assert("html has practice speaker and help", html.includes("practice-btn") && html.includes("mute-btn") && html.includes("info-btn"));
 assert("html keeps status outside wrapping header", html.includes('id="stage-status"') && html.includes('class="topbar"'));
 assert("css uses visualViewport height", css.includes("--vv-height") && css.includes("100dvh"));

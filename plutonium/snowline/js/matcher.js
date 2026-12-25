@@ -92,7 +92,11 @@ export function findCatalogMatch(guess, catalog) {
   return null;
 }
 
+export const AUTOCOMPLETE_MIN_CHARS = 2;
+
 export function autocompleteSongs(query, catalog, limit = 8) {
+  const raw = String(query || "").trim();
+  if (raw.length < AUTOCOMPLETE_MIN_CHARS) return [];
   const q = normalizeText(query);
   if (!q) return [];
   const scored = [];
