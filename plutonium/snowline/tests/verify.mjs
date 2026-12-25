@@ -36,18 +36,29 @@ import {
 import {
   formatCountdown,
   msUntilNextNyMidnight,
-  nextDropLabel,
+  nextLineLabel,
   nyYesterday,
   readStreak,
   recordDailyCompletion,
 } from "../js/streak.js";
 import { SHARE_URL, buildShareText, squaresForPoints } from "../js/share.js";
 import { SHARE_CARD_FOOTER, SHARE_CARD_HEIGHT, SHARE_CARD_WIDTH } from "../js/share-card.js";
+import {
+  getCachedPreview,
+  itunesSearchUrl,
+  pickPreview,
+  playPreparedPreview,
+  prefetchPreview,
+  resetPreviewCache,
+} from "../js/preview.js";
+import { STUDIO_GAMES, completedToday, studioCompletion, studioFooterHtml } from "../js/studio.js";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const html = readFileSync(join(root, "index.html"), "utf8");
 const css = readFileSync(join(root, "css/app.css"), "utf8");
 const app = readFileSync(join(root, "js/app.js"), "utf8");
+const previewSrc = readFileSync(join(root, "js/preview.js"), "utf8");
+const lyricHtml = readFileSync(join(root, "../lyric/index.html"), "utf8");
 
 let passed = 0;
 let failed = 0;
@@ -108,10 +119,7 @@ assert(
       song.search,
   ),
 );
-assert(
-  "song ids are unique",
-  new Set(SONG_BANK.map((song) => song.id)).size === SONG_BANK.length,
-);
+assert("song ids are unique", new Set(SONG_BANK.map((song) => song.id)).size === SONG_BANK.length);
 assert(
   "lyric clues are non-empty",
   SONG_BANK.every((song) => song.lyric1.trim().length > 3 && song.lyric2.trim().length > 3),
@@ -121,7 +129,7 @@ assert(
   ["Pop", "Hip-Hop", "Rock", "R&B"].every((genre) => SONG_BANK.some((song) => song.genre === genre)),
 );
 
-assert("hashString is deterministic", hashString("lyric-drop:2026-12-25") === hashString("lyric-drop:2026-12-25"));
+assert("hashString is deterministic", hashString("snowline:2026-12-25") === hashString("snowline:2026-12-25"));
 assert("mulberry32 is deterministic", mulberry32(42)() === mulberry32(42)());
 assert("shuffle keeps length", shuffle([1, 2, 3, 4], mulberry32(7)).length === 4);
 
@@ -137,7 +145,7 @@ assert(
   "adjacent dates can change the mountain",
   dayA.map((song) => song.id).join() !== dayB.map((song) => song.id).join(),
 );
-assert("daily seed uses hashString", dailySeed("2026-12-25") === hashString("lyric-drop:2026-12-25"));
+assert("daily seed uses hashString", dailySeed("2026-12-25") === hashString("snowline:2026-12-25"));
 
 let uniqueOk = true;
 let artistOk = true;
@@ -172,18 +180,25 @@ assert("fourth ledge is artist", clueForLedge(lights, 3).text === "The Weeknd");
 assert("fifth ledge is masked title", clueForLedge(lights, 4).kind === "mask");
 assert("unlocked clues grow with drops", unlockedClues(lights, 2).length === 3);
 
-assert("rank Base Camp", rankForElevation(0).name === "Base Camp");
-assert("rank Pine Ridge", rankForElevation(80).name === "Pine Ridge");
-assert("rank Frost Pass", rankForElevation(160).name === "Frost Pass");
-assert("rank Timberline", rankForElevation(250).name === "Timberline");
-assert("rank Glacier Wall", rankForElevation(340).name === "Glacier Wall");
-assert("rank Summit Crown", rankForElevation(420).name === "Summit Crown");
-assert("rank Pure Powder", rankForElevation(500).name === "Pure Powder");
-assert("milestones are front-loaded across 0-500", MILESTONES[0].min === 0 && MILESTONES.at(-1).min === 500);
+assert("rank Bunny Hill at 0", rankForElevation(0).name === "Bunny Hill");
+assert("rank Bunny Hill at 99", rankForElevation(99).name === "Bunny Hill");
+assert("rank Green Circle at 100", rankForElevation(100).name === "Green Circle");
+assert("rank Green Circle at 199", rankForElevation(199).name === "Green Circle");
+assert("rank Blue Square at 200", rankForElevation(200).name === "Blue Square");
+assert("rank Blue Square at 299", rankForElevation(299).name === "Blue Square");
+assert("rank Black Diamond at 300", rankForElevation(300).name === "Black Diamond");
+assert("rank Black Diamond at 399", rankForElevation(399).name === "Black Diamond");
+assert("rank Double Black at 400", rankForElevation(400).name === "Double Black");
+assert("rank Double Black at 420", rankForElevation(420).name === "Double Black");
+assert("rank Double Black at 449", rankForElevation(449).name === "Double Black");
+assert("rank Backcountry at 450", rankForElevation(450).name === "Backcountry");
+assert("rank Backcountry at 499", rankForElevation(499).name === "Backcountry");
+assert("rank First Tracks at 500", rankForElevation(500).name === "First Tracks");
+assert("milestones cover ski-trail ranks", MILESTONES.map((row) => row.name).join("|") === "Bunny Hill|Green Circle|Blue Square|Black Diamond|Double Black|Backcountry|First Tracks");
 
 let run = startRun(createRun({ mode: "daily", date: "2026-12-25" }));
 assert("startRun enters play", run.phase === "play" && run.roundIndex === 0);
-assert("status line shows song and elevation", statusLine(run).includes("SONG 1/5") && statusLine(run).includes("100m"));
+assert("status line shows song and points", statusLine(run).includes("SONG 1/5") && statusLine(run).includes("100"));
 const first = SONG_BANK.find((song) => song.id === run.songs[0]);
 const miss = submitGuess(run, "Definitely Not This Song", SONG_BANK);
 assert("wrong guess drops a ledge", miss.correct === false && miss.run.rounds[0].ledge === 1);
@@ -209,7 +224,7 @@ for (let i = 0; i < 5; i += 1) {
   run = submitGuess(run, song.title, SONG_BANK).run;
   run = continueAfterReveal(run);
 }
-assert("perfect run reaches results at 500m", run.phase === "results" && run.elevation === 500);
+assert("perfect run reaches results at 500", run.phase === "results" && run.elevation === 500);
 assert("hydrated run restores songs", hydrateRun(run).songs.join() === run.songs.join());
 
 const store = memoryStorage();
@@ -223,7 +238,7 @@ recordDailyCompletion({ mode: "daily", todayNY: "2026-12-25", yesterdayNY: "2026
 assert("same-day completion does not double count", readStreak(store).currentStreak === 2);
 assert("nyYesterday rolls the calendar", nyYesterday("2026-03-01") === "2026-02-28");
 assert("countdown formats HH:MM:SS", formatCountdown(3661000) === "01:01:01");
-assert("next drop label includes countdown", nextDropLabel(new Date("2026-12-25T16:00:00Z")).startsWith("NEXT DROP IN "));
+assert("next line label includes countdown", nextLineLabel(new Date("2026-12-25T16:00:00Z")).startsWith("NEXT LINE IN "));
 assert("ms until NY midnight is positive", msUntilNextNyMidnight(new Date("2026-12-25T16:00:00Z")) > 0);
 
 const share = buildShareText({
@@ -231,19 +246,97 @@ const share = buildShareText({
   elevation: 420,
   rounds: [{ points: 100 }, { points: 80 }, { points: 60 }, { points: 40 }, { points: 0 }],
 });
-assert("share text is spoiler free and scored", share.includes("Lyric Drop #359") && share.includes("420/500m") && share.includes("Summit Crown"));
-assert("share text includes the live URL", share.includes(SHARE_URL) && SHARE_URL === "https://plutonium.day/lyric");
+assert("share text is branded SNOWLINE", share.includes("🎿 SNOWLINE #359 · 420/500 · Double Black"));
+assert("share text includes the live URL", share.includes(SHARE_URL) && SHARE_URL === "https://plutonium.day/snowline");
 assert("share squares map elevations", squaresForPoints(100).length === 10 && squaresForPoints(0).includes("⬛"));
 assert("share card is 9:16", SHARE_CARD_WIDTH === 1080 && SHARE_CARD_HEIGHT === 1920);
-assert("share card footer has no puzzle number", SHARE_CARD_FOOTER === "plutonium.day/lyric");
+assert("share card footer has no puzzle number", SHARE_CARD_FOOTER === "plutonium.day/snowline");
 
-assert("html cache-busts css and js", html.includes("app.css?v=20261225a") && html.includes("app.js?v=20261225a"));
-assert("html has OG and twitter tags", html.includes("og:image") && html.includes("twitter:card") && html.includes("https://plutonium.day/lyric"));
+assert(
+  "itunes search url uses public song endpoint",
+  itunesSearchUrl("Blinding Lights The Weeknd") ===
+    "https://itunes.apple.com/search?term=Blinding%20Lights%20The%20Weeknd&entity=song&limit=5",
+);
+assert(
+  "pickPreview prefers matching title and artist",
+  pickPreview(
+    {
+      results: [
+        { previewUrl: "https://example.com/other.m4a", trackName: "Other", artistName: "Nobody" },
+        { previewUrl: "https://example.com/hit.m4a", trackName: "Blinding Lights", artistName: "The Weeknd", artworkUrl100: "https://example.com/100x100bb.jpg" },
+      ],
+    },
+    lights,
+  ).previewUrl === "https://example.com/hit.m4a",
+);
+
+resetPreviewCache();
+class FakeAudio {
+  constructor(src) {
+    this.src = src;
+    this.preload = "";
+    this.playsInline = false;
+    this.currentTime = 0;
+    this.playCalls = 0;
+  }
+  setAttribute() {}
+  load() {}
+  play() {
+    this.playCalls += 1;
+    return Promise.resolve();
+  }
+  pause() {}
+}
+const fakeFetch = async () => ({
+  ok: true,
+  json: async () => ({
+    results: [
+      {
+        previewUrl: "https://example.com/preview.m4a",
+        trackName: "Blinding Lights",
+        artistName: "The Weeknd",
+        artworkUrl100: "https://example.com/100x100bb.jpg",
+      },
+    ],
+  }),
+});
+const prepared = await prefetchPreview(lights, { fetch: fakeFetch, Audio: FakeAudio });
+assert("prefetch helper stores preview url", prepared?.previewUrl === "https://example.com/preview.m4a");
+assert("prefetch helper prepares an audio element", prepared?.audio instanceof FakeAudio && prepared.audio.preload === "auto");
+assert("cached preview is reused", getCachedPreview(lights.id)?.previewUrl === prepared.previewUrl);
+const playResult = playPreparedPreview(prepared, { muted: false });
+assert("play helper starts audio synchronously", playResult.played === true && prepared.audio.playCalls === 1);
+assert("muted preview does not autoplay", playPreparedPreview(prepared, { muted: true }).played === false);
+assert("preview helper source mentions itunes search", previewSrc.includes("itunes.apple.com/search") && previewSrc.includes("prefetchPreview"));
+assert("app prefetches on play and plays inside tap handlers", app.includes("prefetchPreview") && app.includes("playPreparedPreview") && app.includes("startRevealAudioSync"));
+
+const studioStore = memoryStorage({
+  plutonium_streak_v1: JSON.stringify({ lastCompletedDate: "2026-12-25" }),
+  snowline_streak_v1: JSON.stringify({ lastCompletedDate: "2026-12-24" }),
+  parlay_streak_v1: JSON.stringify({ lastCompletedDate: "2026-12-25" }),
+});
+assert("plutonium completion uses plutonium_streak_v1", completedToday("plutonium_streak_v1", "2026-12-25", studioStore));
+assert("snowline incomplete yesterday is not checked", !completedToday("snowline_streak_v1", "2026-12-25", studioStore));
+assert("parlay completion uses parlay_streak_v1", completedToday("parlay_streak_v1", "2026-12-25", studioStore));
+const studio = studioCompletion("2026-12-25", studioStore);
+assert("studio footer lists three games", STUDIO_GAMES.map((game) => game.name).join() === "Plutonium,Snowline,Parlay");
+assert("studio completion marks plutonium and parlay", studio[0].done && !studio[1].done && studio[2].done);
+const footer = studioFooterHtml("2026-12-25", studioStore);
+assert("footer copy is More on plutonium.day", footer.includes("More on plutonium.day"));
+assert("footer checkmarks completed games", (footer.match(/studio-check/g) || []).length === 2);
+assert("footer links studio routes", footer.includes('href="/"') && footer.includes('href="/snowline/"') && footer.includes('href="/parlay/"'));
+
+assert("html cache-busts css and js", html.includes("app.css?v=20261225b") && html.includes("app.js?v=20261225b"));
+assert("html is branded SNOWLINE", html.includes("<title>SNOWLINE") && html.includes("https://plutonium.day/snowline"));
+assert("html has OG and twitter tags", html.includes("og:image") && html.includes("twitter:card") && html.includes("https://plutonium.day/snowline/og-image.png"));
 assert("html has practice speaker and help", html.includes("practice-btn") && html.includes("mute-btn") && html.includes("info-btn"));
+assert("html keeps status outside wrapping header", html.includes('id="stage-status"') && html.includes('class="topbar"'));
 assert("css uses visualViewport height", css.includes("--vv-height") && css.includes("100dvh"));
+assert("css uses plutonium header button height", css.includes("--header-btn-h: 30px"));
 assert("app wires visualViewport", app.includes("visualViewport") && app.includes("--vv-height"));
-assert("app persists daily runs", app.includes("lyric_drop_run_v1") || app.includes("RUN_STORE_KEY"));
-assert("itunes preview search is used", readFileSync(join(root, "js/preview.js"), "utf8").includes("itunes.apple.com/search"));
+assert("app persists daily runs", app.includes("snowline_run_v1") || app.includes("RUN_STORE_KEY"));
+assert("app renders studio footer", app.includes("studioFooterHtml"));
+assert("lyric index redirects to snowline", lyricHtml.includes('content="0; url=/snowline/"') && lyricHtml.includes("window.location.replace('/snowline/')"));
 
 const og = pngInfo(join(root, "og-image.png"));
 assert("og-image.png exists and is a PNG", og.png && og.width >= 1200 && og.height >= 630, JSON.stringify(og));

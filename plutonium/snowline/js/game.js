@@ -7,17 +7,18 @@ export const EPOCH = "2026-01-01";
 export const SONGS_PER_RUN = 5;
 export const LEDGE_POINTS = [100, 80, 60, 40, 20];
 export const MAX_ELEVATION = 500;
-export const RUN_STORE_KEY = "lyric_drop_run_v1";
-export const FTUE_KEY = "lyric_drop_ftue_v1";
+export const RUN_STORE_KEY = "snowline_run_v1";
+export const FTUE_KEY = "snowline_ftue_v1";
+export const LEGACY_RUN_STORE_KEY = "lyric_drop_run_v1";
 
 export const MILESTONES = [
-  { min: 0, name: "Base Camp", short: "BASE CAMP" },
-  { min: 80, name: "Pine Ridge", short: "PINE RIDGE" },
-  { min: 160, name: "Frost Pass", short: "FROST PASS" },
-  { min: 250, name: "Timberline", short: "TIMBERLINE" },
-  { min: 340, name: "Glacier Wall", short: "GLACIER WALL" },
-  { min: 420, name: "Summit Crown", short: "SUMMIT CROWN" },
-  { min: 500, name: "Pure Powder", short: "PURE POWDER" },
+  { min: 0, max: 99, name: "Bunny Hill", short: "BUNNY HILL" },
+  { min: 100, max: 199, name: "Green Circle", short: "GREEN CIRCLE" },
+  { min: 200, max: 299, name: "Blue Square", short: "BLUE SQUARE" },
+  { min: 300, max: 399, name: "Black Diamond", short: "BLACK DIAMOND" },
+  { min: 400, max: 449, name: "Double Black", short: "DOUBLE BLACK" },
+  { min: 450, max: 499, name: "Backcountry", short: "BACKCOUNTRY" },
+  { min: 500, max: 500, name: "First Tracks", short: "FIRST TRACKS" },
 ];
 
 export const CLUE_LABELS = [
@@ -58,11 +59,11 @@ export function puzzleNumber(isoDate) {
 }
 
 export function dailySeed(isoDate) {
-  return hashString(`lyric-drop:${isoDate}`);
+  return hashString(`snowline:${isoDate}`);
 }
 
 export function practiceSeed(nonce = Date.now()) {
-  return hashString(`lyric-drop-practice:${nonce}`);
+  return hashString(`snowline-practice:${nonce}`);
 }
 
 export function artistKey(artist) {
@@ -142,12 +143,14 @@ export function pointsForLedge(ledge) {
 }
 
 export function rankForElevation(elevation) {
-  const value = Math.max(0, Number(elevation) || 0);
-  let rank = MILESTONES[0];
-  for (const milestone of MILESTONES) {
-    if (value >= milestone.min) rank = milestone;
-  }
-  return rank;
+  const value = Math.max(0, Math.min(MAX_ELEVATION, Number(elevation) || 0));
+  if (value >= 500) return MILESTONES[6];
+  if (value >= 450) return MILESTONES[5];
+  if (value >= 400) return MILESTONES[4];
+  if (value >= 300) return MILESTONES[3];
+  if (value >= 200) return MILESTONES[2];
+  if (value >= 100) return MILESTONES[1];
+  return MILESTONES[0];
 }
 
 export function emptyRound() {
@@ -306,14 +309,14 @@ export function hydrateRun(raw, catalog = SONG_BANK) {
 export function statusLine(run) {
   if (!run || run.phase === "launch") return "READY AT THE SUMMIT";
   if (run.phase === "results") {
-    return `${run.elevation}/500m · ${rankForElevation(run.elevation).short}`;
+    return `${run.elevation}/500 · ${rankForElevation(run.elevation).short}`;
   }
   const round = currentRound(run);
   if (run.phase === "reveal") {
     return round.solved
-      ? `SONG ${run.roundIndex + 1}/5 · +${round.points}m · CLEAN LINE`
-      : `SONG ${run.roundIndex + 1}/5 · 0m · WIPEOUT`;
+      ? `SONG ${run.roundIndex + 1}/5 · +${round.points} · CLEAN LINE`
+      : `SONG ${run.roundIndex + 1}/5 · 0 · WIPEOUT`;
   }
   const pts = pointsForLedge(round.ledge);
-  return `SONG ${run.roundIndex + 1}/5 · ${pts}m · ${CLUE_LABELS[round.ledge].toUpperCase()}`;
+  return `SONG ${run.roundIndex + 1}/5 · ${pts} PTS · ${CLUE_LABELS[round.ledge].toUpperCase()}`;
 }

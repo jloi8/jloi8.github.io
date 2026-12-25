@@ -3,21 +3,22 @@ import { SKIER_PALETTE, SKIER_ROWS, drawPixelSprite } from "./sprites.js";
 
 export const SHARE_CARD_WIDTH = 1080;
 export const SHARE_CARD_HEIGHT = 1920;
-export const SHARE_CARD_FILENAME = "lyric-drop-run.png";
-export const SHARE_CARD_FOOTER = "plutonium.day/lyric";
+export const SHARE_CARD_FILENAME = "snowline-run.png";
+export const SHARE_CARD_FOOTER = "plutonium.day/snowline";
 
 const PALETTE = {
-  sky0: "#1b2a4a",
-  sky1: "#2a4570",
-  sky2: "#4d7ea8",
-  snow: "#f4fbff",
-  ice: "#b9d7ea",
-  peak: "#dceaf5",
-  ink: "#122033",
-  gold: "#f2c14e",
+  sky0: "#12243f",
+  sky1: "#1d3d66",
+  sky2: "#3d6f99",
+  snow: "#f7fcff",
+  ice: "#b9e4f2",
+  peak: "#e7f4fb",
+  ink: "#102033",
+  gold: "#ffb347",
   mint: "#3dd6c6",
   coral: "#e85d4c",
   mute: "#8aa0b8",
+  frost: "#7ee7f2",
 };
 
 function px(ctx, x, y, w, h, fill) {
@@ -28,8 +29,9 @@ function px(ctx, x, y, w, h, fill) {
 function drawMountain(ctx) {
   const g = ctx.createLinearGradient(0, 0, 0, SHARE_CARD_HEIGHT);
   g.addColorStop(0, PALETTE.sky0);
-  g.addColorStop(0.45, PALETTE.sky1);
-  g.addColorStop(1, PALETTE.sky2);
+  g.addColorStop(0.38, PALETTE.sky1);
+  g.addColorStop(0.72, PALETTE.sky2);
+  g.addColorStop(1, "#f0a15a");
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, SHARE_CARD_WIDTH, SHARE_CARD_HEIGHT);
 
@@ -84,11 +86,11 @@ export function renderShareCard(canvas, { elevation, rounds, rankName }) {
   ctx.fillStyle = PALETTE.gold;
   ctx.font = "64px 'Press Start 2P', monospace";
   ctx.textAlign = "center";
-  ctx.fillText("LYRIC DROP", 540, 160);
+  ctx.fillText("SNOWLINE", 540, 160);
 
   ctx.fillStyle = PALETTE.snow;
   ctx.font = "28px 'Silkscreen', monospace";
-  ctx.fillText("ALPINE LYRIC DESCENT", 540, 220);
+  ctx.fillText("DAILY ALPINE LYRIC RUN", 540, 220);
 
   const climb = Math.max(0, Math.min(500, Number(elevation) || 0));
   const trackTop = 340;
@@ -96,21 +98,21 @@ export function renderShareCard(canvas, { elevation, rounds, rankName }) {
   const trackH = trackBot - trackTop;
   px(ctx, 118, trackTop, 36, trackH, "#1a2c44");
   const fillH = Math.round((climb / 500) * trackH);
-  px(ctx, 118, trackBot - fillH, 36, fillH, PALETTE.mint);
+  px(ctx, 118, trackBot - fillH, 36, fillH, PALETTE.frost);
 
   const skierY = Math.max(trackTop - 20, trackBot - fillH - 128);
-  drawPixelSprite(ctx, SKIER_ROWS, SKIER_PALETTE, 168, skierY, 8);
+  drawPixelSprite(ctx, SKIER_ROWS, SKIER_PALETTE, 150, skierY, 10);
 
   const rank = rankName || rankForElevation(climb).name;
   ctx.textAlign = "center";
   ctx.fillStyle = PALETTE.snow;
   ctx.font = "42px 'Press Start 2P', monospace";
-  ctx.fillText(`${climb}/500m`, 640, 400);
+  ctx.fillText(`${climb}/500`, 640, 400);
   ctx.fillStyle = PALETTE.gold;
   ctx.font = "28px 'Press Start 2P', monospace";
   ctx.fillText(rank.toUpperCase(), 640, 460);
 
-  px(ctx, 330, 500, 680, 860, "rgba(18, 32, 51, 0.72)");
+  px(ctx, 330, 500, 680, 860, "rgba(16, 32, 51, 0.72)");
   (rounds || []).forEach((round, i) => {
     const y = 530 + i * 160;
     const points = Number(round?.points) || 0;
@@ -124,7 +126,7 @@ export function renderShareCard(canvas, { elevation, rounds, rankName }) {
     }
     ctx.fillStyle = PALETTE.ice;
     ctx.font = "24px 'Silkscreen', monospace";
-    ctx.fillText(`${points}m`, 840, y + 44);
+    ctx.fillText(`${points}`, 860, y + 44);
   });
 
   ctx.textAlign = "center";

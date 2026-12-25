@@ -1,8 +1,9 @@
-import { SONG_BANK, songById } from "./songs.js?v=20261225a";
-import { autocompleteSongs } from "./matcher.js?v=20261225a";
+import { SONG_BANK, songById } from "./songs.js?v=20261225b";
+import { autocompleteSongs } from "./matcher.js?v=20261225b";
 import {
   CLUE_LABELS,
   FTUE_KEY,
+  LEGACY_RUN_STORE_KEY,
   RUN_STORE_KEY,
   continueAfterReveal,
   createRun,
@@ -20,17 +21,17 @@ import {
   statusLine,
   submitGuess,
   unlockedClues,
-} from "./game.js?v=20261225a";
+} from "./game.js?v=20261225b";
 import {
   formatCountdown,
   msUntilNextNyMidnight,
-  nextDropLabel,
+  nextLineLabel,
   readStreak,
   recordDailyCompletion,
   streakLine,
-} from "./streak.js?v=20261225a";
-import { buildShareText } from "./share.js?v=20261225a";
-import { SHARE_CARD_FILENAME, canvasToBlob, renderShareCard } from "./share-card.js?v=20261225a";
+} from "./streak.js?v=20261225b";
+import { buildShareText } from "./share.js?v=20261225b";
+import { SHARE_CARD_FILENAME, canvasToBlob, renderShareCard } from "./share-card.js?v=20261225b";
 import {
   isMuted,
   setMuted,
@@ -42,9 +43,10 @@ import {
   sfxWipeout,
   toggleMute,
   unlockAudio,
-} from "./audio.js?v=20261225a";
-import { fetchPreview } from "./preview.js?v=20261225a";
-import { skierSvg } from "./sprites.js?v=20261225a";
+} from "./audio.js?v=20261225b";
+import { getCachedPreview, pausePreparedPreview, playPreparedPreview, prefetchPreview } from "./preview.js?v=20261225b";
+import { skierSvg } from "./sprites.js?v=20261225b";
+import { studioFooterHtml } from "./studio.js?v=20261225b";
 
 const params = new URLSearchParams(location.search);
 const forcedDate = /^\d{4}-\d{2}-\d{2}$/.test(params.get("date") || "") ? params.get("date") : null;
@@ -78,19 +80,20 @@ const els = {
 };
 
 const FTUE_STEPS = [
-  { title: "Summit lyric", copy: "Each song starts at 100m with one iconic line. Read it before you guess.", target: "#clue-now" },
-  { title: "Guess or drop", copy: "Type or pick the song title. Drop a ledge to unlock the next clue for 20m.", target: "#guess-input" },
-  { title: "Climb the glacier", copy: "Five songs make a 500m run. Earlier hits keep more elevation.", target: "#drop-btn" },
+  { title: "Summit lyric", copy: "Each song starts at 100 with one iconic line. Read it before you guess.", target: "#clue-now" },
+  { title: "Guess or drop", copy: "Type or pick the song title. Drop a ledge to unlock the next clue for 20 pts.", target: "#guess-input" },
+  { title: "Ride the snowline", copy: "Five songs make a 500-pt run. Earlier hits keep more of the mountain.", target: "#drop-btn" },
 ];
 
 let today = forcedDate || nyToday();
 let run = loadDailyRun() || createRun({ mode: "daily", date: today });
-let previewAudio = null;
+let activePreview = null;
 let previewPlaying = false;
 let countdownTimer = 0;
 let ftueIndex = 0;
 let toastTimer = 0;
 let selectedSongId = "";
+let waveTimer = 0;
 
 function todayKey() {
   return forcedDate || nyToday();
@@ -116,6 +119,13 @@ function loadDailyRun() {
   const store = loadStore();
   const saved = hydrateRun(store.daily);
   if (saved && saved.mode === "daily" && saved.date === todayKey()) return saved;
+  try {
+    const legacy = JSON.parse(localStorage.getItem(LEGACY_RUN_STORE_KEY) || "{}");
+    const migrated = hydrateRun(legacy.daily);
+    if (migrated && migrated.mode === "daily" && migrated.date === todayKey()) return migrated;
+  } catch {
+    // Ignore a missing or blocked legacy store.
+  }
   return null;
 }
 
@@ -140,7 +150,8 @@ function updateViewport() {
   document.documentElement.style.setProperty("--vv-height", `${Math.round(height)}px`);
   document.documentElement.style.setProperty("--vv-offset-top", `${Math.round(offset)}px`);
   const keyboard = Boolean(vv && window.innerHeight - vv.height > 80);
-  document.body.classList.toggle("keyboard-up", keyboard && run.phase === "play");
+  const focused = document.activeElement && document.activeElement.id === "guess-input";
+  document.body.classList.toggle("keyboard-up", (keyboard || focused) && run.phase === "play");
 }
 
 function syncMuteUi() {
@@ -155,8 +166,13 @@ function setPhase(phase) {
   run.phase = phase;
   document.body.dataset.phase = phase;
   els.status.textContent = statusLine(run);
-  els.dayLabel.textContent = run.mode === "practice" ? "Practice run" : `Drop #${puzzleNumber(run.date)}`;
+  els.dayLabel.textContent = run.mode === "practice" ? "Practice run" : `Line #${puzzleNumber(run.date)}`;
   els.launchpad.classList.toggle("hidden", phase !== "launch");
+}
+
+function prefetchCurrentSong() {
+  const song = currentSong(run);
+  if (song) prefetchPreview(song);
 }
 
 function renderLaunch() {
@@ -183,6 +199,7 @@ function mountainHtml(ledge) {
 const LEDGE_MARKS = ["100", "80", "60", "40", "20"];
 
 function renderPlay() {
+  stopPreview();
   setPhase("play");
   const song = currentSong(run);
   const round = currentRound(run);
@@ -191,7 +208,7 @@ function renderPlay() {
     .map((clue, i) => {
       const current = i === clues.length - 1;
       return `<div class="clue-card ${current ? "" : "old"}" ${current ? 'id="clue-now"' : ""}>
-        <p class="clue-kicker">${clue.label} · ${pointsForLedge(i)}m</p>
+        <p class="clue-kicker">${clue.label} · ${pointsForLedge(i)}</p>
         <p class="clue-text">${escapeHtml(clue.text)}</p>
       </div>`;
     })
@@ -204,13 +221,14 @@ function renderPlay() {
       <div class="song-list hidden" id="song-list"></div>
     </div>
     <div class="actions">
-      <button class="primary-btn" id="guess-btn" type="button">GUESS</button>
+      <button class="primary-btn" id="guess-btn" type="button">SUBMIT</button>
       <button class="ghost-btn" id="drop-btn" type="button">DROP LEDGE</button>
       <button class="ghost-btn skip" id="skip-btn" type="button">SKIP · WIPEOUT</button>
     </div>
   `;
   bindPlay();
   persist();
+  prefetchCurrentSong();
   maybeStartFtue();
 }
 
@@ -242,6 +260,10 @@ function bindPlay() {
     input.value = song ? song.title : input.value;
     list.classList.add("hidden");
   });
+  input.addEventListener("focus", updateViewport);
+  input.addEventListener("blur", () => {
+    setTimeout(updateViewport, 50);
+  });
   input.addEventListener("keydown", (event) => {
     if (event.key === "Enter") {
       event.preventDefault();
@@ -261,14 +283,37 @@ function currentGuessText() {
   return document.getElementById("guess-input")?.value || "";
 }
 
-async function onGuess() {
-  await unlockAudio();
+function startRevealAudioSync() {
+  unlockAudio();
+  const song = currentSong(run);
+  const prepared = song ? getCachedPreview(song.id) : null;
+  activePreview = prepared;
+  if (isMuted()) {
+    sfxFanfare();
+    return false;
+  }
+  const started = playPreparedPreview(prepared, { muted: false });
+  if (started.played) {
+    previewPlaying = true;
+    started.promise.then((ok) => {
+      previewPlaying = Boolean(ok);
+      syncPlayButton();
+      if (!ok) sfxFanfare();
+    });
+    return true;
+  }
+  sfxFanfare();
+  return false;
+}
+
+function onGuess() {
   sfxClick();
   const guess = currentGuessText();
   const result = submitGuess(run, guess, SONG_BANK);
   run = result.run;
   persist();
   if (result.correct) {
+    startRevealAudioSync();
     sfxWin();
     renderReveal();
     return;
@@ -279,6 +324,7 @@ async function onGuess() {
   }
   sfxMiss();
   if (run.phase === "reveal") {
+    startRevealAudioSync();
     sfxWipeout();
     renderReveal();
     return;
@@ -288,12 +334,12 @@ async function onGuess() {
   showToast("Not quite — dropped a ledge");
 }
 
-async function onDrop() {
-  await unlockAudio();
+function onDrop() {
   sfxCarve();
   run = dropLedge(run);
   persist();
   if (run.phase === "reveal") {
+    startRevealAudioSync();
     sfxWipeout();
     renderReveal();
     return;
@@ -301,30 +347,41 @@ async function onDrop() {
   renderPlay();
 }
 
-async function onSkip() {
-  await unlockAudio();
+function onSkip() {
+  startRevealAudioSync();
   sfxWipeout();
   run = skipSong(run);
   persist();
   renderReveal();
 }
 
-async function renderReveal() {
+function waveformHtml() {
+  return `<div class="waveform" id="waveform" aria-hidden="true">${Array.from({ length: 12 }, (_, i) => `<i style="--i:${i}"></i>`).join("")}</div>`;
+}
+
+function renderReveal() {
   setPhase("reveal");
   hideFtue(false);
   const song = currentSong(run);
   const round = currentRound(run);
   const hit = round.solved;
+  const preview = getCachedPreview(song.id);
+  activePreview = preview || activePreview;
+  const art = preview?.artwork
+    ? `<img src="${escapeHtml(preview.artwork)}" alt="" />`
+    : `<div class="art-fallback" id="art-fallback">${skierSvg(3)}</div>`;
   els.stageBody.innerHTML = `
     <div class="reveal-card">
-      <p class="clue-kicker ${hit ? "hit" : "miss"}">${hit ? `CLEAN LINE · +${round.points}m` : "WIPEOUT · 0m"}</p>
-      <div class="cassette" id="cassette">
-        <div class="art-fallback" id="art-fallback">${skierSvg(3)}</div>
-        <div>
+      <p class="clue-kicker ${hit ? "hit" : "miss"}">${hit ? `CLEAN LINE · +${round.points}` : "WIPEOUT · 0"}</p>
+      <div class="reveal-hero">${skierSvg(5)}</div>
+      <div class="cassette ${previewPlaying ? "playing" : ""}" id="cassette">
+        ${art}
+        <div class="cassette-meta">
           <h3>${escapeHtml(song.title)}</h3>
           <p>${escapeHtml(song.artist)} · ${song.year}</p>
+          ${waveformHtml()}
         </div>
-        <button class="play-btn" id="play-btn" type="button" aria-label="Play preview">▶</button>
+        <button class="play-btn" id="play-btn" type="button" aria-label="Play preview">${previewPlaying ? "❚❚" : "▶"}</button>
       </div>
       <p class="clue-text">“${escapeHtml(song.lyric1)}”</p>
       <button class="primary-btn" id="next-btn" type="button">${run.roundIndex >= 4 ? "SEE THE SUMMIT" : "NEXT SONG"}</button>
@@ -333,65 +390,77 @@ async function renderReveal() {
   document.getElementById("next-btn").addEventListener("click", onNext);
   document.getElementById("play-btn").addEventListener("click", togglePreview);
   persist();
-  const preview = await fetchPreview(song);
-  if (run.phase !== "reveal") return;
-  if (preview?.artwork) {
-    const img = document.createElement("img");
-    img.src = preview.artwork;
-    img.alt = "";
-    document.getElementById("art-fallback")?.replaceWith(img);
-  }
-  if (preview?.previewUrl) {
-    previewAudio = new Audio(preview.previewUrl);
-    previewAudio.preload = "auto";
-    previewAudio.setAttribute("playsinline", "true");
-    previewAudio.addEventListener("ended", () => {
-      previewPlaying = false;
-      const btn = document.getElementById("play-btn");
-      if (btn) btn.textContent = "▶";
-    });
-    if (!isMuted()) {
-      try {
-        await previewAudio.play();
-        previewPlaying = true;
-        const btn = document.getElementById("play-btn");
-        if (btn) btn.textContent = "❚❚";
-      } catch {
-        sfxFanfare();
+  startWaveform();
+  if (!preview) {
+    prefetchPreview(song).then((ready) => {
+      if (run.phase !== "reveal" || !ready) return;
+      activePreview = ready;
+      const cassette = document.getElementById("cassette");
+      if (ready.artwork && cassette) {
+        const img = document.createElement("img");
+        img.src = ready.artwork;
+        img.alt = "";
+        cassette.querySelector("img, .art-fallback")?.replaceWith(img);
       }
-    }
-  } else {
-    sfxFanfare();
+    });
+  }
+  if (activePreview?.audio) {
+    activePreview.audio.addEventListener("ended", () => {
+      previewPlaying = false;
+      syncPlayButton();
+    });
   }
 }
 
-async function togglePreview() {
-  await unlockAudio();
-  if (!previewAudio) {
+function syncPlayButton() {
+  const btn = document.getElementById("play-btn");
+  const cassette = document.getElementById("cassette");
+  if (btn) btn.textContent = previewPlaying ? "❚❚" : "▶";
+  cassette?.classList.toggle("playing", previewPlaying);
+}
+
+function startWaveform() {
+  clearInterval(waveTimer);
+  waveTimer = setInterval(() => {
+    const bars = document.querySelectorAll("#waveform i");
+    if (!bars.length) return;
+    bars.forEach((bar, i) => {
+      const h = previewPlaying ? 6 + ((Date.now() / 80 + i * 17) % 18) : 6;
+      bar.style.height = `${Math.round(h)}px`;
+    });
+  }, 90);
+}
+
+function togglePreview() {
+  unlockAudio();
+  if (!activePreview?.audio) {
     sfxFanfare();
     return;
   }
   if (previewPlaying) {
-    previewAudio.pause();
+    pausePreparedPreview(activePreview);
     previewPlaying = false;
-    document.getElementById("play-btn").textContent = "▶";
-  } else {
-    try {
-      await previewAudio.play();
-      previewPlaying = true;
-      document.getElementById("play-btn").textContent = "❚❚";
-    } catch {
-      sfxFanfare();
-    }
+    syncPlayButton();
+    return;
   }
+  const started = playPreparedPreview(activePreview, { muted: isMuted() });
+  if (!started.played) {
+    sfxFanfare();
+    return;
+  }
+  previewPlaying = true;
+  syncPlayButton();
+  started.promise.then((ok) => {
+    previewPlaying = Boolean(ok);
+    syncPlayButton();
+    if (!ok) sfxFanfare();
+  });
 }
 
 function stopPreview() {
-  if (previewAudio) {
-    previewAudio.pause();
-    previewAudio = null;
-  }
+  pausePreparedPreview(activePreview);
   previewPlaying = false;
+  clearInterval(waveTimer);
 }
 
 function onNext() {
@@ -406,28 +475,30 @@ function onNext() {
 function renderResults() {
   setPhase("results");
   hideFtue(false);
+  stopPreview();
   if (run.mode === "daily") recordDailyCompletion({ mode: "daily", todayNY: run.date });
   const rank = rankForElevation(run.elevation);
   const streak = readStreak();
   const rows = run.rounds
     .map((round, i) => {
       const song = songById(run.songs[i]);
-      return `<div class="result-row"><span>${i + 1}. ${escapeHtml(song?.title || "Song")}</span><b>${round.points}m</b></div>`;
+      return `<div class="result-row"><span>${i + 1}. ${escapeHtml(song?.title || "Song")}</span><b>${round.points}</b></div>`;
     })
     .join("");
   els.stageBody.innerHTML = `
     <div class="score-card">
       <div class="score-hero">
         <div class="skier-wrap">${skierSvg(5)}</div>
-        <strong>${run.elevation}/500m</strong>
+        <strong>${run.elevation}/500</strong>
         <p>${escapeHtml(rank.name)}</p>
       </div>
       ${rows}
       <p class="streak">${streakLine(streak)}</p>
-      <p class="countdown" id="countdown">${nextDropLabel()}</p>
+      <p class="countdown" id="countdown">${nextLineLabel()}</p>
       <button class="primary-btn" id="share-btn" type="button">SHARE RUN</button>
       <button class="ghost-btn" id="card-btn" type="button">SAVE 9:16 CARD</button>
       ${run.mode === "practice" ? '<button class="ghost-btn" id="again-btn" type="button">PRACTICE AGAIN</button>' : ""}
+      ${studioFooterHtml(run.date)}
     </div>
   `;
   document.getElementById("share-btn").addEventListener("click", shareRun);
@@ -441,7 +512,7 @@ function startCountdown() {
   clearInterval(countdownTimer);
   const tick = () => {
     const node = document.getElementById("countdown");
-    if (node) node.textContent = `NEXT DROP IN ${formatCountdown(msUntilNextNyMidnight())}`;
+    if (node) node.textContent = `NEXT LINE IN ${formatCountdown(msUntilNextNyMidnight())}`;
   };
   tick();
   countdownTimer = setInterval(tick, 1000);
@@ -464,6 +535,11 @@ async function shareRun() {
 
 async function saveShareCard() {
   sfxClick();
+  try {
+    await document.fonts.ready;
+  } catch {
+    // Continue with fallback fonts.
+  }
   renderShareCard(els.shareCanvas, {
     elevation: run.elevation,
     rounds: run.rounds,
@@ -474,7 +550,7 @@ async function saveShareCard() {
   const file = new File([blob], SHARE_CARD_FILENAME, { type: "image/png" });
   if (navigator.share && navigator.canShare?.({ files: [file] })) {
     try {
-      await navigator.share({ files: [file], title: "Lyric Drop" });
+      await navigator.share({ files: [file], title: "SNOWLINE" });
       return;
     } catch {
       // Fall through to download.
@@ -516,6 +592,7 @@ function maybeStartFtue() {
 function showFtue() {
   const step = FTUE_STEPS[ftueIndex];
   els.ftue.classList.remove("hidden");
+  document.body.classList.add("ftue-open");
   els.ftueStep.textContent = `Step ${ftueIndex + 1} of 3`;
   els.ftueTitle.textContent = step.title;
   els.ftueCopy.textContent = step.copy;
@@ -536,6 +613,7 @@ function placeFtue() {
 
 function hideFtue(markDone) {
   els.ftue.classList.add("hidden");
+  document.body.classList.remove("ftue-open");
   if (markDone) {
     try {
       localStorage.setItem(FTUE_KEY, "1");
@@ -568,7 +646,7 @@ function startSnow() {
   }
   function tick() {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
-    ctx.fillStyle = "#f4fbff";
+    ctx.fillStyle = "#f7fcff";
     flakes.forEach((flake) => {
       flake.y += flake.v / 80;
       flake.x += 0.0008;
@@ -583,9 +661,14 @@ function startSnow() {
   tick();
 }
 
-function applyShot() {
+async function applyShot() {
   const shot = params.get("shot");
   if (!shot) return;
+  try {
+    await document.fonts.ready;
+  } catch {
+    // Fonts can fail offline; canvas still renders.
+  }
   try {
     localStorage.removeItem(FTUE_KEY);
   } catch {
@@ -605,19 +688,21 @@ function applyShot() {
   }
   if (shot === "reveal") {
     const song = currentSong(run);
-    run = submitGuess(run, song.title, SONG_BANK).run;
-    renderReveal();
+    prefetchPreview(song).finally(() => {
+      run = submitGuess(run, song.title, SONG_BANK).run;
+      renderReveal();
+    });
     return;
   }
   if (shot === "results" || shot === "share") {
     run.rounds = run.songs.map((_, i) => ({
       ledge: i === 4 ? 4 : i,
-      points: [100, 80, 60, 40, 20][i],
+      points: [100, 80, 80, 80, 80][i],
       solved: true,
       skipped: false,
       guesses: [],
     }));
-    run.elevation = 300;
+    run.elevation = 420;
     run.phase = "results";
     renderResults();
     if (shot === "share") {
@@ -627,29 +712,30 @@ function applyShot() {
         rankName: rankForElevation(run.elevation).name,
       });
       els.shareCanvas.classList.remove("hidden");
-      els.shareCanvas.style.cssText = "position:fixed;inset:0;width:100%;height:100%;object-fit:contain;z-index:80;background:#1b2a4a";
+      els.shareCanvas.style.cssText = "position:fixed;inset:0;width:100%;height:100%;object-fit:contain;z-index:80;background:#12243f";
     }
   }
 }
 
 function bindChrome() {
-  els.dropIn.addEventListener("click", async () => {
-    await unlockAudio();
+  els.dropIn.addEventListener("click", () => {
+    unlockAudio();
     sfxClick();
     run = startRun(run);
     persist();
     renderPlay();
   });
-  els.practice.addEventListener("click", async () => {
-    await unlockAudio();
+  els.practice.addEventListener("click", () => {
+    unlockAudio();
     sfxClick();
     startPractice();
   });
-  els.mute.addEventListener("click", async () => {
-    await unlockAudio();
+  els.mute.addEventListener("click", () => {
+    unlockAudio();
     toggleMute();
     syncMuteUi();
     sfxClick();
+    if (isMuted()) stopPreview();
   });
   els.info.addEventListener("click", () => {
     sfxClick();
@@ -680,7 +766,7 @@ function bindChrome() {
   }
 }
 
-window.LyricDrop = {
+window.Snowline = {
   getRun: () => run,
   setRun: (next) => {
     run = next;
@@ -690,6 +776,8 @@ window.LyricDrop = {
   renderResults,
   renderLaunch,
   startPractice,
+  prefetchPreview,
+  playPreparedPreview,
 };
 
 syncMuteUi();
