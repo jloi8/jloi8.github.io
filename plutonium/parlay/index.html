@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, interactive-widget=resizes-content"
+    />
+    <meta name="theme-color" content="#1c1430" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta
+      name="description"
+      content="Daily 8-bit Wild West parlay. Hit five saloon props, then cash out or ride the gold pot."
+    />
+    <title>Parlay — High Noon Press-Your-Luck</title>
+    <link rel="canonical" href="https://plutonium.day/parlay" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Plutonium" />
+    <meta property="og:url" content="https://plutonium.day/parlay" />
+    <meta property="og:title" content="Parlay — High Noon Press-Your-Luck" />
+    <meta
+      property="og:description"
+      content="Daily 8-bit Wild West parlay. Hit five saloon props, then cash out or ride the gold pot."
+    />
+    <meta property="og:image" content="https://plutonium.day/parlay/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Parlay — High Noon Press-Your-Luck" />
+    <meta
+      name="twitter:description"
+      content="Daily 8-bit Wild West parlay. Hit five saloon props, then cash out or ride the gold pot."
+    />
+    <meta name="twitter:image" content="https://plutonium.day/parlay/og-image.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Silkscreen:wght@400;700&family=Space+Mono:wght@400;700&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="./css/app.css?v=20261225a" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Crect width='16' height='16' fill='%232a1810'/%3E%3Crect x='2' y='3' width='12' height='3' fill='%23c9842a'/%3E%3Crect x='5' y='6' width='6' height='5' fill='%23f0c7a0'/%3E%3Crect x='4' y='11' width='8' height='3' fill='%233d6b8a'/%3E%3C/svg%3E"
+    />
+  </head>
+  <body data-phase="launch">
+    <div class="sky" aria-hidden="true">
+      <div class="sun-glow"></div>
+    </div>
+    <div id="app">
+      <header class="topbar">
+        <button class="brand-btn" id="home-logo" type="button" aria-label="Return to today's parlay">
+          <span id="brand-mark"></span>
+          <span>
+            <span class="brand">PARLAY</span>
+            <span class="subbrand">High Noon</span>
+          </span>
+        </button>
+        <div class="top-actions">
+          <button class="chip-btn" id="practice-btn" type="button">PRACTICE</button>
+          <button class="chip-btn mute-btn" id="mute-btn" type="button" aria-pressed="false" aria-label="Mute sound">
+            <svg class="speaker-icon speaker-on" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+              <rect x="2" y="6" width="3" height="4" fill="currentColor"/>
+              <rect x="5" y="5" width="2" height="6" fill="currentColor"/>
+              <rect x="7" y="3" width="2" height="10" fill="currentColor"/>
+              <rect x="10" y="5" width="1" height="6" fill="currentColor"/>
+              <rect x="12" y="3" width="1" height="10" fill="currentColor"/>
+              <rect x="14" y="2" width="1" height="12" fill="currentColor"/>
+            </svg>
+            <svg class="speaker-icon speaker-off hidden" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+              <rect x="1" y="6" width="3" height="4" fill="currentColor"/>
+              <rect x="4" y="5" width="2" height="6" fill="currentColor"/>
+              <rect x="6" y="3" width="2" height="10" fill="currentColor"/>
+              <rect x="10" y="4" width="2" height="2" fill="currentColor"/>
+              <rect x="12" y="6" width="2" height="2" fill="currentColor"/>
+              <rect x="10" y="10" width="2" height="2" fill="currentColor"/>
+              <rect x="12" y="8" width="2" height="2" fill="currentColor"/>
+              <rect x="14" y="4" width="2" height="2" fill="currentColor"/>
+              <rect x="14" y="10" width="2" height="2" fill="currentColor"/>
+              <rect x="9" y="7" width="2" height="2" fill="currentColor"/>
+            </svg>
+          </button>
+          <button class="chip-btn info-btn" id="info-btn" type="button" aria-label="How to play" aria-haspopup="dialog">?</button>
+        </div>
+      </header>
+
+      <p class="status-line" id="status-line">PARLAY · $100 STAKE</p>
+
+      <main class="stage" id="stage"></main>
+    </div>
+
+    <div class="sheet hidden" id="practice-sheet" role="dialog" aria-modal="true" aria-labelledby="practice-title">
+      <div class="sheet-card">
+        <h2 id="practice-title">Practice table</h2>
+        <p>Unlimited practice parlays. Today's gold and streak stay untouched.</p>
+        <button class="primary-btn" id="practice-start" type="button">DEAL PRACTICE</button>
+        <button class="text-btn" id="close-practice" type="button">Back to today</button>
+      </div>
+    </div>
+
+    <div class="sheet hidden" id="help-sheet" role="dialog" aria-modal="true" aria-labelledby="help-title">
+      <div class="sheet-card">
+        <h2 id="help-title">How to Play</h2>
+        <ol class="howto">
+          <li>
+            <span class="howto-num">1</span>
+            <p><b>Start with a $100 gold stake</b> and face five daily props. Every rider sees the same saloon card.</p>
+          </li>
+          <li>
+            <span class="howto-num">2</span>
+            <p><b>Pick a side</b> — OVER/UNDER, HIGHER/LOWER, a named choice, or EARLIER/LATER. A hit multiplies the pot: 1.5×, 2×, 2.5×, 3×, then 4×.</p>
+          </li>
+          <li>
+            <span class="howto-num">3</span>
+            <p><b>After each hit, cash out or ride.</b> You see the next category, prop type, and multiplier — never the question — before you choose.</p>
+          </li>
+          <li>
+            <span class="howto-num">4</span>
+            <p><b>Ride and miss, and the parlay busts to $0.</b> Sweep all five legs to walk out a High Noon Legend with $9,000.</p>
+          </li>
+        </ol>
+        <button class="primary-btn" id="help-close" type="button">Got it</button>
+      </div>
+    </div>
+
+    <div class="ftue hidden" id="ftue">
+      <div class="ftue-shield" id="ftue-shield"></div>
+      <div class="ftue-box" id="ftue-box" role="dialog" aria-modal="true" aria-labelledby="ftue-title">
+        <p class="ftue-step" id="ftue-step">Step 1 of 3</p>
+        <p class="ftue-title" id="ftue-title">Read the prop</p>
+        <p class="ftue-copy" id="ftue-copy"></p>
+        <div class="ftue-actions">
+          <button class="text-btn" id="ftue-skip" type="button">Skip</button>
+          <button class="primary-btn" id="ftue-next" type="button">Next</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
+    <canvas id="share-canvas" width="1080" height="1920" aria-hidden="true"></canvas>
+    <script type="module" src="./js/app.js?v=20261225a"></script>
+  </body>
+</html>
