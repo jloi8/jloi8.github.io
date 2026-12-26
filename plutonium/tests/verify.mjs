@@ -1081,9 +1081,9 @@ function fuzzyTypo(question) {
 function chromePath() {
   return [
     process.env.CHROME_PATH,
-    "/usr/local/bin/google-chrome",
-    "/usr/bin/google-chrome",
     "/usr/bin/google-chrome-stable",
+    "/usr/bin/google-chrome",
+    "/usr/local/bin/google-chrome",
     "/usr/bin/chromium",
     "/usr/bin/chromium-browser",
   ].find((path) => path && existsSync(path));
@@ -1662,13 +1662,15 @@ async function withChrome(run) {
     assert("headless Chrome is available for timer flow tests", false, "Chrome/Chromium not found");
     return;
   }
-  const port = 9222 + Math.floor(Math.random() * 200);
+  let port = 9222 + Math.floor(Math.random() * 200);
+  if (port === 9399) port = 9401;
+  const profile = `/tmp/plutonium-verify-chrome-${process.pid}-${port}-${Date.now()}`;
   const chrome = spawn(executable, [
     "--headless=new",
     "--disable-gpu",
     "--no-sandbox",
     `--remote-debugging-port=${port}`,
-    "--user-data-dir=/tmp/plutonium-verify-chrome",
+    `--user-data-dir=${profile}`,
     "about:blank",
   ], { stdio: "ignore" });
   try {
@@ -1685,6 +1687,13 @@ async function withChrome(run) {
     await run(port);
   } finally {
     chrome.kill("SIGKILL");
+    await new Promise((resolve) => {
+      const timer = setTimeout(resolve, 1500);
+      chrome.once("exit", () => {
+        clearTimeout(timer);
+        resolve();
+      });
+    });
   }
 }
 
@@ -1697,8 +1706,12 @@ async function openPage(port, url, questionMs, apiBase = "http://127.0.0.1:1") {
   });
   let nextId = 0;
   const pending = new Map();
+  const loadWaiters = [];
   ws.addEventListener("message", (event) => {
     const msg = JSON.parse(event.data);
+    if (msg.method === "Page.loadEventFired") {
+      loadWaiters.splice(0).forEach((resolve) => resolve());
+    }
     if (msg.id && pending.has(msg.id)) {
       const { resolve, reject } = pending.get(msg.id);
       pending.delete(msg.id);
@@ -1716,15 +1729,45 @@ async function openPage(port, url, questionMs, apiBase = "http://127.0.0.1:1") {
   await send("Page.addScriptToEvaluateOnNewDocument", {
     source: `window.PLUTONIUM_QUESTION_MS = ${Number(questionMs)}; window.PLUTONIUM_API_BASE = ${JSON.stringify(apiBase)};`,
   });
-  await send("Page.navigate", { url });
-  await send("Page.loadEventFired").catch(() => {});
-  await new Promise((resolve) => setTimeout(resolve, 250));
   const evaluate = async (expression) => {
     const result = await send("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true });
     if (result.exceptionDetails) throw new Error(result.exceptionDetails.text || "evaluate failed");
     return result.result?.value;
   };
-  return { send, evaluate, close: () => ws.close() };
+  const waitForLoad = (timeout = 5000) => new Promise((resolve) => {
+    const timer = setTimeout(resolve, timeout);
+    loadWaiters.push(() => {
+      clearTimeout(timer);
+      resolve();
+    });
+  });
+  const waitForBoot = async (timeout = 5000) => {
+    const start = Date.now();
+    while (Date.now() - start < timeout) {
+      try {
+        const booted = await evaluate(
+          `document.readyState === "complete" && (document.getElementById("day-grid")?.children.length || 0) > 0`,
+        );
+        if (booted) return;
+      } catch {
+        // Reload can destroy the execution context before the next document is ready.
+      }
+      await new Promise((resolve) => setTimeout(resolve, 40));
+    }
+    throw new Error("Plutonium page did not finish booting");
+  };
+  const sendAndWait = async (method, params = {}) => {
+    const navigating = method === "Page.reload" || method === "Page.navigate";
+    const loaded = navigating ? waitForLoad() : null;
+    const result = await send(method, params);
+    if (navigating) {
+      await loaded;
+      await waitForBoot();
+    }
+    return result;
+  };
+  await sendAndWait("Page.navigate", { url });
+  return { send: sendAndWait, evaluate, close: () => ws.close() };
 }
 
 async function enterQuestion(page) {
