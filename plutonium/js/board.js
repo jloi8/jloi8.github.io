@@ -1,4 +1,4 @@
-import { hashString, mulberry32, pick, shuffle } from "./rng.js?v=20261224b";
+import { hashString, mulberry32, pick, shuffle } from "./rng.js?v=20261226a";
 
 export const BEFORE_AFTER_CATEGORY = "Before & After";
 export const BEFORE_AFTER_CHANCE = 0.25;
@@ -35,20 +35,13 @@ export function questionLimitMs(difficulty, override = globalThis.PLUTONIUM_QUES
 }
 
 export const RAMPS = {
-  0: {
-    key: "sunday",
-    label: "Kuiper Run",
-    easy: 2,
-    medium: 3,
-    hard: 3,
-    beforeAfter: 2,
-  },
-  1: { key: "monday", label: "Calm Space", easy: 5, medium: 2, hard: 1, beforeAfter: 1 },
-  2: { key: "tuesday", label: "Inner Orbit", easy: 4, medium: 3, hard: 1, beforeAfter: 1 },
-  3: { key: "wednesday", label: "Solar Wind", easy: 3, medium: 3, hard: 2, beforeAfter: 1 },
-  4: { key: "thursday", label: "Asteroid Drift", easy: 2, medium: 4, hard: 2, beforeAfter: 1 },
-  5: { key: "friday", label: "Gravity Well", easy: 2, medium: 3, hard: 3, beforeAfter: 1 },
-  6: { key: "saturday", label: "Deep Black Hole", easy: 1, medium: 3, hard: 4, beforeAfter: 1 },
+  0: { key: "sunday", label: "Kuiper Run", easy: 4, medium: 3, hard: 1, beforeAfter: 1 },
+  1: { key: "monday", label: "Calm Space", easy: 6, medium: 2, hard: 0, beforeAfter: 0 },
+  2: { key: "tuesday", label: "Inner Orbit", easy: 5, medium: 3, hard: 0, beforeAfter: 0 },
+  3: { key: "wednesday", label: "Solar Wind", easy: 4, medium: 3, hard: 1, beforeAfter: 1 },
+  4: { key: "thursday", label: "Asteroid Drift", easy: 3, medium: 4, hard: 1, beforeAfter: 1 },
+  5: { key: "friday", label: "Gravity Well", easy: 3, medium: 3, hard: 2, beforeAfter: 1 },
+  6: { key: "saturday", label: "Deep Black Hole", easy: 2, medium: 4, hard: 2, beforeAfter: 1 },
 };
 
 export function nyDateParts(date = new Date()) {
@@ -97,6 +90,49 @@ export function weekdayIndex(isoDate) {
   return { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 }[weekday];
 }
 
+export function shiftIsoDate(isoDate, days) {
+  const [year, month, day] = isoDate.split("-").map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day + days));
+  return date.toISOString().slice(0, 10);
+}
+
+export function mondayOfNyWeek(isoDate) {
+  const dow = weekdayIndex(isoDate);
+  const daysFromMonday = dow === 0 ? 6 : dow - 1;
+  return shiftIsoDate(isoDate, -daysFromMonday);
+}
+
+export function beforeAfterEligibleDates(mondayIso) {
+  const dates = [];
+  for (let i = 0; i < 7; i += 1) {
+    const date = shiftIsoDate(mondayIso, i);
+    if ((RAMPS[weekdayIndex(date)]?.hard || 0) > 0) dates.push(date);
+  }
+  return dates;
+}
+
+export function scheduledBeforeAfterDate(isoDate) {
+  const monday = mondayOfNyWeek(isoDate);
+  const eligible = beforeAfterEligibleDates(monday);
+  if (!eligible.length) return null;
+  const rng = mulberry32(hashString(`plutonium-ba-week:${monday}`));
+  return pick(eligible, rng);
+}
+
+export function dailyIncludesBeforeAfter(isoDate) {
+  return scheduledBeforeAfterDate(isoDate) === isoDate;
+}
+
+function isPracticeSeed(seedKey) {
+  return String(seedKey || "").startsWith("practice:");
+}
+
+function shouldIncludeBeforeAfter({ date, seedKey, ramp, rng }) {
+  if ((ramp?.hard || 0) <= 0) return false;
+  if (isPracticeSeed(seedKey)) return rng() < BEFORE_AFTER_CHANCE;
+  return dailyIncludesBeforeAfter(date);
+}
+
 export function formatDisplayDate(isoDate) {
   const [year, month, day] = isoDate.split("-").map(Number);
   const utcNoon = Date.UTC(year, month - 1, day, 16, 0, 0);
@@ -116,13 +152,12 @@ function difficultyDeck(ramp) {
   ];
 }
 
-function categoryDeck(_ramp, rng) {
+function categoryDeck(_ramp, rng, includeBeforeAfter) {
   const unique = [...new Set(CATEGORIES)];
   const regular = unique.filter((category) => category !== BEFORE_AFTER_CATEGORY);
   if (unique.length < 8 || regular.length < 8) {
     throw new Error("A flight needs 8 distinct categories");
   }
-  const includeBeforeAfter = rng() < BEFORE_AFTER_CHANCE;
   const shuffledRegular = shuffle(regular, rng);
   if (!includeBeforeAfter) return shuffledRegular.slice(0, 8);
   return shuffle([BEFORE_AFTER_CATEGORY, ...shuffledRegular.slice(0, 7)], rng);
@@ -131,24 +166,24 @@ function categoryDeck(_ramp, rng) {
 function assignCategoriesToDifficulties(categories, difficulties, rng) {
   const assigned = categories.slice();
   const beforeAfterIndex = assigned.indexOf(BEFORE_AFTER_CATEGORY);
-  if (beforeAfterIndex === -1 || difficulties[beforeAfterIndex] !== "easy") return assigned;
+  if (beforeAfterIndex === -1 || difficulties[beforeAfterIndex] === "hard") return assigned;
   const eligible = [];
   for (let i = 0; i < difficulties.length; i += 1) {
-    if (i !== beforeAfterIndex && difficulties[i] !== "easy") eligible.push(i);
+    if (i !== beforeAfterIndex && difficulties[i] === "hard") eligible.push(i);
   }
   if (!eligible.length) {
-    throw new Error("Before & After needs a medium or hard slot");
+    throw new Error("Before & After needs a hard slot");
   }
   const swapIndex = eligible[Math.floor(rng() * eligible.length)];
   [assigned[beforeAfterIndex], assigned[swapIndex]] = [assigned[swapIndex], assigned[beforeAfterIndex]];
   return assigned;
 }
 
-function pickRoundQuestion(bank, preferred, difficulty, usedIds, usedCategories, rng) {
+function pickRoundQuestion(bank, preferred, difficulty, usedIds, usedCategories, rng, allowBeforeAfter) {
   const order = [preferred, ...shuffle(CATEGORIES.filter((category) => category !== preferred), rng)];
   for (const category of order) {
     if (!category || usedCategories.has(category)) continue;
-    if (category === BEFORE_AFTER_CATEGORY && difficulty === "easy") continue;
+    if (category === BEFORE_AFTER_CATEGORY && (!allowBeforeAfter || difficulty !== "hard")) continue;
     const pool = questionsFor(bank, category, difficulty, usedIds);
     if (!pool.length) continue;
     return { category, question: pick(pool, rng) };
@@ -170,7 +205,12 @@ export function buildBoard({ date, bank, seedKey, weekday }) {
   const ramp = RAMPS[dow];
   const rng = mulberry32(hashString(seedKey || `daily-ante:${date}`));
   const difficulties = shuffle(difficultyDeck(ramp), rng);
-  const categories = assignCategoriesToDifficulties(categoryDeck(ramp, rng), difficulties, rng);
+  const includeBeforeAfter = shouldIncludeBeforeAfter({ date, seedKey, ramp, rng });
+  const categories = assignCategoriesToDifficulties(
+    categoryDeck(ramp, rng, includeBeforeAfter),
+    difficulties,
+    rng,
+  );
   const used = new Set();
   const usedCategories = new Set();
   const rounds = [];
@@ -179,7 +219,15 @@ export function buildBoard({ date, bank, seedKey, weekday }) {
   for (let i = 0; i < 8; i += 1) {
     const preferred = categories[i];
     const difficulty = difficulties[i];
-    const picked = pickRoundQuestion(bank, preferred, difficulty, used, usedCategories, rng);
+    const picked = pickRoundQuestion(
+      bank,
+      preferred,
+      difficulty,
+      used,
+      usedCategories,
+      rng,
+      includeBeforeAfter,
+    );
     if (!picked) {
       throw new Error(`No unique category left for ${difficulty} on ${date}`);
     }
