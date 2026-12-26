@@ -14,19 +14,27 @@ import {
   PLANETS,
   PLUTO_SCORE,
   QUESTION_SECONDS,
+  RAMPS,
   approachingPlanet,
+  beforeAfterEligibleDates,
   buildBoard,
   crossedMilestone,
+  dailyIncludesBeforeAfter,
   flightRank,
   maxPossible,
+  mondayOfNyWeek,
   planetReached,
+  remainingAfter,
   nyToday,
   isSantaHatSeason,
+  scheduledBeforeAfterDate,
   shouldWearSantaHat,
   santaHatOverride,
   practiceSeed,
   questionLimitMs,
   scoreRound,
+  shiftIsoDate,
+  weekdayIndex,
 } from "../js/board.js";
 import { QUESTIONS } from "../js/questions.js";
 import {
@@ -283,8 +291,9 @@ assert("July is outside Santa hat season", !isSantaHatSeason(new Date("2026-07-0
 assert("hat=1 overrides the calendar and forces the hat on", shouldWearSantaHat(new Date("2026-07-04T16:00:00.000Z"), "?hat=1") && santaHatOverride("?hat=1") === true);
 assert("hat=0 overrides the calendar and forces the hat off", !shouldWearSantaHat(new Date("2026-12-24T17:00:00.000Z"), "?hat=0") && santaHatOverride("hat=0") === false);
 assert("Santa hat helper uses New York calendar dates", /timeZone: "America\/New_York"/.test(boardSource) && /export function isSantaHatSeason/.test(boardSource) && /month === "12"/.test(boardSource));
-assert("index.html cache-busts CSS and JS", /href="\.\/css\/app\.css\?v=20261225g"/.test(htmlSource) && /src="\.\/js\/app\.js\?v=20261225g"/.test(htmlSource));
-assert("app.js cache-busts the updated audio module", /from "\.\/audio\.js\?v=20261225g"/.test(appSource));
+assert("index.html cache-busts CSS and JS", /href="\.\/css\/app\.css\?v=20261226a"/.test(htmlSource) && /src="\.\/js\/app\.js\?v=20261226a"/.test(htmlSource));
+assert("app.js cache-busts the updated board module", /from "\.\/board\.js\?v=20261226a"/.test(appSource));
+assert("app.js cache-busts the updated audio module", /from "\.\/audio\.js\?v=20261226a"/.test(appSource));
 assert("launchpad and portrait astronauts can wear the Santa hat", /astroSantaHatMarkup/.test(launchpadSource) && /astroSantaHatMarkup/.test(planetsSource) && /santa-hat/.test(launchpadSource));
 assert("Santa hat is a slouchy brim with a side pom-pom", /#ef4444/.test(launchpadSource) && /#f8fafc/.test(launchpadSource) && /ASTRO_SANTA_HAT_BRIM_ROW/.test(launchpadSource) && /KWWWWWWWWWWK/.test(launchpadSource) && /KRRRRRDDDK/.test(launchpadSource) && /KWWWWK/.test(launchpadSource));
 assert("rocket sprites never wear a Santa hat", !/rocketSantaHatMarkup/.test(launchpadSource) && !/rocketSantaHatMarkup/.test(planetsSource) && !/drawRocketSantaHat/.test(shareCardSource) && !/ROCKET_SANTA_HAT_ROWS/.test(launchpadSource));
@@ -667,38 +676,118 @@ for (const category of CATEGORIES) {
 }
 
 function shiftIso(iso, days) {
-  const [year, month, day] = iso.split("-").map(Number);
-  const date = new Date(Date.UTC(year, month - 1, day + days));
-  return date.toISOString().slice(0, 10);
+  return shiftIsoDate(iso, days);
 }
 
-let beforeAfterDays = 0;
+function difficultyCounts(board) {
+  const counts = { easy: 0, medium: 0, hard: 0 };
+  for (const difficulty of board.difficulties) counts[difficulty] += 1;
+  return counts;
+}
+
+const expectedRamps = {
+  0: { easy: 4, medium: 3, hard: 1 },
+  1: { easy: 6, medium: 2, hard: 0 },
+  2: { easy: 5, medium: 3, hard: 0 },
+  3: { easy: 4, medium: 3, hard: 1 },
+  4: { easy: 3, medium: 4, hard: 1 },
+  5: { easy: 3, medium: 3, hard: 2 },
+  6: { easy: 2, medium: 4, hard: 2 },
+};
+for (const [weekday, expected] of Object.entries(expectedRamps)) {
+  const ramp = RAMPS[weekday];
+  assert(
+    `weekday ${weekday} ramp is ${expected.easy} Easy / ${expected.medium} Medium / ${expected.hard} Hard`,
+    ramp.easy === expected.easy && ramp.medium === expected.medium && ramp.hard === expected.hard,
+    JSON.stringify(ramp),
+  );
+  assert(`weekday ${weekday} ramp still totals 8 questions`, ramp.easy + ramp.medium + ramp.hard === 8);
+}
+assert("Monday and Tuesday ramps have zero Hard questions", RAMPS[1].hard === 0 && RAMPS[2].hard === 0);
+assert("Wednesday through Sunday ramps keep at least one Hard slot", [0, 3, 4, 5, 6].every((weekday) => RAMPS[weekday].hard >= 1));
+assert("Before & After assignment requires a hard slot", /Before & After needs a hard slot/.test(boardSource) && /difficulty !== "hard"/.test(boardSource) && !/medium or hard slot/.test(boardSource));
+
+const baHardCount = QUESTIONS.filter((question) => question.category === BEFORE_AFTER_CATEGORY && question.difficulty === "hard").length;
+assert("Before & After has a healthy hard question pool", baHardCount >= 12, `count=${baHardCount}`);
+
 for (let i = 0; i < 365; i += 1) {
   const date = shiftIso("2026-01-01", i);
   const board = buildBoard({ date, bank: QUESTIONS });
   const categories = board.rounds.map((round) => round.category);
+  const counts = difficultyCounts(board);
+  const expected = expectedRamps[board.weekday];
   const beforeAfterRound = board.rounds.find((round) => round.category === BEFORE_AFTER_CATEGORY);
-  if (beforeAfterRound) beforeAfterDays += 1;
   assert(
     `daily ${date} uses 8 unique categories`,
     categories.length === 8 && new Set(categories).size === 8,
     categories.join(", "),
   );
   assert(
-    `daily ${date} never assigns Before & After to easy`,
-    !beforeAfterRound || beforeAfterRound.difficulty !== "easy",
-    beforeAfterRound ? beforeAfterRound.difficulty : "absent",
+    `daily ${date} matches the weekday Easy/Medium/Hard split`,
+    counts.easy === expected.easy && counts.medium === expected.medium && counts.hard === expected.hard,
+    JSON.stringify({ weekday: board.weekday, counts, expected }),
+  );
+  assert(
+    `daily ${date} remaining counters start at the weekday split`,
+    board.remaining.easy === expected.easy && board.remaining.medium === expected.medium && board.remaining.hard === expected.hard,
+    JSON.stringify(board.remaining),
+  );
+  const leftover = remainingAfter(board, 0);
+  assert(
+    `daily ${date} remainingAfter handles a ${expected.hard}-Hard board`,
+    leftover.easy === expected.easy && leftover.medium === expected.medium && leftover.hard === expected.hard,
+    JSON.stringify(leftover),
+  );
+  assert(
+    `daily ${date} Before & After is hard-only when present`,
+    !beforeAfterRound || (beforeAfterRound.difficulty === "hard" && beforeAfterRound.question.difficulty === "hard"),
+    beforeAfterRound ? `${beforeAfterRound.difficulty}/${beforeAfterRound.question.difficulty}` : "absent",
+  );
+  assert(
+    `daily ${date} Before & After matches the weekly schedule`,
+    Boolean(beforeAfterRound) === dailyIncludesBeforeAfter(date),
+    beforeAfterRound ? "present" : "absent",
   );
 }
-const beforeAfterRate = beforeAfterDays / 365;
-assert(
-  "Before & After appears on roughly 15-35% of 365 simulated days",
-  beforeAfterRate >= 0.15 && beforeAfterRate <= 0.35,
-  `rate=${beforeAfterRate.toFixed(3)} days=${beforeAfterDays}`,
-);
+
+assert("Sunday stays in the Monday-start New York week", mondayOfNyWeek("2026-01-04") === "2025-12-29" && weekdayIndex("2026-01-04") === 0);
+assert("Monday starts its own New York week", mondayOfNyWeek("2026-01-05") === "2026-01-05");
+
+const weekMondays = [];
+for (let week = 0; week < 16; week += 1) {
+  weekMondays.push(shiftIso("2025-12-29", week * 7));
+}
+for (const monday of weekMondays) {
+  const eligible = beforeAfterEligibleDates(monday);
+  const scheduled = scheduledBeforeAfterDate(monday);
+  let baDays = 0;
+  const weekDates = [];
+  for (let day = 0; day < 7; day += 1) {
+    const date = shiftIso(monday, day);
+    weekDates.push(date);
+    const board = buildBoard({ date, bank: QUESTIONS });
+    const beforeAfterRound = board.rounds.find((round) => round.category === BEFORE_AFTER_CATEGORY);
+    if (beforeAfterRound) {
+      baDays += 1;
+      assert(
+        `week of ${monday} Before & After on ${date} is hard`,
+        beforeAfterRound.difficulty === "hard" && beforeAfterRound.question.difficulty === "hard",
+        beforeAfterRound.difficulty,
+      );
+    }
+    if (board.weekday === 1 || board.weekday === 2) {
+      assert(`week of ${monday} ${date} has 0 Hard questions`, board.remaining.hard === 0 && !beforeAfterRound, JSON.stringify(board.remaining));
+    }
+  }
+  assert(
+    `week of ${monday} schedules Before & After on exactly one Hard day`,
+    baDays === 1 && eligible.includes(scheduled) && weekDates.includes(scheduled) && weekdayIndex(scheduled) !== 1 && weekdayIndex(scheduled) !== 2,
+    JSON.stringify({ baDays, scheduled, eligible }),
+  );
+}
 
 for (let weekday = 0; weekday < 7; weekday += 1) {
-  for (let nonce = 0; nonce < 4; nonce += 1) {
+  for (let nonce = 0; nonce < 8; nonce += 1) {
     const board = buildBoard({
       date: "2026-06-15",
       bank: QUESTIONS,
@@ -706,6 +795,8 @@ for (let weekday = 0; weekday < 7; weekday += 1) {
       seedKey: practiceSeed(weekday, `verify-${nonce}`),
     });
     const categories = board.rounds.map((round) => round.category);
+    const counts = difficultyCounts(board);
+    const expected = expectedRamps[weekday];
     const beforeAfterRound = board.rounds.find((round) => round.category === BEFORE_AFTER_CATEGORY);
     assert(
       `practice weekday ${weekday} nonce ${nonce} uses 8 unique categories`,
@@ -713,12 +804,41 @@ for (let weekday = 0; weekday < 7; weekday += 1) {
       categories.join(", "),
     );
     assert(
-      `practice weekday ${weekday} nonce ${nonce} never assigns Before & After to easy`,
-      !beforeAfterRound || beforeAfterRound.difficulty !== "easy",
+      `practice weekday ${weekday} nonce ${nonce} matches the Easy/Medium/Hard split`,
+      counts.easy === expected.easy && counts.medium === expected.medium && counts.hard === expected.hard,
+      JSON.stringify(counts),
+    );
+    assert(
+      `practice weekday ${weekday} nonce ${nonce} keeps Before & After on hard only`,
+      !beforeAfterRound || (beforeAfterRound.difficulty === "hard" && beforeAfterRound.question.difficulty === "hard"),
       beforeAfterRound ? beforeAfterRound.difficulty : "absent",
     );
+    if (expected.hard === 0) {
+      assert(
+        `practice weekday ${weekday} nonce ${nonce} never includes Before & After on a zero-Hard day`,
+        !beforeAfterRound,
+        categories.join(", "),
+      );
+    }
   }
 }
+let practiceHardDayBeforeAfter = 0;
+for (let nonce = 0; nonce < 40; nonce += 1) {
+  const board = buildBoard({
+    date: "2026-06-15",
+    bank: QUESTIONS,
+    weekday: 3,
+    seedKey: practiceSeed(3, `ba-allow-${nonce}`),
+  });
+  if (board.rounds.some((round) => round.category === BEFORE_AFTER_CATEGORY && round.difficulty === "hard")) {
+    practiceHardDayBeforeAfter += 1;
+  }
+}
+assert(
+  "practice Wednesday can still include a hard Before & After round",
+  practiceHardDayBeforeAfter > 0,
+  `days=${practiceHardDayBeforeAfter}`,
+);
 assert("round selector refuses a repeated category", /usedCategories/.test(boardSource) && /new Set\(CATEGORIES\)/.test(boardSource));
 
 console.log("\n== Planet markers, milestones, and ranks ==");
@@ -769,7 +889,8 @@ assert("info button sits in the top bar", /id="info-btn"/.test(htmlSource) && /a
 assert("mute control is an accessible 8-bit speaker icon", /id="mute-btn"/.test(htmlSource) && /aria-label="Mute sound"/.test(htmlSource) && /speaker-on/.test(htmlSource) && /speaker-off/.test(htmlSource) && /aria-label", muted \? "Unmute sound" : "Mute sound"/.test(appSource) && !/textContent = isMuted\(\) \? "Muted" : "Sound"/.test(appSource));
 assert("header controls share one pixel height", /--header-btn-h:\s*30px/.test(cssSource) && /\.top-actions \.chip-btn \{[\s\S]*height:\s*var\(--header-btn-h\)/.test(cssSource) && /\.mute-btn/.test(cssSource));
 assert("sound and help buttons are identical squares", /\.info-btn,\s*\.mute-btn \{[\s\S]*width:\s*var\(--header-btn-h\)/.test(cssSource) && /\.info-btn,\s*\.mute-btn \{[\s\S]*height:\s*var\(--header-btn-h\)/.test(cssSource) && /\.info-btn,\s*\.mute-btn \{[\s\S]*max-width:\s*var\(--header-btn-h\)/.test(cssSource));
-assert("how-to modal lists the four numbered steps", /id="help-sheet"/.test(htmlSource) && /Pick a fuel wager \(10–80\)/.test(htmlSource) && /Easy \(25s\), Medium \(30s\), or Hard \(35s\)/.test(htmlSource) && /tap the mic to answer/.test(htmlSource) && /Reach Pluto \(320 pts\)/.test(htmlSource) && /perfect 360 for Deep Space/.test(htmlSource));
+assert("how-to modal lists the four numbered steps", /id="help-sheet"/.test(htmlSource) && /Pick a fuel wager \(10–80\)/.test(htmlSource) && /Easy \(25s\) or Medium \(30s\) every day, plus Hard \(35s\) from Wednesday through Sunday/.test(htmlSource) && /Before &amp; After is a Hard category that appears once a week/.test(htmlSource) && /tap the mic to answer/.test(htmlSource) && /Reach Pluto \(320 pts\)/.test(htmlSource) && /perfect 360 for Deep Space/.test(htmlSource));
+assert("how-to and tour copy never place Before & After on Medium", !/Before & After[^\n]{0,80}Medium/.test(htmlSource + appSource) && !/medium or hard/.test(boardSource + htmlSource + appSource));
 assert("how-to modal closes from Got it and the backdrop", /id="help-close"/.test(htmlSource) && /event\.target === els\.helpSheet/.test(appSource));
 assert("replay tour button is present", /id="replay-tour"/.test(htmlSource) && /Replay Tour/.test(htmlSource));
 assert("first-time tour uses the versioned storage key", /plutonium_ftue_seen_v1/.test(appSource) && /function maybeStartFtue/.test(appSource));
@@ -3964,7 +4085,13 @@ try {
         })()
       `);
     }
-    assert("focus badge appears for Easy, Medium, and Hard questions", seen.easy && seen.medium && seen.hard, JSON.stringify(seen));
+    const todayBoard = buildBoard({ date: nyToday(), bank: QUESTIONS });
+    const todayHasHard = todayBoard.difficulties.includes("hard");
+    assert(
+      "focus badge appears for every difficulty on today's board",
+      seen.easy && seen.medium && (!todayHasHard || seen.hard) && (todayHasHard || !seen.hard),
+      JSON.stringify({ seen, todayHasHard, difficulties: todayBoard.difficulties }),
+    );
     await page.close();
 
     const viewports = [
@@ -4965,7 +5092,15 @@ console.log("\n== Before & After contextual help ==");
 const baHelpServer = await startStaticServer();
 const { port: baHelpHttpPort } = baHelpServer.address();
 const baHelpUrl = `http://127.0.0.1:${baHelpHttpPort}/plutonium/`;
-const baHelpDate = "2026-12-22";
+function findBeforeAfterDate(startIso) {
+  for (let i = 0; i < 21; i += 1) {
+    const date = shiftIsoDate(startIso, i);
+    const board = buildBoard({ date, bank: QUESTIONS });
+    if (board.rounds.some((round) => round.category === BEFORE_AFTER_CATEGORY)) return date;
+  }
+  throw new Error(`No Before & After board found after ${startIso}`);
+}
+const baHelpDate = findBeforeAfterDate("2026-12-21");
 const baHelpBoard = buildBoard({ date: baHelpDate, bank: QUESTIONS });
 const baHelpViewports = [
   { width: 390, height: 844, mobile: true },
@@ -4976,10 +5111,11 @@ const baRoundIndex = baHelpBoard.rounds.findIndex((round) => /before\s*(?:&|and)
 const otherRoundIndex = baHelpBoard.rounds.findIndex((round) => !/before\s*(?:&|and)\s*after/i.test(round.category));
 assert("a Before & After board includes a Before & After round", baRoundIndex >= 0, JSON.stringify(baHelpBoard.categories));
 assert("a Before & After board includes a non Before & After round", otherRoundIndex >= 0, JSON.stringify(baHelpBoard.categories));
+assert("the Before & After help board uses a hard Before & After question", baHelpBoard.rounds[baRoundIndex]?.difficulty === "hard" && baHelpBoard.rounds[baRoundIndex]?.question?.difficulty === "hard", JSON.stringify(baHelpBoard.rounds[baRoundIndex]));
 
 const freezeBaDate = `
   (() => {
-    const FIXED = Date.parse("2026-12-22T17:00:00.000Z");
+    const FIXED = Date.parse("${baHelpDate}T17:00:00.000Z");
     const RealDate = Date;
     class FakeDate extends RealDate {
       constructor(...args) {
