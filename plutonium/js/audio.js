@@ -146,171 +146,229 @@ function fanfareDelaySec() {
   return Math.max(0, (successHoldUntil - Date.now()) / 1000);
 }
 
+export const PLANET_FANFARE_ORDER = ["Mars", "Jupiter", "Saturn", "Uranus", "Neptune", "Pluto", "Deep Space"];
+
 const PLANET_FANFARES = {
   Mars: {
-    duration: 0.78,
+    duration: 0.36,
+    root: 261.63,
+    vibrato: 0,
     lead: [
-      { freq: 392.0, start: 0.0, dur: 0.1, peak: 0.13 },
-      { freq: 523.25, start: 0.11, dur: 0.1, peak: 0.14 },
-      { freq: 659.25, start: 0.22, dur: 0.1, peak: 0.14 },
-      { freq: 783.99, start: 0.34, dur: 0.12, peak: 0.15 },
-      { freq: 1046.5, start: 0.48, dur: 0.2, peak: 0.145 },
+      { freq: 523.25, start: 0.0, dur: 0.08, peak: 0.13 },
+      { freq: 659.25, start: 0.09, dur: 0.08, peak: 0.135 },
+      { freq: 783.99, start: 0.18, dur: 0.14, peak: 0.14 },
     ],
-    harmony: [
-      { freq: 196.0, start: 0.0, dur: 0.32, peak: 0.07 },
-      { freq: 261.63, start: 0.22, dur: 0.28, peak: 0.075 },
-      { freq: 329.63, start: 0.48, dur: 0.22, peak: 0.075 },
-    ],
-    shimmer: [
-      { freq: 1318.51, start: 0.5, dur: 0.08, peak: 0.05 },
-      { freq: 1567.98, start: 0.58, dur: 0.12, peak: 0.055 },
-    ],
-    sparkle: [
-      { freq: 2093.0, start: 0.62, dur: 0.08, peak: 0.035 },
-      { freq: 1567.98, start: 0.68, dur: 0.08, peak: 0.03 },
-    ],
+    bass: [],
+    harmony: [],
+    shimmer: [],
+    drums: [],
+    echo: [],
   },
   Jupiter: {
-    duration: 0.86,
+    duration: 0.68,
+    root: 293.66,
+    vibrato: 0,
     lead: [
-      { freq: 440.0, start: 0.0, dur: 0.1, peak: 0.13 },
-      { freq: 554.37, start: 0.11, dur: 0.1, peak: 0.14 },
-      { freq: 659.25, start: 0.22, dur: 0.1, peak: 0.145 },
-      { freq: 880.0, start: 0.34, dur: 0.12, peak: 0.15 },
-      { freq: 1108.73, start: 0.48, dur: 0.26, peak: 0.15 },
+      { freq: 587.33, start: 0.0, dur: 0.1, peak: 0.125 },
+      { freq: 739.99, start: 0.11, dur: 0.1, peak: 0.13 },
+      { freq: 880.0, start: 0.22, dur: 0.1, peak: 0.13 },
+      { freq: 1174.66, start: 0.34, dur: 0.24, peak: 0.135 },
     ],
-    harmony: [
-      { freq: 220.0, start: 0.0, dur: 0.34, peak: 0.075 },
-      { freq: 277.18, start: 0.22, dur: 0.3, peak: 0.08 },
-      { freq: 329.63, start: 0.48, dur: 0.28, peak: 0.08 },
+    bass: [
+      { freq: 146.83, start: 0.0, dur: 0.32, peak: 0.075 },
+      { freq: 220.0, start: 0.34, dur: 0.26, peak: 0.07 },
     ],
-    shimmer: [
-      { freq: 1318.51, start: 0.5, dur: 0.1, peak: 0.055 },
-      { freq: 1760.0, start: 0.62, dur: 0.16, peak: 0.06 },
-    ],
-    sparkle: [
-      { freq: 2217.46, start: 0.68, dur: 0.1, peak: 0.035 },
-      { freq: 1760.0, start: 0.74, dur: 0.08, peak: 0.03 },
-    ],
+    harmony: [],
+    shimmer: [],
+    drums: [],
+    echo: [],
   },
   Saturn: {
     duration: 0.96,
+    root: 329.63,
+    vibrato: 0,
     lead: [
-      { freq: 392.0, start: 0.0, dur: 0.09, peak: 0.13 },
-      { freq: 523.25, start: 0.1, dur: 0.09, peak: 0.14 },
-      { freq: 659.25, start: 0.2, dur: 0.09, peak: 0.145 },
-      { freq: 783.99, start: 0.3, dur: 0.12, peak: 0.15 },
-      { freq: 1046.5, start: 0.44, dur: 0.36, peak: 0.15 },
+      { freq: 659.25, start: 0.0, dur: 0.09, peak: 0.12 },
+      { freq: 830.61, start: 0.1, dur: 0.09, peak: 0.125 },
+      { freq: 987.77, start: 0.2, dur: 0.1, peak: 0.125 },
+      { freq: 1318.51, start: 0.32, dur: 0.28, peak: 0.13 },
+    ],
+    bass: [
+      { freq: 164.81, start: 0.0, dur: 0.3, peak: 0.07 },
+      { freq: 246.94, start: 0.32, dur: 0.42, peak: 0.068 },
     ],
     harmony: [
-      { freq: 196.0, start: 0.0, dur: 0.3, peak: 0.075 },
-      { freq: 261.63, start: 0.2, dur: 0.34, peak: 0.08 },
-      { freq: 392.0, start: 0.44, dur: 0.4, peak: 0.085 },
+      { freq: 415.3, start: 0.0, dur: 0.28, peak: 0.055 },
+      { freq: 493.88, start: 0.32, dur: 0.4, peak: 0.055 },
     ],
     shimmer: [
-      { freq: 1567.98, start: 0.48, dur: 0.1, peak: 0.06 },
-      { freq: 2093.0, start: 0.6, dur: 0.22, peak: 0.065 },
+      { freq: 1318.51, start: 0.42, dur: 0.07, peak: 0.04 },
+      { freq: 1661.22, start: 0.5, dur: 0.07, peak: 0.04 },
+      { freq: 1975.53, start: 0.58, dur: 0.07, peak: 0.042 },
+      { freq: 2637.02, start: 0.66, dur: 0.16, peak: 0.038 },
     ],
-    sparkle: [
-      { freq: 2637.02, start: 0.72, dur: 0.14, peak: 0.04 },
-      { freq: 2093.0, start: 0.8, dur: 0.1, peak: 0.035 },
-    ],
+    drums: [],
+    echo: [],
   },
   Uranus: {
-    duration: 1.22,
+    duration: 1.28,
+    root: 349.23,
+    vibrato: 0,
     lead: [
-      { freq: 493.88, start: 0.0, dur: 0.1, peak: 0.13 },
-      { freq: 587.33, start: 0.11, dur: 0.1, peak: 0.14 },
-      { freq: 739.99, start: 0.22, dur: 0.1, peak: 0.145 },
-      { freq: 987.77, start: 0.34, dur: 0.14, peak: 0.15 },
-      { freq: 1174.66, start: 0.5, dur: 0.48, peak: 0.15 },
+      { freq: 698.46, start: 0.0, dur: 0.09, peak: 0.118 },
+      { freq: 880.0, start: 0.1, dur: 0.09, peak: 0.122 },
+      { freq: 1046.5, start: 0.2, dur: 0.09, peak: 0.124 },
+      { freq: 1396.91, start: 0.3, dur: 0.12, peak: 0.126 },
+      { freq: 1760.0, start: 0.44, dur: 0.42, peak: 0.12 },
+    ],
+    bass: [
+      { freq: 174.61, start: 0.0, dur: 0.28, peak: 0.068 },
+      { freq: 261.63, start: 0.3, dur: 0.34, peak: 0.066 },
+      { freq: 349.23, start: 0.44, dur: 0.52, peak: 0.064 },
     ],
     harmony: [
-      { freq: 246.94, start: 0.0, dur: 0.34, peak: 0.08 },
-      { freq: 369.99, start: 0.22, dur: 0.4, peak: 0.085 },
-      { freq: 493.88, start: 0.5, dur: 0.52, peak: 0.085 },
+      { freq: 440.0, start: 0.0, dur: 0.28, peak: 0.052 },
+      { freq: 523.25, start: 0.3, dur: 0.32, peak: 0.052 },
+      { freq: 698.46, start: 0.44, dur: 0.5, peak: 0.05 },
     ],
     shimmer: [
-      { freq: 1479.98, start: 0.56, dur: 0.12, peak: 0.06 },
-      { freq: 1975.53, start: 0.7, dur: 0.28, peak: 0.07 },
+      { freq: 1396.91, start: 0.5, dur: 0.08, peak: 0.038 },
+      { freq: 1760.0, start: 0.6, dur: 0.08, peak: 0.038 },
+      { freq: 2093.0, start: 0.7, dur: 0.08, peak: 0.04 },
+      { freq: 2793.83, start: 0.8, dur: 0.22, peak: 0.036 },
     ],
-    sparkle: [
-      { freq: 2349.32, start: 0.86, dur: 0.2, peak: 0.045 },
-      { freq: 1975.53, start: 0.98, dur: 0.14, peak: 0.04 },
-    ],
+    drums: [],
+    echo: [],
   },
   Neptune: {
-    duration: 1.42,
+    duration: 1.62,
+    root: 392.0,
+    vibrato: 7.5,
     lead: [
-      { freq: 523.25, start: 0.0, dur: 0.1, peak: 0.13 },
-      { freq: 659.25, start: 0.11, dur: 0.1, peak: 0.14 },
-      { freq: 783.99, start: 0.22, dur: 0.1, peak: 0.145 },
-      { freq: 1046.5, start: 0.34, dur: 0.14, peak: 0.15 },
-      { freq: 1318.51, start: 0.5, dur: 0.58, peak: 0.15 },
+      { freq: 783.99, start: 0.0, dur: 0.1, peak: 0.115 },
+      { freq: 987.77, start: 0.11, dur: 0.1, peak: 0.118 },
+      { freq: 1174.66, start: 0.22, dur: 0.1, peak: 0.12 },
+      { freq: 1567.98, start: 0.34, dur: 0.12, peak: 0.122 },
+      { freq: 1975.53, start: 0.48, dur: 0.16, peak: 0.118 },
+      { freq: 1567.98, start: 0.68, dur: 0.52, peak: 0.112 },
+    ],
+    bass: [
+      { freq: 196.0, start: 0.0, dur: 0.32, peak: 0.066 },
+      { freq: 293.66, start: 0.34, dur: 0.32, peak: 0.064 },
+      { freq: 392.0, start: 0.68, dur: 0.62, peak: 0.062 },
     ],
     harmony: [
-      { freq: 261.63, start: 0.0, dur: 0.36, peak: 0.08 },
-      { freq: 392.0, start: 0.22, dur: 0.42, peak: 0.085 },
-      { freq: 523.25, start: 0.5, dur: 0.64, peak: 0.09 },
+      { freq: 493.88, start: 0.0, dur: 0.3, peak: 0.05 },
+      { freq: 587.33, start: 0.34, dur: 0.32, peak: 0.05 },
+      { freq: 783.99, start: 0.68, dur: 0.58, peak: 0.048 },
     ],
     shimmer: [
-      { freq: 1567.98, start: 0.58, dur: 0.12, peak: 0.06 },
-      { freq: 2093.0, start: 0.74, dur: 0.16, peak: 0.07 },
-      { freq: 2637.02, start: 0.92, dur: 0.28, peak: 0.055 },
+      { freq: 1567.98, start: 0.56, dur: 0.09, peak: 0.036 },
+      { freq: 1975.53, start: 0.68, dur: 0.09, peak: 0.036 },
+      { freq: 2349.32, start: 0.8, dur: 0.1, peak: 0.038 },
+      { freq: 3135.96, start: 0.94, dur: 0.28, peak: 0.034 },
     ],
-    sparkle: [{ freq: 3135.96, start: 1.08, dur: 0.2, peak: 0.04 }],
+    drums: [
+      { kind: "kick", start: 0.0, dur: 0.08, peak: 0.07 },
+      { kind: "hat", start: 0.34, dur: 0.04, peak: 0.035 },
+      { kind: "snare", start: 0.68, dur: 0.08, peak: 0.045 },
+    ],
+    echo: [],
   },
   Pluto: {
-    duration: 2.24,
+    duration: 2.32,
+    root: 440.0,
+    vibrato: 0,
     lead: [
-      { freq: 392.0, start: 0.0, dur: 0.12, peak: 0.13 },
-      { freq: 523.25, start: 0.14, dur: 0.12, peak: 0.14 },
-      { freq: 659.25, start: 0.28, dur: 0.12, peak: 0.145 },
-      { freq: 783.99, start: 0.42, dur: 0.16, peak: 0.15 },
-      { freq: 1046.5, start: 0.62, dur: 0.18, peak: 0.155 },
-      { freq: 1318.51, start: 0.84, dur: 0.9, peak: 0.15 },
+      { freq: 880.0, start: 0.0, dur: 0.1, peak: 0.112 },
+      { freq: 1108.73, start: 0.11, dur: 0.1, peak: 0.116 },
+      { freq: 1318.51, start: 0.22, dur: 0.1, peak: 0.118 },
+      { freq: 1760.0, start: 0.34, dur: 0.12, peak: 0.12 },
+      { freq: 1318.51, start: 0.48, dur: 0.1, peak: 0.116 },
+      { freq: 1760.0, start: 0.6, dur: 0.12, peak: 0.12 },
+      { freq: 2093.0, start: 0.76, dur: 0.86, peak: 0.118 },
+    ],
+    bass: [
+      { freq: 220.0, start: 0.0, dur: 0.32, peak: 0.064 },
+      { freq: 277.18, start: 0.34, dur: 0.32, peak: 0.062 },
+      { freq: 329.63, start: 0.6, dur: 0.28, peak: 0.062 },
+      { freq: 440.0, start: 0.76, dur: 1.05, peak: 0.06 },
     ],
     harmony: [
-      { freq: 196.0, start: 0.0, dur: 0.42, peak: 0.08 },
-      { freq: 261.63, start: 0.28, dur: 0.46, peak: 0.085 },
-      { freq: 329.63, start: 0.62, dur: 0.5, peak: 0.085 },
-      { freq: 392.0, start: 0.84, dur: 1.05, peak: 0.09 },
+      { freq: 554.37, start: 0.0, dur: 0.3, peak: 0.048 },
+      { freq: 659.25, start: 0.34, dur: 0.3, peak: 0.048 },
+      { freq: 880.0, start: 0.6, dur: 0.28, peak: 0.046 },
+      { freq: 1108.73, start: 0.76, dur: 0.9, peak: 0.046 },
     ],
     shimmer: [
-      { freq: 1567.98, start: 0.92, dur: 0.14, peak: 0.065 },
-      { freq: 2093.0, start: 1.1, dur: 0.16, peak: 0.07 },
-      { freq: 2637.02, start: 1.3, dur: 0.5, peak: 0.06 },
+      { freq: 1760.0, start: 0.84, dur: 0.1, peak: 0.034 },
+      { freq: 2217.46, start: 0.96, dur: 0.1, peak: 0.034 },
+      { freq: 2637.02, start: 1.08, dur: 0.1, peak: 0.036 },
+      { freq: 3520.0, start: 1.2, dur: 0.36, peak: 0.032 },
     ],
-    sparkle: [
-      { freq: 3135.96, start: 1.48, dur: 0.18, peak: 0.045 },
-      { freq: 4186.01, start: 1.7, dur: 0.28, peak: 0.04 },
+    drums: [
+      { kind: "kick", start: 0.0, dur: 0.08, peak: 0.068 },
+      { kind: "hat", start: 0.22, dur: 0.035, peak: 0.032 },
+      { kind: "snare", start: 0.48, dur: 0.08, peak: 0.044 },
+      { kind: "hat", start: 0.6, dur: 0.035, peak: 0.03 },
+      { kind: "kick", start: 0.76, dur: 0.1, peak: 0.07 },
+    ],
+    echo: [
+      { freq: 1760.0, start: 1.18, dur: 0.16, peak: 0.04 },
+      { freq: 2093.0, start: 1.38, dur: 0.18, peak: 0.038 },
+      { freq: 1760.0, start: 1.6, dur: 0.2, peak: 0.032 },
+      { freq: 2093.0, start: 1.84, dur: 0.28, peak: 0.028 },
     ],
   },
   "Deep Space": {
-    duration: 2.64,
+    duration: 2.72,
+    root: 523.25,
+    vibrato: 4.2,
     lead: [
-      { freq: 523.25, start: 0.0, dur: 0.12, peak: 0.13 },
-      { freq: 659.25, start: 0.13, dur: 0.12, peak: 0.14 },
-      { freq: 783.99, start: 0.26, dur: 0.12, peak: 0.145 },
-      { freq: 1046.5, start: 0.4, dur: 0.14, peak: 0.15 },
-      { freq: 1318.51, start: 0.58, dur: 0.16, peak: 0.155 },
-      { freq: 1567.98, start: 0.78, dur: 1.2, peak: 0.15 },
+      { freq: 1046.5, start: 0.0, dur: 0.09, peak: 0.11 },
+      { freq: 1318.51, start: 0.1, dur: 0.09, peak: 0.114 },
+      { freq: 1567.98, start: 0.2, dur: 0.09, peak: 0.116 },
+      { freq: 2093.0, start: 0.3, dur: 0.1, peak: 0.118 },
+      { freq: 1567.98, start: 0.42, dur: 0.09, peak: 0.114 },
+      { freq: 2093.0, start: 0.54, dur: 0.1, peak: 0.118 },
+      { freq: 2637.02, start: 0.68, dur: 0.14, peak: 0.112 },
+      { freq: 2093.0, start: 0.86, dur: 0.92, peak: 0.11 },
+    ],
+    bass: [
+      { freq: 261.63, start: 0.0, dur: 0.28, peak: 0.06 },
+      { freq: 329.63, start: 0.3, dur: 0.28, peak: 0.058 },
+      { freq: 392.0, start: 0.54, dur: 0.28, peak: 0.058 },
+      { freq: 523.25, start: 0.86, dur: 1.2, peak: 0.056 },
     ],
     harmony: [
-      { freq: 261.63, start: 0.0, dur: 0.4, peak: 0.08 },
-      { freq: 329.63, start: 0.26, dur: 0.44, peak: 0.085 },
-      { freq: 392.0, start: 0.58, dur: 0.5, peak: 0.09 },
-      { freq: 523.25, start: 0.78, dur: 1.35, peak: 0.095 },
+      { freq: 659.25, start: 0.0, dur: 0.28, peak: 0.046 },
+      { freq: 783.99, start: 0.3, dur: 0.28, peak: 0.046 },
+      { freq: 1046.5, start: 0.54, dur: 0.28, peak: 0.044 },
+      { freq: 1318.51, start: 0.86, dur: 0.96, peak: 0.044 },
     ],
     shimmer: [
-      { freq: 2093.0, start: 0.88, dur: 0.14, peak: 0.065 },
-      { freq: 2637.02, start: 1.06, dur: 0.16, peak: 0.07 },
-      { freq: 3135.96, start: 1.26, dur: 0.7, peak: 0.06 },
+      { freq: 2093.0, start: 0.92, dur: 0.09, peak: 0.032 },
+      { freq: 2637.02, start: 1.04, dur: 0.09, peak: 0.032 },
+      { freq: 3135.96, start: 1.16, dur: 0.1, peak: 0.034 },
+      { freq: 4186.01, start: 1.3, dur: 0.12, peak: 0.03 },
+      { freq: 3135.96, start: 1.48, dur: 0.14, peak: 0.028 },
+      { freq: 4186.01, start: 1.68, dur: 0.42, peak: 0.026 },
     ],
-    sparkle: [
-      { freq: 4186.01, start: 1.5, dur: 0.2, peak: 0.045 },
-      { freq: 3135.96, start: 1.78, dur: 0.22, peak: 0.04 },
-      { freq: 4186.01, start: 2.06, dur: 0.32, peak: 0.038 },
+    drums: [
+      { kind: "kick", start: 0.0, dur: 0.08, peak: 0.064 },
+      { kind: "hat", start: 0.2, dur: 0.03, peak: 0.03 },
+      { kind: "snare", start: 0.42, dur: 0.07, peak: 0.042 },
+      { kind: "hat", start: 0.54, dur: 0.03, peak: 0.028 },
+      { kind: "kick", start: 0.68, dur: 0.08, peak: 0.064 },
+      { kind: "snare", start: 0.86, dur: 0.1, peak: 0.044 },
+    ],
+    echo: [
+      { freq: 2093.0, start: 1.22, dur: 0.14, peak: 0.036 },
+      { freq: 2637.02, start: 1.4, dur: 0.14, peak: 0.034 },
+      { freq: 3135.96, start: 1.58, dur: 0.16, peak: 0.03 },
+      { freq: 2093.0, start: 1.8, dur: 0.18, peak: 0.028 },
+      { freq: 2637.02, start: 2.02, dur: 0.2, peak: 0.024 },
+      { freq: 4186.01, start: 2.26, dur: 0.28, peak: 0.022 },
     ],
   },
 };
@@ -319,14 +377,54 @@ function fanfareScore(planet) {
   return PLANET_FANFARES[planet] || PLANET_FANFARES.Mars;
 }
 
+function fanfareLayerNames(score) {
+  return ["lead", "bass", "harmony", "shimmer", "drums", "echo"].filter((layer) => (score[layer] || []).length > 0);
+}
+
+function fanfareNoteCount(score) {
+  return fanfareLayerNames(score).reduce((sum, layer) => sum + score[layer].length, 0);
+}
+
 export function fanfareDuration(planet = "Mars") {
   return fanfareScore(planet).duration;
+}
+
+export function fanfareProfile(planet = "Mars") {
+  const score = fanfareScore(planet);
+  const layers = fanfareLayerNames(score);
+  return {
+    planet,
+    duration: score.duration,
+    root: score.root,
+    vibrato: score.vibrato || 0,
+    notes: fanfareNoteCount(score),
+    layers: layers.length,
+    layerNames: layers,
+    signature: JSON.stringify(score),
+  };
+}
+
+function leadWave(local, freq, vibrato) {
+  const modulated = vibrato ? freq * (1 + 0.012 * Math.sin(2 * Math.PI * vibrato * local)) : freq;
+  return squareAt(local, modulated);
+}
+
+function drumSample(kind, local) {
+  if (kind === "kick") {
+    const freq = 92 * Math.exp(-local * 18);
+    return Math.sin(2 * Math.PI * freq * local) * Math.exp(-local * 22);
+  }
+  const noise = Math.sin(local * 43758.5453) * 43758.5453;
+  const hashed = noise - Math.floor(noise);
+  const grit = hashed * 2 - 1;
+  if (kind === "hat") return grit * Math.exp(-local * 70);
+  return grit * Math.exp(-local * 28);
 }
 
 function renderFanfareSample(score, t) {
   let sample = 0;
   const paint = (notes, wave, decay, tail) => {
-    notes.forEach((note) => {
+    (notes || []).forEach((note) => {
       if (t < note.start) return;
       const local = t - note.start;
       if (local > note.dur + tail) return;
@@ -334,11 +432,18 @@ function renderFanfareSample(score, t) {
       sample += wave(local, note.freq) * env * note.peak;
     });
   };
-  paint(score.lead, squareAt, 6.2, 0.08);
-  paint(score.harmony, triangleAt, 4.4, 0.1);
+  paint(score.lead, (local, freq) => leadWave(local, freq, score.vibrato), 6.2, 0.08);
+  paint(score.bass, triangleAt, 4.2, 0.1);
+  paint(score.harmony, triangleAt, 4.6, 0.1);
   paint(score.shimmer, triangleAt, 8.5, 0.08);
-  if (score.sparkle) paint(score.sparkle, triangleAt, 9.2, 0.06);
-  return sample;
+  paint(score.echo, (local, freq) => leadWave(local, freq, score.vibrato), 7.4, 0.08);
+  (score.drums || []).forEach((hit) => {
+    if (t < hit.start) return;
+    const local = t - hit.start;
+    if (local > hit.dur + 0.04) return;
+    sample += drumSample(hit.kind, local) * hit.peak;
+  });
+  return Math.max(-0.92, Math.min(0.92, sample));
 }
 
 function successWav() {
@@ -1240,15 +1345,49 @@ export function payoutChime(big = false) {
   rocketThruster(big ? 70 : 30);
 }
 
-function scheduleChipNote(ac, dest, { freq, type, start, dur, peak, attack = 0.006 }) {
+function scheduleChipNote(ac, dest, { freq, type, start, dur, peak, attack = 0.006, vibrato = 0 }) {
   const osc = ac.createOscillator();
   osc.type = type;
   osc.frequency.setValueAtTime(freq, start);
+  if (vibrato) {
+    const lfo = ac.createOscillator();
+    const depth = ac.createGain();
+    lfo.type = "sine";
+    lfo.frequency.setValueAtTime(vibrato, start);
+    depth.gain.setValueAtTime(Math.max(1.2, freq * 0.012), start);
+    lfo.connect(depth);
+    depth.connect(osc.frequency);
+    lfo.start(start);
+    lfo.stop(start + dur + 0.04);
+  }
   const gain = envGain(ac, dest, start, peak, attack, dur);
   osc.connect(gain);
   releaseWhenEnded(osc, [gain]);
   osc.start(start);
   osc.stop(start + dur + 0.04);
+}
+
+function scheduleFanfareDrum(ac, dest, hit, start) {
+  if (hit.kind === "kick") {
+    const osc = ac.createOscillator();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(92, start);
+    osc.frequency.exponentialRampToValueAtTime(42, start + hit.dur);
+    const gain = envGain(ac, dest, start, hit.peak, 0.002, hit.dur);
+    osc.connect(gain);
+    osc.start(start);
+    osc.stop(start + hit.dur + 0.03);
+    return;
+  }
+  const src = ac.createBufferSource();
+  src.buffer = noiseBuffer(ac, hit.dur + 0.02);
+  const filter = ac.createBiquadFilter();
+  filter.type = hit.kind === "hat" ? "highpass" : "bandpass";
+  filter.frequency.value = hit.kind === "hat" ? 4200 : 1400;
+  const gain = envGain(ac, dest, start, hit.peak, 0.001, hit.dur);
+  src.connect(filter);
+  filter.connect(gain);
+  src.start(start);
 }
 
 export function playSuccess() {
@@ -1288,6 +1427,17 @@ export function playFanfare(planet = "Mars") {
           dur: note.dur,
           peak: note.peak,
           attack: 0.008,
+          vibrato: score.vibrato,
+        });
+      });
+      score.bass.forEach((note) => {
+        scheduleChipNote(ac, dest, {
+          freq: note.freq,
+          type: "triangle",
+          start: now + note.start,
+          dur: note.dur,
+          peak: note.peak,
+          attack: 0.016,
         });
       });
       score.harmony.forEach((note) => {
@@ -1310,15 +1460,19 @@ export function playFanfare(planet = "Mars") {
           attack: 0.004,
         });
       });
-      (score.sparkle || []).forEach((note) => {
+      score.echo.forEach((note) => {
         scheduleChipNote(ac, dest, {
           freq: note.freq,
-          type: "triangle",
+          type: "square",
           start: now + note.start,
           dur: note.dur,
           peak: note.peak,
-          attack: 0.003,
+          attack: 0.006,
+          vibrato: score.vibrato,
         });
+      });
+      score.drums.forEach((hit) => {
+        scheduleFanfareDrum(ac, dest, hit, now + hit.start);
       });
     },
     () => {

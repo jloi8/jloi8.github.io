@@ -76,7 +76,7 @@ import {
   SHARE_CARD_WIDTH,
 } from "../js/share-card.js";
 import { spaceBand, spacePalette } from "../js/ascent-sky.js";
-import { fanfareDuration } from "../js/audio.js";
+import { PLANET_FANFARE_ORDER, fanfareDuration, fanfareProfile } from "../js/audio.js";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const appSource = readFileSync(join(root, "js/app.js"), "utf8");
@@ -874,8 +874,9 @@ assert(
     /Pluto:/.test(audioSource) &&
     /"Deep Space":/.test(audioSource) &&
     /type: "triangle"/.test(audioSource) &&
-    /freq: 392\.0, start: 0\.0/.test(audioSource) &&
+    /freq: 523\.25, start: 0\.0/.test(audioSource) &&
     /export function fanfareDuration/.test(audioSource) &&
+    /export function fanfareProfile/.test(audioSource) &&
     !/\[392, 523\.25, 659\.25, 783\.99, 1046\.5\]\.forEach/.test(audioSource),
 );
 assert("planet fanfare waits out a nearby correct-answer chime", /SUCCESS_HOLD_MS/.test(audioSource) && /fanfareDelaySec/.test(audioSource) && /successHoldUntil = Date\.now\(\) \+ SUCCESS_HOLD_MS/.test(audioSource));
@@ -888,8 +889,8 @@ assert(
 );
 assert(
   "later planet fanfares escalate in length without slowing early checkpoints",
-  fanfareDuration("Uranus") >= 1 && fanfareDuration("Uranus") <= 1.5 &&
-    fanfareDuration("Neptune") >= 1 && fanfareDuration("Neptune") <= 1.5 &&
+  fanfareDuration("Uranus") >= 1 && fanfareDuration("Uranus") <= 2.5 &&
+    fanfareDuration("Neptune") >= 1 && fanfareDuration("Neptune") <= 2.5 &&
     fanfareDuration("Pluto") >= 2 && fanfareDuration("Pluto") <= 3 &&
     fanfareDuration("Deep Space") >= 2 && fanfareDuration("Deep Space") <= 3 &&
     fanfareDuration("Deep Space") > fanfareDuration("Pluto") &&
@@ -900,6 +901,23 @@ assert(
     pluto: fanfareDuration("Pluto"),
     deepSpace: fanfareDuration("Deep Space"),
   }),
+);
+const fanfareProfiles = PLANET_FANFARE_ORDER.map((planet) => fanfareProfile(planet));
+assert(
+  "every planet checkpoint maps to a distinct fanfare definition",
+  fanfareProfiles.length === 7 &&
+    new Set(fanfareProfiles.map((row) => row.signature)).size === 7 &&
+    fanfareProfiles.every((row, index) => row.planet === PLANET_FANFARE_ORDER[index] && row.notes > 0),
+  JSON.stringify(fanfareProfiles.map(({ signature, ...row }) => row)),
+);
+assert(
+  "planet fanfare complexity is non-decreasing from Mars to Deep Space",
+  fanfareProfiles.every((row, index) => {
+    if (index === 0) return row.notes >= 2 && row.notes <= 3 && row.layers === 1;
+    const prev = fanfareProfiles[index - 1];
+    return row.notes >= prev.notes && row.layers >= prev.layers && row.root > prev.root && row.duration >= prev.duration;
+  }) && fanfareProfiles.at(-1).notes > fanfareProfiles[0].notes && fanfareProfiles.at(-1).layers > fanfareProfiles[0].layers,
+  JSON.stringify(fanfareProfiles.map(({ signature, ...row }) => row)),
 );
 assert("feedback screen no longer inserts a disappearing checkpoint banner", !/function showMilestone/.test(appSource) && !/id="milestone"/.test(htmlSource) && !/showMilestone\(/.test(appSource));
 assert("temporary banners and toasts stay out of document flow", /\.toast \{[\s\S]*position:\s*fixed/.test(cssSource) && /\.listen-note \{[\s\S]*position:\s*absolute/.test(cssSource) && /\.ascent-milestone \{[\s\S]*position:\s*absolute/.test(cssSource) && !/id="milestone"/.test(htmlSource));
@@ -1440,10 +1458,13 @@ async function runIosAudioReturnSimulation() {
       const beforeSuccess = latestContext()?.nodeStarts || 0;
       audio.playSuccess();
       const afterSuccess = latestContext()?.nodeStarts || 0;
-      audio.playFanfare();
+      audio.playFanfare("Mars");
+      const afterMars = latestContext()?.nodeStarts || 0;
+      audio.playFanfare("Pluto");
       const afterFanfare = latestContext()?.nodeStarts || 0;
       assert("correct-answer chime starts a short square-wave phrase", afterSuccess - beforeSuccess >= 4, JSON.stringify({ beforeSuccess, afterSuccess }));
-      assert("planet fanfare starts a longer layered chiptune phrase", afterFanfare - afterSuccess > afterSuccess - beforeSuccess && afterFanfare - afterSuccess >= 12, JSON.stringify({ afterSuccess, afterFanfare }));
+      assert("Mars fanfare starts a short square-wave blip", afterMars - afterSuccess >= 3 && afterMars - afterSuccess <= 4, JSON.stringify({ afterSuccess, afterMars }));
+      assert("planet fanfare starts a longer layered chiptune phrase", afterFanfare - afterMars > afterMars - afterSuccess && afterFanfare - afterMars >= 12, JSON.stringify({ afterMars, afterFanfare }));
       audio.setMuted(true);
       const mutedStarts = latestContext()?.nodeStarts || 0;
       const htmlBefore = sim.htmlPlays;
