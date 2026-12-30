@@ -1970,7 +1970,6 @@ async function beginLiftoff() {
   placeLaunchRocket();
   els.launchpad.classList.remove("rumbling");
   els.launchpad.classList.add("lifting");
-  setPhase("category");
   rocket?.classList.add("taking-off");
   await wait(960);
   finishLiftoff();

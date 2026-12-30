@@ -710,7 +710,13 @@ button, input { font: inherit; }
 
 body[data-phase="category"] #app,
 body[data-phase="spinning"] #app,
-body[data-phase="feedback"] #app,
+body[data-phase="feedback"] #app {
+  height: var(--vv-height, var(--vvh));
+  min-height: var(--vv-height, var(--vvh));
+  max-height: var(--vv-height, var(--vvh));
+  overflow: hidden;
+}
+
 body[data-phase="launchpad"] #app,
 body[data-phase="liftoff"] #app {
   height: var(--vv-height, var(--vvh));
@@ -721,7 +727,12 @@ body[data-phase="liftoff"] #app {
 
 body[data-phase="category"] .stage,
 body[data-phase="spinning"] .stage,
-body[data-phase="feedback"] .stage,
+body[data-phase="feedback"] .stage {
+  flex: 1 1 auto;
+  min-height: 0;
+  justify-content: flex-start;
+}
+
 body[data-phase="launchpad"] .stage,
 body[data-phase="liftoff"] .stage {
   flex: 1 1 auto;
@@ -731,7 +742,12 @@ body[data-phase="liftoff"] .stage {
 
 body[data-phase="category"] .stage-body,
 body[data-phase="spinning"] .stage-body,
-body[data-phase="feedback"] .stage-body,
+body[data-phase="feedback"] .stage-body {
+  flex: 1 1 auto;
+  justify-content: center;
+  min-height: 0;
+}
+
 body[data-phase="launchpad"] .stage-body,
 body[data-phase="liftoff"] .stage-body {
   flex: 1 1 auto;
@@ -741,7 +757,12 @@ body[data-phase="liftoff"] .stage-body {
 
 body[data-phase="category"] .radar,
 body[data-phase="spinning"] .radar,
-body[data-phase="feedback"] .radar,
+body[data-phase="feedback"] .radar {
+  order: 0;
+  margin-top: clamp(8px, 1.6dvh, 16px);
+  margin-bottom: clamp(10px, 1.8dvh, 16px);
+}
+
 body[data-phase="launchpad"] .radar,
 body[data-phase="liftoff"] .radar {
   order: 0;
@@ -751,7 +772,11 @@ body[data-phase="liftoff"] .radar {
 
 body[data-phase="category"] .fuel-tray,
 body[data-phase="spinning"] .fuel-tray,
-body[data-phase="feedback"] .fuel-tray,
+body[data-phase="feedback"] .fuel-tray {
+  order: 0;
+  margin-top: 0;
+}
+
 body[data-phase="launchpad"] .fuel-tray,
 body[data-phase="liftoff"] .fuel-tray {
   order: 0;
@@ -826,7 +851,11 @@ body[data-phase="liftoff"] .fuel-tray {
 }
 
 body[data-phase="category"] .stage-body,
-body[data-phase="spinning"] .stage-body,
+body[data-phase="spinning"] .stage-body {
+  align-items: center;
+  text-align: center;
+}
+
 body[data-phase="launchpad"] .stage-body,
 body[data-phase="liftoff"] .stage-body {
   align-items: center;
@@ -834,7 +863,13 @@ body[data-phase="liftoff"] .stage-body {
 }
 
 body[data-phase="category"] .eyebrow,
-body[data-phase="spinning"] .eyebrow,
+body[data-phase="spinning"] .eyebrow {
+  width: 100%;
+  margin: 0 0 10px;
+  font-size: 0.56rem;
+  text-align: center;
+}
+
 body[data-phase="launchpad"] .eyebrow,
 body[data-phase="liftoff"] .eyebrow {
   width: 100%;
@@ -1528,9 +1563,7 @@ body.vv-tight[data-phase="question"] .focus-wager {
   .stage { flex: 0 0 auto; justify-content: flex-start; }
   body[data-phase="category"] #app,
   body[data-phase="spinning"] #app,
-  body[data-phase="feedback"] #app,
-  body[data-phase="launchpad"] #app,
-  body[data-phase="liftoff"] #app {
+  body[data-phase="feedback"] #app {
     height: auto;
     min-height: var(--vvh);
     max-height: none;
@@ -2085,9 +2118,7 @@ body.page-hidden .daily-rank-marker {
   .stage { flex: 1 1 auto; justify-content: flex-start; padding: 8px 10px 10px; min-height: 0; }
   body[data-phase="category"] #app,
   body[data-phase="spinning"] #app,
-  body[data-phase="feedback"] #app,
-  body[data-phase="launchpad"] #app,
-  body[data-phase="liftoff"] #app {
+  body[data-phase="feedback"] #app {
     height: var(--vv-height, var(--vvh));
     min-height: var(--vv-height, var(--vvh));
     max-height: var(--vv-height, var(--vvh));
@@ -2095,9 +2126,7 @@ body.page-hidden .daily-rank-marker {
   }
   body[data-phase="category"] .stage,
   body[data-phase="spinning"] .stage,
-  body[data-phase="feedback"] .stage,
-  body[data-phase="launchpad"] .stage,
-  body[data-phase="liftoff"] .stage {
+  body[data-phase="feedback"] .stage {
     flex: 1 1 auto;
     min-height: 0;
   }
@@ -2130,14 +2159,10 @@ body.page-hidden .daily-rank-marker {
   .fuel { min-height: 42px; }
   .sector-title { font-size: clamp(1.02rem, 5vw, 1.22rem); }
   body[data-phase="category"] .eyebrow,
-  body[data-phase="spinning"] .eyebrow,
-  body[data-phase="launchpad"] .eyebrow,
-  body[data-phase="liftoff"] .eyebrow { margin-bottom: 8px; }
+  body[data-phase="spinning"] .eyebrow { margin-bottom: 8px; }
   body[data-phase="category"] .stage,
   body[data-phase="spinning"] .stage,
-  body[data-phase="feedback"] .stage,
-  body[data-phase="launchpad"] .stage,
-  body[data-phase="liftoff"] .stage { padding: 10px 10px 12px; }
+  body[data-phase="feedback"] .stage { padding: 10px 10px 12px; }
   .radar { margin: 8px 0 10px; }
   :root { --reel-h: 40px; }
   .radar-badge { padding: 5px 8px; font-size: 0.54rem; }
