@@ -146,26 +146,200 @@ function fanfareDelaySec() {
   return Math.max(0, (successHoldUntil - Date.now()) / 1000);
 }
 
-const PLANET_FANFARE_LEAD = [
-  { freq: 392.0, start: 0.0, dur: 0.12, peak: 0.13 },
-  { freq: 523.25, start: 0.13, dur: 0.11, peak: 0.14 },
-  { freq: 659.25, start: 0.25, dur: 0.11, peak: 0.14 },
-  { freq: 783.99, start: 0.37, dur: 0.18, peak: 0.15 },
-  { freq: 1046.5, start: 0.58, dur: 0.26, peak: 0.14 },
-];
+const PLANET_FANFARES = {
+  Mars: {
+    duration: 0.78,
+    lead: [
+      { freq: 392.0, start: 0.0, dur: 0.1, peak: 0.13 },
+      { freq: 523.25, start: 0.11, dur: 0.1, peak: 0.14 },
+      { freq: 659.25, start: 0.22, dur: 0.1, peak: 0.14 },
+      { freq: 783.99, start: 0.34, dur: 0.12, peak: 0.15 },
+      { freq: 1046.5, start: 0.48, dur: 0.2, peak: 0.145 },
+    ],
+    harmony: [
+      { freq: 196.0, start: 0.0, dur: 0.32, peak: 0.07 },
+      { freq: 261.63, start: 0.22, dur: 0.28, peak: 0.075 },
+      { freq: 329.63, start: 0.48, dur: 0.22, peak: 0.075 },
+    ],
+    shimmer: [
+      { freq: 1318.51, start: 0.5, dur: 0.08, peak: 0.05 },
+      { freq: 1567.98, start: 0.58, dur: 0.12, peak: 0.055 },
+    ],
+    sparkle: [
+      { freq: 2093.0, start: 0.62, dur: 0.08, peak: 0.035 },
+      { freq: 1567.98, start: 0.68, dur: 0.08, peak: 0.03 },
+    ],
+  },
+  Jupiter: {
+    duration: 0.86,
+    lead: [
+      { freq: 440.0, start: 0.0, dur: 0.1, peak: 0.13 },
+      { freq: 554.37, start: 0.11, dur: 0.1, peak: 0.14 },
+      { freq: 659.25, start: 0.22, dur: 0.1, peak: 0.145 },
+      { freq: 880.0, start: 0.34, dur: 0.12, peak: 0.15 },
+      { freq: 1108.73, start: 0.48, dur: 0.26, peak: 0.15 },
+    ],
+    harmony: [
+      { freq: 220.0, start: 0.0, dur: 0.34, peak: 0.075 },
+      { freq: 277.18, start: 0.22, dur: 0.3, peak: 0.08 },
+      { freq: 329.63, start: 0.48, dur: 0.28, peak: 0.08 },
+    ],
+    shimmer: [
+      { freq: 1318.51, start: 0.5, dur: 0.1, peak: 0.055 },
+      { freq: 1760.0, start: 0.62, dur: 0.16, peak: 0.06 },
+    ],
+    sparkle: [
+      { freq: 2217.46, start: 0.68, dur: 0.1, peak: 0.035 },
+      { freq: 1760.0, start: 0.74, dur: 0.08, peak: 0.03 },
+    ],
+  },
+  Saturn: {
+    duration: 0.96,
+    lead: [
+      { freq: 392.0, start: 0.0, dur: 0.09, peak: 0.13 },
+      { freq: 523.25, start: 0.1, dur: 0.09, peak: 0.14 },
+      { freq: 659.25, start: 0.2, dur: 0.09, peak: 0.145 },
+      { freq: 783.99, start: 0.3, dur: 0.12, peak: 0.15 },
+      { freq: 1046.5, start: 0.44, dur: 0.36, peak: 0.15 },
+    ],
+    harmony: [
+      { freq: 196.0, start: 0.0, dur: 0.3, peak: 0.075 },
+      { freq: 261.63, start: 0.2, dur: 0.34, peak: 0.08 },
+      { freq: 392.0, start: 0.44, dur: 0.4, peak: 0.085 },
+    ],
+    shimmer: [
+      { freq: 1567.98, start: 0.48, dur: 0.1, peak: 0.06 },
+      { freq: 2093.0, start: 0.6, dur: 0.22, peak: 0.065 },
+    ],
+    sparkle: [
+      { freq: 2637.02, start: 0.72, dur: 0.14, peak: 0.04 },
+      { freq: 2093.0, start: 0.8, dur: 0.1, peak: 0.035 },
+    ],
+  },
+  Uranus: {
+    duration: 1.22,
+    lead: [
+      { freq: 493.88, start: 0.0, dur: 0.1, peak: 0.13 },
+      { freq: 587.33, start: 0.11, dur: 0.1, peak: 0.14 },
+      { freq: 739.99, start: 0.22, dur: 0.1, peak: 0.145 },
+      { freq: 987.77, start: 0.34, dur: 0.14, peak: 0.15 },
+      { freq: 1174.66, start: 0.5, dur: 0.48, peak: 0.15 },
+    ],
+    harmony: [
+      { freq: 246.94, start: 0.0, dur: 0.34, peak: 0.08 },
+      { freq: 369.99, start: 0.22, dur: 0.4, peak: 0.085 },
+      { freq: 493.88, start: 0.5, dur: 0.52, peak: 0.085 },
+    ],
+    shimmer: [
+      { freq: 1479.98, start: 0.56, dur: 0.12, peak: 0.06 },
+      { freq: 1975.53, start: 0.7, dur: 0.28, peak: 0.07 },
+    ],
+    sparkle: [
+      { freq: 2349.32, start: 0.86, dur: 0.2, peak: 0.045 },
+      { freq: 1975.53, start: 0.98, dur: 0.14, peak: 0.04 },
+    ],
+  },
+  Neptune: {
+    duration: 1.42,
+    lead: [
+      { freq: 523.25, start: 0.0, dur: 0.1, peak: 0.13 },
+      { freq: 659.25, start: 0.11, dur: 0.1, peak: 0.14 },
+      { freq: 783.99, start: 0.22, dur: 0.1, peak: 0.145 },
+      { freq: 1046.5, start: 0.34, dur: 0.14, peak: 0.15 },
+      { freq: 1318.51, start: 0.5, dur: 0.58, peak: 0.15 },
+    ],
+    harmony: [
+      { freq: 261.63, start: 0.0, dur: 0.36, peak: 0.08 },
+      { freq: 392.0, start: 0.22, dur: 0.42, peak: 0.085 },
+      { freq: 523.25, start: 0.5, dur: 0.64, peak: 0.09 },
+    ],
+    shimmer: [
+      { freq: 1567.98, start: 0.58, dur: 0.12, peak: 0.06 },
+      { freq: 2093.0, start: 0.74, dur: 0.16, peak: 0.07 },
+      { freq: 2637.02, start: 0.92, dur: 0.28, peak: 0.055 },
+    ],
+    sparkle: [{ freq: 3135.96, start: 1.08, dur: 0.2, peak: 0.04 }],
+  },
+  Pluto: {
+    duration: 2.24,
+    lead: [
+      { freq: 392.0, start: 0.0, dur: 0.12, peak: 0.13 },
+      { freq: 523.25, start: 0.14, dur: 0.12, peak: 0.14 },
+      { freq: 659.25, start: 0.28, dur: 0.12, peak: 0.145 },
+      { freq: 783.99, start: 0.42, dur: 0.16, peak: 0.15 },
+      { freq: 1046.5, start: 0.62, dur: 0.18, peak: 0.155 },
+      { freq: 1318.51, start: 0.84, dur: 0.9, peak: 0.15 },
+    ],
+    harmony: [
+      { freq: 196.0, start: 0.0, dur: 0.42, peak: 0.08 },
+      { freq: 261.63, start: 0.28, dur: 0.46, peak: 0.085 },
+      { freq: 329.63, start: 0.62, dur: 0.5, peak: 0.085 },
+      { freq: 392.0, start: 0.84, dur: 1.05, peak: 0.09 },
+    ],
+    shimmer: [
+      { freq: 1567.98, start: 0.92, dur: 0.14, peak: 0.065 },
+      { freq: 2093.0, start: 1.1, dur: 0.16, peak: 0.07 },
+      { freq: 2637.02, start: 1.3, dur: 0.5, peak: 0.06 },
+    ],
+    sparkle: [
+      { freq: 3135.96, start: 1.48, dur: 0.18, peak: 0.045 },
+      { freq: 4186.01, start: 1.7, dur: 0.28, peak: 0.04 },
+    ],
+  },
+  "Deep Space": {
+    duration: 2.64,
+    lead: [
+      { freq: 523.25, start: 0.0, dur: 0.12, peak: 0.13 },
+      { freq: 659.25, start: 0.13, dur: 0.12, peak: 0.14 },
+      { freq: 783.99, start: 0.26, dur: 0.12, peak: 0.145 },
+      { freq: 1046.5, start: 0.4, dur: 0.14, peak: 0.15 },
+      { freq: 1318.51, start: 0.58, dur: 0.16, peak: 0.155 },
+      { freq: 1567.98, start: 0.78, dur: 1.2, peak: 0.15 },
+    ],
+    harmony: [
+      { freq: 261.63, start: 0.0, dur: 0.4, peak: 0.08 },
+      { freq: 329.63, start: 0.26, dur: 0.44, peak: 0.085 },
+      { freq: 392.0, start: 0.58, dur: 0.5, peak: 0.09 },
+      { freq: 523.25, start: 0.78, dur: 1.35, peak: 0.095 },
+    ],
+    shimmer: [
+      { freq: 2093.0, start: 0.88, dur: 0.14, peak: 0.065 },
+      { freq: 2637.02, start: 1.06, dur: 0.16, peak: 0.07 },
+      { freq: 3135.96, start: 1.26, dur: 0.7, peak: 0.06 },
+    ],
+    sparkle: [
+      { freq: 4186.01, start: 1.5, dur: 0.2, peak: 0.045 },
+      { freq: 3135.96, start: 1.78, dur: 0.22, peak: 0.04 },
+      { freq: 4186.01, start: 2.06, dur: 0.32, peak: 0.038 },
+    ],
+  },
+};
 
-const PLANET_FANFARE_HARMONY = [
-  { freq: 196.0, start: 0.0, dur: 0.36, peak: 0.08 },
-  { freq: 261.63, start: 0.13, dur: 0.42, peak: 0.085 },
-  { freq: 329.63, start: 0.37, dur: 0.44, peak: 0.08 },
-  { freq: 392.0, start: 0.58, dur: 0.46, peak: 0.085 },
-];
+function fanfareScore(planet) {
+  return PLANET_FANFARES[planet] || PLANET_FANFARES.Mars;
+}
 
-const PLANET_FANFARE_SHIMMER = [
-  { freq: 1318.51, start: 0.64, dur: 0.09, peak: 0.065 },
-  { freq: 1567.98, start: 0.73, dur: 0.09, peak: 0.065 },
-  { freq: 2093.0, start: 0.82, dur: 0.16, peak: 0.07 },
-];
+export function fanfareDuration(planet = "Mars") {
+  return fanfareScore(planet).duration;
+}
+
+function renderFanfareSample(score, t) {
+  let sample = 0;
+  const paint = (notes, wave, decay, tail) => {
+    notes.forEach((note) => {
+      if (t < note.start) return;
+      const local = t - note.start;
+      if (local > note.dur + tail) return;
+      const env = Math.exp(-local * decay);
+      sample += wave(local, note.freq) * env * note.peak;
+    });
+  };
+  paint(score.lead, squareAt, 6.2, 0.08);
+  paint(score.harmony, triangleAt, 4.4, 0.1);
+  paint(score.shimmer, triangleAt, 8.5, 0.08);
+  if (score.sparkle) paint(score.sparkle, triangleAt, 9.2, 0.06);
+  return sample;
+}
 
 function successWav() {
   return wavUrl("success", () =>
@@ -189,36 +363,13 @@ function successWav() {
   );
 }
 
-function fanfareWav() {
-  return wavUrl("planet-fanfare", () =>
+function fanfareWav(planet = "Mars") {
+  const score = fanfareScore(planet);
+  return wavUrl(`planet-fanfare-${planet}`, () =>
     encodeWav(
       synthSamples({
-        duration: 1.02,
-        render: (t) => {
-          let sample = 0;
-          PLANET_FANFARE_LEAD.forEach((note) => {
-            if (t < note.start) return;
-            const local = t - note.start;
-            if (local > note.dur + 0.08) return;
-            const env = Math.exp(-local * 6.2);
-            sample += squareAt(local, note.freq) * env * note.peak;
-          });
-          PLANET_FANFARE_HARMONY.forEach((note) => {
-            if (t < note.start) return;
-            const local = t - note.start;
-            if (local > note.dur + 0.1) return;
-            const env = Math.exp(-local * 4.4);
-            sample += triangleAt(local, note.freq) * env * note.peak;
-          });
-          PLANET_FANFARE_SHIMMER.forEach((note) => {
-            if (t < note.start) return;
-            const local = t - note.start;
-            if (local > note.dur + 0.08) return;
-            const env = Math.exp(-local * 8.5);
-            sample += triangleAt(local, note.freq) * env * note.peak;
-          });
-          return sample;
-        },
+        duration: score.duration,
+        render: (t) => renderFanfareSample(score, t),
       }),
     ),
   );
@@ -1122,13 +1273,14 @@ export function playSuccess() {
   );
 }
 
-export function playFanfare() {
+export function playFanfare(planet = "Mars") {
   if (muted) return;
+  const score = fanfareScore(planet);
   const delay = fanfareDelaySec();
   withAudio(
     (ac, dest) => {
       const now = ac.currentTime + delay;
-      PLANET_FANFARE_LEAD.forEach((note) => {
+      score.lead.forEach((note) => {
         scheduleChipNote(ac, dest, {
           freq: note.freq,
           type: "square",
@@ -1138,7 +1290,7 @@ export function playFanfare() {
           attack: 0.008,
         });
       });
-      PLANET_FANFARE_HARMONY.forEach((note) => {
+      score.harmony.forEach((note) => {
         scheduleChipNote(ac, dest, {
           freq: note.freq,
           type: "triangle",
@@ -1148,7 +1300,7 @@ export function playFanfare() {
           attack: 0.02,
         });
       });
-      PLANET_FANFARE_SHIMMER.forEach((note) => {
+      score.shimmer.forEach((note) => {
         scheduleChipNote(ac, dest, {
           freq: note.freq,
           type: "triangle",
@@ -1158,13 +1310,23 @@ export function playFanfare() {
           attack: 0.004,
         });
       });
+      (score.sparkle || []).forEach((note) => {
+        scheduleChipNote(ac, dest, {
+          freq: note.freq,
+          type: "triangle",
+          start: now + note.start,
+          dur: note.dur,
+          peak: note.peak,
+          attack: 0.003,
+        });
+      });
     },
     () => {
       if (delay > 0.02) {
-        setTimeout(() => playHtml(fanfareWav(), 0.92), Math.round(delay * 1000));
+        setTimeout(() => playHtml(fanfareWav(planet), 0.92), Math.round(delay * 1000));
         return;
       }
-      playHtml(fanfareWav(), 0.92);
+      playHtml(fanfareWav(planet), 0.92);
     },
   );
 }

@@ -830,7 +830,7 @@ async function holdAscentCheckpoint(milestone) {
   if (milestone) {
     showAscentPlanet(milestone);
     showAscentMilestone(milestone);
-    playFanfare();
+    playFanfare(milestone.name);
   }
 }
 
@@ -1485,7 +1485,7 @@ async function submitAnswer(raw, skipped, timedOut = false) {
     await fadeOutQuestionCard();
     stopAscent();
     els.stage.classList.remove("focus-exit", "result-enter");
-    if (milestone && graded.correct) playFanfare();
+    if (milestone && graded.correct) playFanfare(milestone.name);
     await finishGame();
     return;
   }
@@ -1932,8 +1932,8 @@ function showLaunchpad() {
 }
 
 function finishLiftoff() {
-  hideLaunchpad();
   setPhase("category");
+  hideLaunchpad();
   persistDailyProgress();
   maybeStartFtue();
 }
@@ -1970,6 +1970,7 @@ async function beginLiftoff() {
   placeLaunchRocket();
   els.launchpad.classList.remove("rumbling");
   els.launchpad.classList.add("lifting");
+  setPhase("category");
   rocket?.classList.add("taking-off");
   await wait(960);
   finishLiftoff();

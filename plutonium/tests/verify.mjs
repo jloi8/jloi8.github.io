@@ -76,6 +76,7 @@ import {
   SHARE_CARD_WIDTH,
 } from "../js/share-card.js";
 import { spaceBand, spacePalette } from "../js/ascent-sky.js";
+import { fanfareDuration } from "../js/audio.js";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const appSource = readFileSync(join(root, "js/app.js"), "utf8");
@@ -533,6 +534,7 @@ assert("reduced motion does not freeze the difficulty reel transform", !/prefers
 assert("idle radar shows unknown difficulty as ???", /radar-face idle[\s\S]*\?\?\?/.test(iconsSource) && !/RADAR/.test(iconsSource) && !/<strong>READY<\/strong>/.test(iconsSource) && !/RADAR READY/i.test(appSource + htmlSource + cssSource + iconsSource));
 assert("locked radar still shows EASY MEDIUM HARD", /short: "EASY"/.test(iconsSource) && /short: "MEDIUM"/.test(iconsSource) && /short: "HARD"/.test(iconsSource));
 assert("wager category header is centered and enlarged", /body\[data-phase="category"\] \.stage-body[\s\S]*text-align:\s*center/.test(cssSource) && /body\[data-phase="category"\] \.eyebrow[\s\S]*text-align:\s*center/.test(cssSource) && /\.sector-title \{[\s\S]*text-align:\s*center/.test(cssSource) && /\.sector-title \{[\s\S]*font-size:\s*clamp\(1\.08rem/.test(cssSource));
+assert("sector eyebrow stays centered independently of launch and liftoff phases", /\.eyebrow \{[\s\S]*text-align:\s*center/.test(cssSource) && /\.eyebrow \{[\s\S]*width:\s*100%/.test(cssSource) && /\.eyebrow \{[\s\S]*padding-left:\s*0\.08em/.test(cssSource) && /\.eyebrow \{[\s\S]*letter-spacing:\s*0\.08em/.test(cssSource) && /\.sector-title \{[\s\S]*padding-left:\s*0\.02em/.test(cssSource) && /body\[data-phase="liftoff"\] \.eyebrow/.test(cssSource) && /body\[data-phase="launchpad"\] \.eyebrow/.test(cssSource));
 assert("Before & After help matches the category case-insensitively", /function isBeforeAfterCategory/.test(appSource) && /before and after/.test(appSource) && /replace\(\/&\/g, "and"\)/.test(appSource));
 assert("Before & After wager screen can render a contextual help button", /id="ba-help-btn"/.test(appSource) && /sector-help-btn/.test(appSource) && /withHelp: true/.test(appSource));
 assert("Before & After help modal explains the mashup with Wheel of Fortune Cookie", /id="ba-help-sheet"/.test(htmlSource) && /shared overlapping word/.test(htmlSource) && /TV letter-spinning game show meets a crispy takeout treat/.test(htmlSource) && /Wheel of <mark class="ba-bridge">Fortune<\/mark>/.test(htmlSource) && /<mark class="ba-bridge">Fortune<\/mark> Cookie/.test(htmlSource) && /Wheel of <mark class="ba-bridge">Fortune<\/mark> Cookie/.test(htmlSource));
@@ -579,7 +581,7 @@ assert("HUD still says Ready for lift off at Earth", appSource.includes("Ready f
 assert("correct answers play a rising 8-bit success jingle", /export function playSuccess/.test(audioSource) && /playSuccess\(\)/.test(appSource) && /square/.test(audioSource) && /successWav/.test(audioSource) && /\[523\.25, 659\.25, 783\.99, 1046\.5\]/.test(audioSource));
 assert("wrong skip and timeout play a descending 8-bit failure sound", /export function playFailure/.test(audioSource) && /playFailure\(\)/.test(appSource) && /failureWav/.test(audioSource));
 assert("success and failure sounds keep iOS WAV fallback", /playHtml\(successWav\(\)/.test(audioSource) && /playHtml\(failureWav\(\)/.test(audioSource));
-assert("planet fanfare keeps iOS WAV fallback", /playHtml\(fanfareWav\(\)/.test(audioSource) && /planet-fanfare/.test(audioSource));
+assert("planet fanfare keeps iOS WAV fallback", /playHtml\(fanfareWav\(/.test(audioSource) && /planet-fanfare/.test(audioSource));
 assert("Journey Log rocket uses the same nose-up 8-bit sprite as ascent", /ROCKET_ROWS/.test(planetsSource) && /ROCKET_PALETTE/.test(planetsSource) && /from "\.\/launchpad\.js/.test(planetsSource) && /KRRRRRRK/.test(launchpadSource) && /heading \+ 90/.test(planetsSource));
 assert("launchpad rocket keeps a conical nose fins and nozzle", /KRRRRRRK/.test(launchpadSource) && /KRRRKWWWWKRRRK/.test(launchpadSource) && /KNNK/.test(launchpadSource));
 assert("chibi astronaut helmet sits on the shoulders", !/"\.\.\.\.KWWWWWWK\.\.\.\.",\n  "\.\.\.KKWWWWWWKK\.\.\."/.test(planetsSource) && /KKWWWWWWWWKK/.test(planetsSource) && /KKWWWWWWWWKK/.test(launchpadSource));
@@ -860,20 +862,45 @@ assert("Saturn milestone uses the welcome line", crossedMilestone(110, 120)?.tex
 assert("Pluto milestone fires at 320", crossedMilestone(250, 320)?.text === "YOU REACHED PLUTO!");
 assert("Deep Space milestone fires only at a perfect 360", crossedMilestone(320, 360)?.text === "WELCOME TO DEEP SPACE!" && crossedMilestone(300, 360)?.name === "Deep Space" && crossedMilestone(320, 359) == null);
 assert("a miss that stays put triggers no milestone", crossedMilestone(30, 30) == null);
-assert("checkpoint fanfare still plays on the ascent celebration", /playFanfare\(\)/.test(appSource) && /export function playFanfare/.test(audioSource) && /showAscentMilestone/.test(appSource));
+assert("checkpoint fanfare still plays on the ascent celebration", /playFanfare\(milestone\.name\)/.test(appSource) && /export function playFanfare/.test(audioSource) && /showAscentMilestone/.test(appSource));
 assert(
   "planet arrival fanfare is a distinct celebratory chiptune from the correct-answer chime",
-  /PLANET_FANFARE_LEAD/.test(audioSource) &&
-    /PLANET_FANFARE_HARMONY/.test(audioSource) &&
-    /PLANET_FANFARE_SHIMMER/.test(audioSource) &&
+  /PLANET_FANFARES/.test(audioSource) &&
+    /Mars:/.test(audioSource) &&
+    /Jupiter:/.test(audioSource) &&
+    /Saturn:/.test(audioSource) &&
+    /Uranus:/.test(audioSource) &&
+    /Neptune:/.test(audioSource) &&
+    /Pluto:/.test(audioSource) &&
+    /"Deep Space":/.test(audioSource) &&
     /type: "triangle"/.test(audioSource) &&
     /freq: 392\.0, start: 0\.0/.test(audioSource) &&
-    /freq: 1046\.5, start: 0\.58/.test(audioSource) &&
-    /freq: 2093\.0, start: 0\.82/.test(audioSource) &&
+    /export function fanfareDuration/.test(audioSource) &&
     !/\[392, 523\.25, 659\.25, 783\.99, 1046\.5\]\.forEach/.test(audioSource),
 );
 assert("planet fanfare waits out a nearby correct-answer chime", /SUCCESS_HOLD_MS/.test(audioSource) && /fanfareDelaySec/.test(audioSource) && /successHoldUntil = Date\.now\(\) \+ SUCCESS_HOLD_MS/.test(audioSource));
-assert("final-round planet arrival still plays the planet fanfare", /if \(state\.roundIndex >= 7\) \{[\s\S]*if \(milestone && graded\.correct\) playFanfare\(\);[\s\S]*await finishGame\(\);/.test(appSource));
+assert("final-round planet arrival still plays the planet fanfare", /if \(state\.roundIndex >= 7\) \{[\s\S]*if \(milestone && graded\.correct\) playFanfare\(milestone\.name\);[\s\S]*await finishGame\(\);/.test(appSource));
+assert("fanfare playback never blocks gameplay and stays silent when muted", /export function playFanfare\(planet = "Mars"\) \{\s*if \(muted\) return;/.test(audioSource) && !/await playFanfare/.test(appSource) && /if \(muted\) return;/.test(audioSource));
+assert(
+  "Mars, Jupiter, and Saturn fanfares stay at most 1.0s",
+  fanfareDuration("Mars") <= 1 && fanfareDuration("Jupiter") <= 1 && fanfareDuration("Saturn") <= 1,
+  JSON.stringify({ mars: fanfareDuration("Mars"), jupiter: fanfareDuration("Jupiter"), saturn: fanfareDuration("Saturn") }),
+);
+assert(
+  "later planet fanfares escalate in length without slowing early checkpoints",
+  fanfareDuration("Uranus") >= 1 && fanfareDuration("Uranus") <= 1.5 &&
+    fanfareDuration("Neptune") >= 1 && fanfareDuration("Neptune") <= 1.5 &&
+    fanfareDuration("Pluto") >= 2 && fanfareDuration("Pluto") <= 3 &&
+    fanfareDuration("Deep Space") >= 2 && fanfareDuration("Deep Space") <= 3 &&
+    fanfareDuration("Deep Space") > fanfareDuration("Pluto") &&
+    fanfareDuration("Saturn") > fanfareDuration("Mars"),
+  JSON.stringify({
+    uranus: fanfareDuration("Uranus"),
+    neptune: fanfareDuration("Neptune"),
+    pluto: fanfareDuration("Pluto"),
+    deepSpace: fanfareDuration("Deep Space"),
+  }),
+);
 assert("feedback screen no longer inserts a disappearing checkpoint banner", !/function showMilestone/.test(appSource) && !/id="milestone"/.test(htmlSource) && !/showMilestone\(/.test(appSource));
 assert("temporary banners and toasts stay out of document flow", /\.toast \{[\s\S]*position:\s*fixed/.test(cssSource) && /\.listen-note \{[\s\S]*position:\s*absolute/.test(cssSource) && /\.ascent-milestone \{[\s\S]*position:\s*absolute/.test(cssSource) && !/id="milestone"/.test(htmlSource));
 assert("Earth rank is Orbital Stargazer", flightRank(0).title === "Orbital Stargazer" && flightRank(29).title === "Orbital Stargazer");
@@ -3625,6 +3652,7 @@ const wagerViewports = [
   { width: 390, height: 664, mobile: true },
   { width: 390, height: 844, mobile: true },
   { width: 375, height: 667, mobile: true },
+  { width: 430, height: 932, mobile: true },
   { width: 1280, height: 800, mobile: false },
 ];
 try {
@@ -3681,7 +3709,15 @@ try {
             };
           });
           title.textContent = originalTitle;
+          const inkCenter = (node) => {
+            const range = document.createRange();
+            range.selectNodeContents(node);
+            const rect = range.getBoundingClientRect();
+            return (rect.left + rect.right) / 2;
+          };
           const titleBox = box(title);
+          const eyebrowInkCenter = inkCenter(eyebrow);
+          const titleInkCenter = inkCenter(title);
           const stageBox = box(stage);
           const radarBox = box(radar);
           const trayBox = box(tray);
@@ -3716,6 +3752,8 @@ try {
             eyebrowAlign: eyebrowStyle.textAlign,
             titleSize: parseFloat(titleStyle.fontSize),
             titleCentered: Math.abs((titleBox.left + titleBox.right) / 2 - (stageBox.left + stageBox.right) / 2) <= 2,
+            eyebrowTitleDelta: Math.abs(eyebrowInkCenter - titleInkCenter),
+            eyebrowCenteredOnTitle: Math.abs(eyebrowInkCenter - titleInkCenter) <= 1,
             idleText: idle?.textContent || "",
             idleCentered: idle ? Math.abs((box(idle).left + box(idle).right) / 2 - (reelBox.left + reelBox.right) / 2) <= 3 : false,
             radarReadyGone: !/RADAR READY/i.test(document.body.innerText),
@@ -3746,7 +3784,7 @@ try {
         })()
       `);
       const label = `${viewport.width}x${viewport.height}`;
-      assert(`wager category is centered and prominent at ${label}`, layout.phase === "category" && layout.titleAlign === "center" && layout.eyebrowAlign === "center" && layout.titleCentered && layout.titleSize >= 16, JSON.stringify(layout));
+      assert(`wager category is centered and prominent at ${label}`, layout.phase === "category" && layout.titleAlign === "center" && layout.eyebrowAlign === "center" && layout.titleCentered && layout.eyebrowCenteredOnTitle && layout.titleSize >= 16, JSON.stringify(layout));
       assert(`idle radar shows ??? instead of RADAR READY at ${label}`, layout.idleText === "???" && layout.idleCentered && layout.radarReadyGone && layout.idleSize >= 12, JSON.stringify(layout));
       assert(`difficulty spinner sits below the category and above the wager grid at ${label}`, layout.reelHeight >= 40 && layout.categoryAboveRadar && layout.radarAboveTray && layout.radarInside && layout.trayInside, JSON.stringify(layout));
       assert(`wager layout stays unclipped without overflow at ${label}`, layout.stageInside && layout.titleInside && layout.noHorizontalOverflow && layout.longFits.every((row) => row.fits), JSON.stringify(layout));
