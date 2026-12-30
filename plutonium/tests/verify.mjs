@@ -76,6 +76,7 @@ import {
   SHARE_CARD_WIDTH,
 } from "../js/share-card.js";
 import { spaceBand, spacePalette } from "../js/ascent-sky.js";
+import { PLANET_FANFARE_ORDER, fanfareDuration, fanfareProfile } from "../js/audio.js";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const appSource = readFileSync(join(root, "js/app.js"), "utf8");
@@ -291,9 +292,9 @@ assert("July is outside Santa hat season", !isSantaHatSeason(new Date("2026-07-0
 assert("hat=1 overrides the calendar and forces the hat on", shouldWearSantaHat(new Date("2026-07-04T16:00:00.000Z"), "?hat=1") && santaHatOverride("?hat=1") === true);
 assert("hat=0 overrides the calendar and forces the hat off", !shouldWearSantaHat(new Date("2026-12-24T17:00:00.000Z"), "?hat=0") && santaHatOverride("hat=0") === false);
 assert("Santa hat helper uses New York calendar dates", /timeZone: "America\/New_York"/.test(boardSource) && /export function isSantaHatSeason/.test(boardSource) && /month === "12"/.test(boardSource));
-assert("index.html cache-busts CSS and JS", /href="\.\/css\/app\.css\?v=20261229c"/.test(htmlSource) && /src="\.\/js\/app\.js\?v=20261229c"/.test(htmlSource));
-assert("app.js cache-busts the updated board module", /from "\.\/board\.js\?v=20261229c"/.test(appSource));
-assert("app.js cache-busts the updated audio module", /from "\.\/audio\.js\?v=20261229c"/.test(appSource));
+assert("index.html cache-busts CSS and JS", /href="\.\/css\/app\.css\?v=20261229d"/.test(htmlSource) && /src="\.\/js\/app\.js\?v=20261229d"/.test(htmlSource));
+assert("app.js cache-busts the updated board module", /from "\.\/board\.js\?v=20261229d"/.test(appSource));
+assert("app.js cache-busts the updated audio module", /from "\.\/audio\.js\?v=20261229d"/.test(appSource));
 assert("question timer pauses in the background and resumes from wall-clock remaining", /function pauseGameplay/.test(appSource) && /function resumeGameplay/.test(appSource) && /function resumeQuestionTimer/.test(appSource) && /state\.deadline - Date\.now\(\)/.test(appSource) && /pagehide", pauseGameplay/.test(appSource) && /pageshow", resumeGameplay/.test(appSource));
 assert("audio playback suspends while the page is hidden and reuses one HTML fallback player", /export function pauseAudio/.test(audioSource) && /export function resumeAudio/.test(audioSource) && /htmlPool/.test(audioSource) && /if \(audioBound\) return;/.test(audioSource));
 assert("locked radar is not rebuilt on every viewport tick", /alreadyLocked/.test(appSource) && /children\.length === 1/.test(appSource));
@@ -533,6 +534,7 @@ assert("reduced motion does not freeze the difficulty reel transform", !/prefers
 assert("idle radar shows unknown difficulty as ???", /radar-face idle[\s\S]*\?\?\?/.test(iconsSource) && !/RADAR/.test(iconsSource) && !/<strong>READY<\/strong>/.test(iconsSource) && !/RADAR READY/i.test(appSource + htmlSource + cssSource + iconsSource));
 assert("locked radar still shows EASY MEDIUM HARD", /short: "EASY"/.test(iconsSource) && /short: "MEDIUM"/.test(iconsSource) && /short: "HARD"/.test(iconsSource));
 assert("wager category header is centered and enlarged", /body\[data-phase="category"\] \.stage-body[\s\S]*text-align:\s*center/.test(cssSource) && /body\[data-phase="category"\] \.eyebrow[\s\S]*text-align:\s*center/.test(cssSource) && /\.sector-title \{[\s\S]*text-align:\s*center/.test(cssSource) && /\.sector-title \{[\s\S]*font-size:\s*clamp\(1\.08rem/.test(cssSource));
+assert("sector eyebrow stays centered independently of launch and liftoff phases", /\.eyebrow \{[\s\S]*text-align:\s*center/.test(cssSource) && /\.eyebrow \{[\s\S]*width:\s*100%/.test(cssSource) && /\.eyebrow \{[\s\S]*padding-left:\s*0\.08em/.test(cssSource) && /\.eyebrow \{[\s\S]*letter-spacing:\s*0\.08em/.test(cssSource) && /\.sector-title \{[\s\S]*padding-left:\s*0\.02em/.test(cssSource) && /body\[data-phase="liftoff"\] \.eyebrow/.test(cssSource) && /body\[data-phase="launchpad"\] \.eyebrow/.test(cssSource));
 assert("Before & After help matches the category case-insensitively", /function isBeforeAfterCategory/.test(appSource) && /before and after/.test(appSource) && /replace\(\/&\/g, "and"\)/.test(appSource));
 assert("Before & After wager screen can render a contextual help button", /id="ba-help-btn"/.test(appSource) && /sector-help-btn/.test(appSource) && /withHelp: true/.test(appSource));
 assert("Before & After help modal explains the mashup with Wheel of Fortune Cookie", /id="ba-help-sheet"/.test(htmlSource) && /shared overlapping word/.test(htmlSource) && /TV letter-spinning game show meets a crispy takeout treat/.test(htmlSource) && /Wheel of <mark class="ba-bridge">Fortune<\/mark>/.test(htmlSource) && /<mark class="ba-bridge">Fortune<\/mark> Cookie/.test(htmlSource) && /Wheel of <mark class="ba-bridge">Fortune<\/mark> Cookie/.test(htmlSource));
@@ -579,7 +581,7 @@ assert("HUD still says Ready for lift off at Earth", appSource.includes("Ready f
 assert("correct answers play a rising 8-bit success jingle", /export function playSuccess/.test(audioSource) && /playSuccess\(\)/.test(appSource) && /square/.test(audioSource) && /successWav/.test(audioSource) && /\[523\.25, 659\.25, 783\.99, 1046\.5\]/.test(audioSource));
 assert("wrong skip and timeout play a descending 8-bit failure sound", /export function playFailure/.test(audioSource) && /playFailure\(\)/.test(appSource) && /failureWav/.test(audioSource));
 assert("success and failure sounds keep iOS WAV fallback", /playHtml\(successWav\(\)/.test(audioSource) && /playHtml\(failureWav\(\)/.test(audioSource));
-assert("planet fanfare keeps iOS WAV fallback", /playHtml\(fanfareWav\(\)/.test(audioSource) && /planet-fanfare/.test(audioSource));
+assert("planet fanfare keeps iOS WAV fallback", /playHtml\(fanfareWav\(/.test(audioSource) && /planet-fanfare/.test(audioSource));
 assert("Journey Log rocket uses the same nose-up 8-bit sprite as ascent", /ROCKET_ROWS/.test(planetsSource) && /ROCKET_PALETTE/.test(planetsSource) && /from "\.\/launchpad\.js/.test(planetsSource) && /KRRRRRRK/.test(launchpadSource) && /heading \+ 90/.test(planetsSource));
 assert("launchpad rocket keeps a conical nose fins and nozzle", /KRRRRRRK/.test(launchpadSource) && /KRRRKWWWWKRRRK/.test(launchpadSource) && /KNNK/.test(launchpadSource));
 assert("chibi astronaut helmet sits on the shoulders", !/"\.\.\.\.KWWWWWWK\.\.\.\.",\n  "\.\.\.KKWWWWWWKK\.\.\."/.test(planetsSource) && /KKWWWWWWWWKK/.test(planetsSource) && /KKWWWWWWWWKK/.test(launchpadSource));
@@ -860,20 +862,63 @@ assert("Saturn milestone uses the welcome line", crossedMilestone(110, 120)?.tex
 assert("Pluto milestone fires at 320", crossedMilestone(250, 320)?.text === "YOU REACHED PLUTO!");
 assert("Deep Space milestone fires only at a perfect 360", crossedMilestone(320, 360)?.text === "WELCOME TO DEEP SPACE!" && crossedMilestone(300, 360)?.name === "Deep Space" && crossedMilestone(320, 359) == null);
 assert("a miss that stays put triggers no milestone", crossedMilestone(30, 30) == null);
-assert("checkpoint fanfare still plays on the ascent celebration", /playFanfare\(\)/.test(appSource) && /export function playFanfare/.test(audioSource) && /showAscentMilestone/.test(appSource));
+assert("checkpoint fanfare still plays on the ascent celebration", /playFanfare\(milestone\.name\)/.test(appSource) && /export function playFanfare/.test(audioSource) && /showAscentMilestone/.test(appSource));
 assert(
   "planet arrival fanfare is a distinct celebratory chiptune from the correct-answer chime",
-  /PLANET_FANFARE_LEAD/.test(audioSource) &&
-    /PLANET_FANFARE_HARMONY/.test(audioSource) &&
-    /PLANET_FANFARE_SHIMMER/.test(audioSource) &&
+  /PLANET_FANFARES/.test(audioSource) &&
+    /Mars:/.test(audioSource) &&
+    /Jupiter:/.test(audioSource) &&
+    /Saturn:/.test(audioSource) &&
+    /Uranus:/.test(audioSource) &&
+    /Neptune:/.test(audioSource) &&
+    /Pluto:/.test(audioSource) &&
+    /"Deep Space":/.test(audioSource) &&
     /type: "triangle"/.test(audioSource) &&
-    /freq: 392\.0, start: 0\.0/.test(audioSource) &&
-    /freq: 1046\.5, start: 0\.58/.test(audioSource) &&
-    /freq: 2093\.0, start: 0\.82/.test(audioSource) &&
+    /freq: 523\.25, start: 0\.0/.test(audioSource) &&
+    /export function fanfareDuration/.test(audioSource) &&
+    /export function fanfareProfile/.test(audioSource) &&
     !/\[392, 523\.25, 659\.25, 783\.99, 1046\.5\]\.forEach/.test(audioSource),
 );
 assert("planet fanfare waits out a nearby correct-answer chime", /SUCCESS_HOLD_MS/.test(audioSource) && /fanfareDelaySec/.test(audioSource) && /successHoldUntil = Date\.now\(\) \+ SUCCESS_HOLD_MS/.test(audioSource));
-assert("final-round planet arrival still plays the planet fanfare", /if \(state\.roundIndex >= 7\) \{[\s\S]*if \(milestone && graded\.correct\) playFanfare\(\);[\s\S]*await finishGame\(\);/.test(appSource));
+assert("final-round planet arrival still plays the planet fanfare", /if \(state\.roundIndex >= 7\) \{[\s\S]*if \(milestone && graded\.correct\) playFanfare\(milestone\.name\);[\s\S]*await finishGame\(\);/.test(appSource));
+assert("fanfare playback never blocks gameplay and stays silent when muted", /export function playFanfare\(planet = "Mars"\) \{\s*if \(muted\) return;/.test(audioSource) && !/await playFanfare/.test(appSource) && /if \(muted\) return;/.test(audioSource));
+assert(
+  "Mars, Jupiter, and Saturn fanfares stay at most 1.0s",
+  fanfareDuration("Mars") <= 1 && fanfareDuration("Jupiter") <= 1 && fanfareDuration("Saturn") <= 1,
+  JSON.stringify({ mars: fanfareDuration("Mars"), jupiter: fanfareDuration("Jupiter"), saturn: fanfareDuration("Saturn") }),
+);
+assert(
+  "later planet fanfares escalate in length without slowing early checkpoints",
+  fanfareDuration("Uranus") >= 1 && fanfareDuration("Uranus") <= 2.5 &&
+    fanfareDuration("Neptune") >= 1 && fanfareDuration("Neptune") <= 2.5 &&
+    fanfareDuration("Pluto") >= 2 && fanfareDuration("Pluto") <= 3 &&
+    fanfareDuration("Deep Space") >= 2 && fanfareDuration("Deep Space") <= 3 &&
+    fanfareDuration("Deep Space") > fanfareDuration("Pluto") &&
+    fanfareDuration("Saturn") > fanfareDuration("Mars"),
+  JSON.stringify({
+    uranus: fanfareDuration("Uranus"),
+    neptune: fanfareDuration("Neptune"),
+    pluto: fanfareDuration("Pluto"),
+    deepSpace: fanfareDuration("Deep Space"),
+  }),
+);
+const fanfareProfiles = PLANET_FANFARE_ORDER.map((planet) => fanfareProfile(planet));
+assert(
+  "every planet checkpoint maps to a distinct fanfare definition",
+  fanfareProfiles.length === 7 &&
+    new Set(fanfareProfiles.map((row) => row.signature)).size === 7 &&
+    fanfareProfiles.every((row, index) => row.planet === PLANET_FANFARE_ORDER[index] && row.notes > 0),
+  JSON.stringify(fanfareProfiles.map(({ signature, ...row }) => row)),
+);
+assert(
+  "planet fanfare complexity is non-decreasing from Mars to Deep Space",
+  fanfareProfiles.every((row, index) => {
+    if (index === 0) return row.notes >= 2 && row.notes <= 3 && row.layers === 1;
+    const prev = fanfareProfiles[index - 1];
+    return row.notes >= prev.notes && row.layers >= prev.layers && row.root > prev.root && row.duration >= prev.duration;
+  }) && fanfareProfiles.at(-1).notes > fanfareProfiles[0].notes && fanfareProfiles.at(-1).layers > fanfareProfiles[0].layers,
+  JSON.stringify(fanfareProfiles.map(({ signature, ...row }) => row)),
+);
 assert("feedback screen no longer inserts a disappearing checkpoint banner", !/function showMilestone/.test(appSource) && !/id="milestone"/.test(htmlSource) && !/showMilestone\(/.test(appSource));
 assert("temporary banners and toasts stay out of document flow", /\.toast \{[\s\S]*position:\s*fixed/.test(cssSource) && /\.listen-note \{[\s\S]*position:\s*absolute/.test(cssSource) && /\.ascent-milestone \{[\s\S]*position:\s*absolute/.test(cssSource) && !/id="milestone"/.test(htmlSource));
 assert("Earth rank is Orbital Stargazer", flightRank(0).title === "Orbital Stargazer" && flightRank(29).title === "Orbital Stargazer");
@@ -981,6 +1026,7 @@ assert("finale hides the run score and approaching HUD", /body\[data-phase="resu
 assert("Journey Log card spaces sections across the viewport", /\.flight-log \{[\s\S]*display:\s*flex/.test(cssSource) && /\.flight-log \{[\s\S]*flex-direction:\s*column/.test(cssSource) && /\.flight-log \{[\s\S]*justify-content:\s*space-between/.test(cssSource) && /body\[data-phase="results"\] #app \{[\s\S]*height:\s*var\(--vv-height/.test(cssSource) && /clamp\(/.test(cssSource));
 assert("flight log shows a portrait, rank, and journey strip", /flightPortrait/.test(appSource) && /rank-title/.test(appSource) && /class="journey"/.test(appSource) && /Orbital Stargazer/.test(boardSource));
 assert("Journey Log squares show wager numbers with green hits and coral misses", /row\.correct \? "hit" : "miss"/.test(appSource) && /\$\{wager\}<\/i>/.test(appSource) && /\.leg\.hit \{ background: #52e396/.test(cssSource) && /\.leg\.miss \{ background: #ff6b5a/.test(cssSource) && !/\.leg\.hit\.easy/.test(cssSource) && !/\.leg\.hit\.medium/.test(cssSource) && !/\.leg\.hit\.hard/.test(cssSource) && !/\.leg\.hit::after/.test(cssSource));
+assert("Journey Log answer review stores prompts and stays out of shares", /prompt: round\.question\.prompt/.test(appSource) && /answerReviewMarkup/.test(appSource) && /YOUR ANSWERS/.test(appSource) && /Your answers ↓/.test(appSource) && /Skipped/.test(appSource) && /No answer/.test(appSource) && /\.review-row\.hit \{ border-color: #52e396/.test(cssSource) && /\.review-row\.miss \{ border-color: #ff6b5a/.test(cssSource) && /body\[data-phase="results"\] \.stage-body \{[\s\S]*overflow-y:\s*auto/.test(cssSource) && !/prompt/.test(shareSource) && !/answer-review/.test(shareSource) && !/answer-review/.test(shareCardSource));
 assert("finale rank title sits without the blue kicker eyebrow", !/rank-kicker/.test(appSource) && !/rank-kicker/.test(cssSource) && !/Red dust trail/.test(appSource));
 assert("finale portrait pulls the astronaut and planet closer", /viewBox="0 0 148 80"/.test(planetsSource) && /transform="translate\(28 26\)"/.test(planetsSource) && /class="portrait-astro"/.test(planetsSource) && /planetArt\(planet, 96, 42, true\)/.test(planetsSource));
 assert("finale astronaut floats around the planet", /@keyframes portrait-float/.test(cssSource) && /\.portrait-astro[\s\S]*animation:\s*portrait-float/.test(cssSource) && /translate\(4px, -5px\) rotate\(4deg\)/.test(cssSource));
@@ -1413,10 +1459,13 @@ async function runIosAudioReturnSimulation() {
       const beforeSuccess = latestContext()?.nodeStarts || 0;
       audio.playSuccess();
       const afterSuccess = latestContext()?.nodeStarts || 0;
-      audio.playFanfare();
+      audio.playFanfare("Mars");
+      const afterMars = latestContext()?.nodeStarts || 0;
+      audio.playFanfare("Pluto");
       const afterFanfare = latestContext()?.nodeStarts || 0;
       assert("correct-answer chime starts a short square-wave phrase", afterSuccess - beforeSuccess >= 4, JSON.stringify({ beforeSuccess, afterSuccess }));
-      assert("planet fanfare starts a longer layered chiptune phrase", afterFanfare - afterSuccess > afterSuccess - beforeSuccess && afterFanfare - afterSuccess >= 12, JSON.stringify({ afterSuccess, afterFanfare }));
+      assert("Mars fanfare starts a short square-wave blip", afterMars - afterSuccess >= 3 && afterMars - afterSuccess <= 4, JSON.stringify({ afterSuccess, afterMars }));
+      assert("planet fanfare starts a longer layered chiptune phrase", afterFanfare - afterMars > afterMars - afterSuccess && afterFanfare - afterMars >= 12, JSON.stringify({ afterMars, afterFanfare }));
       audio.setMuted(true);
       const mutedStarts = latestContext()?.nodeStarts || 0;
       const htmlBefore = sim.htmlPlays;
@@ -3625,6 +3674,7 @@ const wagerViewports = [
   { width: 390, height: 664, mobile: true },
   { width: 390, height: 844, mobile: true },
   { width: 375, height: 667, mobile: true },
+  { width: 430, height: 932, mobile: true },
   { width: 1280, height: 800, mobile: false },
 ];
 try {
@@ -3681,7 +3731,15 @@ try {
             };
           });
           title.textContent = originalTitle;
+          const inkCenter = (node) => {
+            const range = document.createRange();
+            range.selectNodeContents(node);
+            const rect = range.getBoundingClientRect();
+            return (rect.left + rect.right) / 2;
+          };
           const titleBox = box(title);
+          const eyebrowInkCenter = inkCenter(eyebrow);
+          const titleInkCenter = inkCenter(title);
           const stageBox = box(stage);
           const radarBox = box(radar);
           const trayBox = box(tray);
@@ -3716,6 +3774,8 @@ try {
             eyebrowAlign: eyebrowStyle.textAlign,
             titleSize: parseFloat(titleStyle.fontSize),
             titleCentered: Math.abs((titleBox.left + titleBox.right) / 2 - (stageBox.left + stageBox.right) / 2) <= 2,
+            eyebrowTitleDelta: Math.abs(eyebrowInkCenter - titleInkCenter),
+            eyebrowCenteredOnTitle: Math.abs(eyebrowInkCenter - titleInkCenter) <= 1,
             idleText: idle?.textContent || "",
             idleCentered: idle ? Math.abs((box(idle).left + box(idle).right) / 2 - (reelBox.left + reelBox.right) / 2) <= 3 : false,
             radarReadyGone: !/RADAR READY/i.test(document.body.innerText),
@@ -3746,7 +3806,7 @@ try {
         })()
       `);
       const label = `${viewport.width}x${viewport.height}`;
-      assert(`wager category is centered and prominent at ${label}`, layout.phase === "category" && layout.titleAlign === "center" && layout.eyebrowAlign === "center" && layout.titleCentered && layout.titleSize >= 16, JSON.stringify(layout));
+      assert(`wager category is centered and prominent at ${label}`, layout.phase === "category" && layout.titleAlign === "center" && layout.eyebrowAlign === "center" && layout.titleCentered && layout.eyebrowCenteredOnTitle && layout.titleSize >= 16, JSON.stringify(layout));
       assert(`idle radar shows ??? instead of RADAR READY at ${label}`, layout.idleText === "???" && layout.idleCentered && layout.radarReadyGone && layout.idleSize >= 12, JSON.stringify(layout));
       assert(`difficulty spinner sits below the category and above the wager grid at ${label}`, layout.reelHeight >= 40 && layout.categoryAboveRadar && layout.radarAboveTray && layout.radarInside && layout.trayInside, JSON.stringify(layout));
       assert(`wager layout stays unclipped without overflow at ${label}`, layout.stageInside && layout.titleInside && layout.noHorizontalOverflow && layout.longFits.every((row) => row.fits), JSON.stringify(layout));
@@ -5561,6 +5621,261 @@ try {
   assert("background hide/show loop teardown completes", false, error.message);
 } finally {
   hideServer.close();
+}
+
+console.log("\n== Journey Log answer review ==");
+const reviewShareProbe = buildShareText({
+  number: "#1",
+  score: 40,
+  rankTitle: "Mars Trailblazer",
+  results: [
+    {
+      wager: 40,
+      correct: true,
+      typed: "secret typed answer",
+      prompt: "Secret spoiler prompt?",
+      answer: "Secret correct answer",
+    },
+  ],
+});
+assert(
+  "share text stays free of answer-review spoilers",
+  !/secret typed answer/i.test(reviewShareProbe) &&
+    !/Secret spoiler prompt/.test(reviewShareProbe) &&
+    !/Secret correct answer/.test(reviewShareProbe) &&
+    !/YOUR ANSWERS/.test(reviewShareProbe) &&
+    !/Skipped/.test(reviewShareProbe),
+  reviewShareProbe,
+);
+
+const reviewServer = await startStaticServer();
+const { port: reviewPort } = reviewServer.address();
+const reviewUrl = `http://127.0.0.1:${reviewPort}/plutonium/`;
+const reviewDate = nyToday();
+const reviewBoard = buildBoard({ date: reviewDate, bank: QUESTIONS });
+const reviewResults = reviewBoard.rounds.map((round, index) => {
+  const wager = [10, 20, 30, 40, 50, 60, 70, 80][index];
+  if (index === 1) {
+    return {
+      round: index + 1,
+      category: round.category,
+      difficulty: round.difficulty,
+      wager,
+      typed: "(skipped)",
+      prompt: round.question.prompt,
+      answer: round.question.answer,
+      correct: false,
+      fuzzy: false,
+      delta: 0,
+      skipped: true,
+      timedOut: false,
+      funFact: round.question.funFact,
+    };
+  }
+  if (index === 2) {
+    return {
+      round: index + 1,
+      category: round.category,
+      difficulty: round.difficulty,
+      wager,
+      typed: "(timeout)",
+      prompt: round.question.prompt,
+      answer: round.question.answer,
+      correct: false,
+      fuzzy: false,
+      delta: 0,
+      skipped: false,
+      timedOut: true,
+      funFact: round.question.funFact,
+    };
+  }
+  if (index === 3) {
+    return {
+      round: index + 1,
+      category: round.category,
+      difficulty: round.difficulty,
+      wager,
+      typed: "wrong guess",
+      prompt: round.question.prompt,
+      answer: round.question.answer,
+      correct: false,
+      fuzzy: false,
+      delta: 0,
+      skipped: false,
+      timedOut: false,
+      funFact: round.question.funFact,
+    };
+  }
+  return {
+    round: index + 1,
+    category: round.category,
+    difficulty: round.difficulty,
+    wager,
+    typed: index === 4 ? `${round.question.answer}x` : round.question.answer,
+    prompt: round.question.prompt,
+    answer: round.question.answer,
+    correct: true,
+    fuzzy: index === 4,
+    delta: wager,
+    skipped: false,
+    timedOut: false,
+    funFact: round.question.funFact,
+  };
+});
+const reviewScore = reviewResults.reduce((sum, row) => sum + row.delta, 0);
+const reviewHits = reviewResults.filter((row) => row.correct).length;
+
+async function readAnswerReview(page) {
+  return page.evaluate(`
+    (() => {
+      const rows = [...document.querySelectorAll(".review-row")].map((row) => ({
+        round: row.dataset.round,
+        kind: row.classList.contains("hit") ? "hit" : row.classList.contains("miss") ? "miss" : "",
+        meta: row.querySelector(".review-meta")?.textContent.replace(/\\s+/g, " ").trim() || "",
+        prompt: row.querySelector(".review-prompt")?.textContent || "",
+        player: row.querySelector(".review-answer")?.textContent.replace(/\\s+/g, " ").trim() || "",
+        correct: row.querySelector(".review-correct")?.textContent.replace(/\\s+/g, " ").trim() || "",
+      }));
+      const stageBody = document.querySelector(".stage-body");
+      const stageStyle = stageBody ? getComputedStyle(stageBody) : null;
+      return {
+        phase: document.body.dataset.phase,
+        hint: document.getElementById("answers-hint")?.textContent || "",
+        rows,
+        canScroll: Boolean(stageBody && stageBody.scrollHeight > stageBody.clientHeight + 8),
+        overflowY: stageStyle?.overflowY || "",
+        shareHasReview: /YOUR ANSWERS|answer-review/.test(document.getElementById("share-btn")?.textContent || ""),
+      };
+    })()
+  `);
+}
+
+function reviewRowsMatch(view) {
+  if (!view || view.rows.length !== 8) return false;
+  return reviewResults.every((row, index) => {
+    const got = view.rows[index];
+    const player = row.skipped ? "Skipped" : row.timedOut ? "No answer" : row.typed;
+    return (
+      got.round === String(index + 1) &&
+      got.kind === (row.correct ? "hit" : "miss") &&
+      got.meta.includes(`ROUND ${index + 1}`) &&
+      got.meta.includes(row.category) &&
+      got.meta.includes(String(row.difficulty).toUpperCase()) &&
+      got.meta.includes(String(row.wager)) &&
+      got.prompt === row.prompt &&
+      got.player.includes(player) &&
+      got.correct.includes(row.answer)
+    );
+  });
+}
+
+try {
+  await withChrome(async (debugPort) => {
+    const page = await openPage(debugPort, reviewUrl, 20000);
+    await page.send("Emulation.setDeviceMetricsOverride", {
+      width: 390,
+      height: 844,
+      deviceScaleFactor: 2,
+      mobile: true,
+    });
+    await page.evaluate(`
+      (() => {
+        localStorage.clear();
+        localStorage.setItem("plutonium_ftue_seen_v1", "1");
+        localStorage.setItem("make-it-to-pluto-v1", JSON.stringify({
+          dailyDate: ${JSON.stringify(reviewDate)},
+          dailyStarted: true,
+          dailyProgress: null,
+          dailyResult: {
+            date: ${JSON.stringify(reviewDate)},
+            score: ${reviewScore},
+            hits: ${reviewHits},
+            results: ${JSON.stringify(reviewResults)},
+            mode: "daily",
+            ramp: ${JSON.stringify(reviewBoard.ramp)},
+            weekday: ${JSON.stringify(reviewBoard.weekday)},
+          },
+        }));
+      })()
+    `);
+    await page.send("Page.reload", { ignoreCache: true });
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    const first = await readAnswerReview(page);
+    assert(
+      "finished Journey Log restores an 8-row answer review with correct data",
+      first.phase === "results" && first.hint === "Your answers ↓" && first.canScroll && first.overflowY === "auto" && reviewRowsMatch(first),
+      JSON.stringify(first),
+    );
+    await page.send("Page.reload", { ignoreCache: true });
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    const refreshed = await readAnswerReview(page);
+    assert(
+      "refresh restore keeps the same 8-row answer review",
+      refreshed.phase === "results" && reviewRowsMatch(refreshed),
+      JSON.stringify(refreshed),
+    );
+
+    await page.evaluate(`localStorage.clear()`);
+    await page.send("Page.reload", { ignoreCache: true });
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    const played = await page.evaluate(`
+      (async () => {
+        const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+        localStorage.setItem("plutonium_ftue_seen_v1", "1");
+        document.getElementById("liftoff-btn")?.click();
+        const launchStart = Date.now();
+        while (document.body.dataset.phase !== "category" && Date.now() - launchStart < 5000) await wait(40);
+        document.getElementById("ftue-skip")?.click();
+        const chips = [10, 20, 30, 40, 50, 60, 70, 80];
+        for (let i = 0; i < 8; i += 1) {
+          const catStart = Date.now();
+          while (document.body.dataset.phase !== "category" && Date.now() - catStart < 5000) await wait(40);
+          document.querySelector('.fuel[data-value="' + chips[i] + '"]')?.click();
+          const qStart = Date.now();
+          while (document.body.dataset.phase !== "question" && Date.now() - qStart < 6000) await wait(40);
+          if (i === 1) document.getElementById("skip-btn")?.click();
+          else {
+            const input = document.getElementById("answer-input");
+            if (input) input.value = "definitely wrong " + i;
+            document.getElementById("answer-form")?.requestSubmit();
+          }
+          const nextStart = Date.now();
+          while (document.body.dataset.phase !== "feedback" && document.body.dataset.phase !== "results" && Date.now() - nextStart < 8000) {
+            const cont = document.getElementById("ascent-continue");
+            if (cont && !cont.classList.contains("hidden") && !cont.disabled) cont.click();
+            await wait(40);
+          }
+          if (document.body.dataset.phase === "feedback") document.getElementById("next-btn")?.click();
+        }
+        const endStart = Date.now();
+        while (!document.querySelector(".review-row") && Date.now() - endStart < 6000) await wait(40);
+        const store = JSON.parse(localStorage.getItem("make-it-to-pluto-v1") || "{}");
+        return {
+          phase: document.body.dataset.phase,
+          rows: document.querySelectorAll(".review-row").length,
+          stored: store.dailyResult?.results?.map((row) => ({ typed: row.typed, prompt: row.prompt, skipped: row.skipped })) || [],
+        };
+      })()
+    `);
+    const afterPlay = await readAnswerReview(page);
+    assert(
+      "a full run renders 8 review rows and saves typed answers plus prompts",
+      played.phase === "results" &&
+        played.rows === 8 &&
+        afterPlay.rows.length === 8 &&
+        played.stored.length === 8 &&
+        played.stored.every((row) => row.prompt && row.typed) &&
+        played.stored[1].skipped === true &&
+        afterPlay.rows[1].player.includes("Skipped") &&
+        afterPlay.rows[0].player.includes("definitely wrong 0"),
+      JSON.stringify({ played, afterPlay }),
+    );
+    await page.close();
+  });
+} catch (error) {
+  assert("Journey Log answer review completes", false, error.message);
+} finally {
+  reviewServer.close();
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);
