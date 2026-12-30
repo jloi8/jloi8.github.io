@@ -1,5 +1,5 @@
-import { matchAnswer } from "./matcher.js?v=20261226a";
-import { scoreRound } from "./board.js?v=20261226a";
+import { matchAnswer } from "./matcher.js?v=20261229c";
+import { scoreRound } from "./board.js?v=20261229c";
 
 export function typedAnswer(raw) {
   return String(raw || "").trim();

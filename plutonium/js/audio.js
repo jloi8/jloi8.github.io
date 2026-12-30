@@ -11,7 +11,11 @@ let needsRecovery = false;
 let timeAtHide = -1;
 let hiddenAtMs = 0;
 let lastGestureMs = 0;
+let audioBound = false;
+let lastRecoverAt = 0;
+let pageHidden = false;
 const wavCache = new Map();
+const htmlPool = new Map();
 
 function readMuted() {
   try {
@@ -328,15 +332,28 @@ function ensureHtmlUnlock() {
   return htmlUnlock;
 }
 
+function htmlPlayer(url) {
+  let el = htmlPool.get(url);
+  if (el) return el;
+  el = new Audio(url);
+  el.playsInline = true;
+  el.setAttribute("playsinline", "true");
+  el.setAttribute("webkit-playsinline", "true");
+  el.preload = "auto";
+  htmlPool.set(url, el);
+  return el;
+}
+
 function playHtml(url, volume = 1) {
-  if (muted) return false;
+  if (muted || pageHidden) return false;
   try {
-    const el = new Audio(url);
-    el.playsInline = true;
-    el.setAttribute("playsinline", "true");
-    el.setAttribute("webkit-playsinline", "true");
-    el.preload = "auto";
+    const el = htmlPlayer(url);
     el.volume = Math.max(0, Math.min(1, volume));
+    try {
+      el.currentTime = 0;
+    } catch {
+      // Some WebKit builds reject currentTime before metadata lands.
+    }
     const play = el.play();
     if (play && typeof play.catch === "function") {
       play.catch(() => {
@@ -354,6 +371,21 @@ function playHtml(url, volume = 1) {
     // HTML audio fallback is best-effort.
     return false;
   }
+}
+
+function pauseHtmlPlayers() {
+  try {
+    htmlUnlock?.pause?.();
+  } catch {
+    // Unlock element pause is best-effort.
+  }
+  htmlPool.forEach((el) => {
+    try {
+      el.pause();
+    } catch {
+      // Pooled fallback players are best-effort.
+    }
+  });
 }
 
 function resetHtmlUnlock() {
@@ -465,6 +497,7 @@ function contextNeedsRebuild(ac) {
 
 function resumeOnReturn() {
   setPlaybackSession();
+  pageHidden = false;
   if (!unlocked || !ctx) return ctx;
   if (ctx.state === "closed" || ctx.state === "interrupted") {
     needsRecovery = true;
@@ -479,7 +512,7 @@ function resumeOnReturn() {
 
 function recoverFromGesture() {
   setPlaybackSession();
-  resetHtmlUnlock();
+  pageHidden = false;
   unlockHtmlAudio();
   if (ctx && contextNeedsRebuild(ctx)) destroyContext();
   const ac = ensureContext();
@@ -581,8 +614,26 @@ function output() {
   return { ac, dest: master };
 }
 
+function releaseWhenEnded(source, nodes = []) {
+  if (!source) return;
+  source.onended = () => {
+    try {
+      source.disconnect();
+    } catch {
+      // Node may already be disconnected.
+    }
+    nodes.forEach((node) => {
+      try {
+        node?.disconnect?.();
+      } catch {
+        // Extra nodes are released with the source.
+      }
+    });
+  };
+}
+
 function withAudio(webPlay, htmlFallback) {
-  if (muted) return;
+  if (muted || pageHidden) return;
   recoverAudio();
   const out = output();
   if (!out) {
@@ -648,11 +699,41 @@ export function audioDebugState() {
   };
 }
 
+export function pauseAudio() {
+  pageHidden = true;
+  markNeedsRecovery();
+  pauseHtmlPlayers();
+  try {
+    if (ctx && ctx.state === "running" && typeof ctx.suspend === "function") {
+      const suspended = ctx.suspend();
+      if (suspended && typeof suspended.catch === "function") suspended.catch(() => {});
+    }
+  } catch {
+    // Suspending a locked iOS context is best-effort.
+  }
+}
+
+export function resumeAudio() {
+  pageHidden = false;
+  resumeOnReturn();
+}
+
 export function initAudio() {
+  if (audioBound) return;
+  audioBound = true;
   muted = readMuted();
   setPlaybackSession();
   const unlock = () => {
     lastGestureMs = Date.now();
+    if (
+      Date.now() - lastRecoverAt < 40
+      && ctx
+      && ctx.state === "running"
+      && !needsRecovery
+    ) {
+      return;
+    }
+    lastRecoverAt = Date.now();
     recoverFromGesture();
   };
   const opts = { capture: true, passive: true };
@@ -663,18 +744,19 @@ export function initAudio() {
   window.addEventListener("click", unlock, opts);
   window.addEventListener("keydown", unlock, opts);
   const hide = () => {
-    markNeedsRecovery();
+    pauseAudio();
   };
   const show = () => {
-    needsRecovery = true;
-    resumeOnReturn();
+    resumeAudio();
   };
   document.addEventListener("visibilitychange", () => {
     if (document.hidden || document.visibilityState === "hidden") hide();
     else show();
   });
   window.addEventListener("pagehide", hide);
-  window.addEventListener("blur", hide);
+  window.addEventListener("blur", () => {
+    markNeedsRecovery();
+  });
   window.addEventListener("pageshow", show);
   window.addEventListener("focus", show);
 }
@@ -697,6 +779,7 @@ function tone({ freq, type = "sine", dur = 0.12, peak = 0.08, attack = 0.005, sl
     osc.frequency.setValueAtTime(freq, now);
     if (slide) osc.frequency.exponentialRampToValueAtTime(Math.max(40, freq + slide), now + dur);
     osc.connect(gain);
+    releaseWhenEnded(osc, [gain]);
     osc.start(now);
     osc.stop(now + dur + 0.03);
   });
@@ -742,6 +825,7 @@ export function hardwareClick() {
       click.frequency.setValueAtTime(1760, now);
       const clickGain = envGain(ac, dest, now, 0.16, 0.001, 0.028);
       click.connect(clickGain);
+      releaseWhenEnded(click, [clickGain]);
       click.start(now);
       click.stop(now + 0.04);
 
@@ -751,6 +835,7 @@ export function hardwareClick() {
       body.frequency.exponentialRampToValueAtTime(180, now + 0.04);
       const bodyGain = envGain(ac, dest, now, 0.18, 0.001, 0.045);
       body.connect(bodyGain);
+      releaseWhenEnded(body, [bodyGain]);
       body.start(now);
       body.stop(now + 0.06);
 
@@ -762,6 +847,7 @@ export function hardwareClick() {
       const noiseGain = envGain(ac, dest, now, 0.14, 0.001, 0.024);
       src.connect(filter);
       filter.connect(noiseGain);
+      releaseWhenEnded(src, [filter, noiseGain]);
       src.start(now);
     },
     () => playHtml(clickWav(), 0.95),
@@ -781,6 +867,7 @@ export function soundOnChime() {
         osc.frequency.setValueAtTime(freq, start);
         const gain = envGain(ac, dest, start, 0.32, 0.008, 0.18);
         osc.connect(gain);
+        releaseWhenEnded(osc, [gain]);
         osc.start(start);
         osc.stop(start + 0.22);
       });
@@ -805,6 +892,7 @@ export function reelTick() {
       click.frequency.setValueAtTime(2140, now);
       const clickGain = envGain(ac, dest, now, 0.11, 0.001, 0.018);
       click.connect(clickGain);
+      releaseWhenEnded(click, [clickGain]);
       click.start(now);
       click.stop(now + 0.03);
 
@@ -813,6 +901,7 @@ export function reelTick() {
       body.frequency.setValueAtTime(980, now);
       const bodyGain = envGain(ac, dest, now, 0.08, 0.001, 0.022);
       body.connect(bodyGain);
+      releaseWhenEnded(body, [bodyGain]);
       body.start(now);
       body.stop(now + 0.03);
 
@@ -824,6 +913,7 @@ export function reelTick() {
       const noiseGain = envGain(ac, dest, now, 0.1, 0.001, 0.016);
       src.connect(filter);
       filter.connect(noiseGain);
+      releaseWhenEnded(src, [filter, noiseGain]);
       src.start(now);
     },
     () => playHtml(tickerWav(), 0.9),
@@ -1005,6 +1095,7 @@ function scheduleChipNote(ac, dest, { freq, type, start, dur, peak, attack = 0.0
   osc.frequency.setValueAtTime(freq, start);
   const gain = envGain(ac, dest, start, peak, attack, dur);
   osc.connect(gain);
+  releaseWhenEnded(osc, [gain]);
   osc.start(start);
   osc.stop(start + dur + 0.04);
 }
@@ -1022,6 +1113,7 @@ export function playSuccess() {
         osc.frequency.setValueAtTime(freq, start);
         const gain = envGain(ac, dest, start, 0.16, 0.004, 0.12);
         osc.connect(gain);
+        releaseWhenEnded(osc, [gain]);
         osc.start(start);
         osc.stop(start + 0.14);
       });
@@ -1090,6 +1182,7 @@ export function playFailure() {
         osc.frequency.exponentialRampToValueAtTime(Math.max(80, freq * 0.92), start + 0.16);
         const gain = envGain(ac, dest, start, 0.18, 0.006, 0.16);
         osc.connect(gain);
+        releaseWhenEnded(osc, [gain]);
         osc.start(start);
         osc.stop(start + 0.18);
       });

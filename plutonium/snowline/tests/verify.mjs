@@ -536,7 +536,7 @@ const plutoniumDailyStore = memoryStorage({
 });
 assert("studio reads plutonium dailyResult and parlay daily keys", studioFooterGames("2026-12-25", plutoniumDailyStore).filter((game) => game.done).length === 2);
 
-assert("html cache-busts css and js", html.includes("app.css?v=20261225f") && html.includes("app.js?v=20261225f"));
+assert("html cache-busts css and js", html.includes("app.css?v=20261225f") && html.includes("app.js?v=20261229c"));
 assert("html is branded SNOWLINE", html.includes("<title>SNOWLINE") && html.includes("https://plutonium.day/snowline"));
 assert(
   "html has OG and twitter tags",

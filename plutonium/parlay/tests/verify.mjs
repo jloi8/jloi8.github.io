@@ -291,7 +291,7 @@ assert("bust share URL carries the busted leg", shareBust.includes("https://plut
 assert("share card is 9:16", SHARE_CARD_WIDTH === 1080 && SHARE_CARD_HEIGHT === 1920);
 assert("share card footer has no puzzle number", SHARE_CARD_FOOTER === "plutonium.day/parlay");
 
-assert("index uses cache-bust query", htmlSource.includes("app.css?v=20261225f") && htmlSource.includes("app.js?v=20261225f"));
+assert("index uses cache-bust query", htmlSource.includes("app.css?v=20261225f") && htmlSource.includes("app.js?v=20261229c"));
 assert("OG tags point at plutonium.day/parlay", htmlSource.includes("https://plutonium.day/parlay") && htmlSource.includes("og-image.png"));
 assert("Twitter card tags are present", htmlSource.includes("twitter:card") && htmlSource.includes("summary_large_image"));
 assert("viewport uses dvh-friendly mobile meta", htmlSource.includes("viewport-fit=cover"));

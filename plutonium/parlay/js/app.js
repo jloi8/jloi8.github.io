@@ -69,7 +69,7 @@ import {
   sfxSuspense,
   toggleMute,
   unlockAudio,
-} from "./audio.js";
+} from "./audio.js?v=20261229c";
 
 const DAILY_KEY = "parlay_daily_v1";
 const FTUE_KEY = "parlay_ftue_v1";

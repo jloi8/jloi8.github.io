@@ -291,9 +291,12 @@ assert("July is outside Santa hat season", !isSantaHatSeason(new Date("2026-07-0
 assert("hat=1 overrides the calendar and forces the hat on", shouldWearSantaHat(new Date("2026-07-04T16:00:00.000Z"), "?hat=1") && santaHatOverride("?hat=1") === true);
 assert("hat=0 overrides the calendar and forces the hat off", !shouldWearSantaHat(new Date("2026-12-24T17:00:00.000Z"), "?hat=0") && santaHatOverride("hat=0") === false);
 assert("Santa hat helper uses New York calendar dates", /timeZone: "America\/New_York"/.test(boardSource) && /export function isSantaHatSeason/.test(boardSource) && /month === "12"/.test(boardSource));
-assert("index.html cache-busts CSS and JS", /href="\.\/css\/app\.css\?v=20261226a"/.test(htmlSource) && /src="\.\/js\/app\.js\?v=20261226a"/.test(htmlSource));
-assert("app.js cache-busts the updated board module", /from "\.\/board\.js\?v=20261226a"/.test(appSource));
-assert("app.js cache-busts the updated audio module", /from "\.\/audio\.js\?v=20261226a"/.test(appSource));
+assert("index.html cache-busts CSS and JS", /href="\.\/css\/app\.css\?v=20261229c"/.test(htmlSource) && /src="\.\/js\/app\.js\?v=20261229c"/.test(htmlSource));
+assert("app.js cache-busts the updated board module", /from "\.\/board\.js\?v=20261229c"/.test(appSource));
+assert("app.js cache-busts the updated audio module", /from "\.\/audio\.js\?v=20261229c"/.test(appSource));
+assert("question timer pauses in the background and resumes from wall-clock remaining", /function pauseGameplay/.test(appSource) && /function resumeGameplay/.test(appSource) && /function resumeQuestionTimer/.test(appSource) && /state\.deadline - Date\.now\(\)/.test(appSource) && /pagehide", pauseGameplay/.test(appSource) && /pageshow", resumeGameplay/.test(appSource));
+assert("audio playback suspends while the page is hidden and reuses one HTML fallback player", /export function pauseAudio/.test(audioSource) && /export function resumeAudio/.test(audioSource) && /htmlPool/.test(audioSource) && /if \(audioBound\) return;/.test(audioSource));
+assert("locked radar is not rebuilt on every viewport tick", /alreadyLocked/.test(appSource) && /children\.length === 1/.test(appSource));
 assert("launchpad and portrait astronauts can wear the Santa hat", /astroSantaHatMarkup/.test(launchpadSource) && /astroSantaHatMarkup/.test(planetsSource) && /santa-hat/.test(launchpadSource));
 assert("Santa hat is a slouchy brim with a side pom-pom", /#ef4444/.test(launchpadSource) && /#f8fafc/.test(launchpadSource) && /ASTRO_SANTA_HAT_BRIM_ROW/.test(launchpadSource) && /KWWWWWWWWWWK/.test(launchpadSource) && /KRRRRRDDDK/.test(launchpadSource) && /KWWWWK/.test(launchpadSource));
 assert("rocket sprites never wear a Santa hat", !/rocketSantaHatMarkup/.test(launchpadSource) && !/rocketSantaHatMarkup/.test(planetsSource) && !/drawRocketSantaHat/.test(shareCardSource) && !/ROCKET_SANTA_HAT_ROWS/.test(launchpadSource));
@@ -5414,6 +5417,150 @@ try {
   assert("Before & After help browser flow completes", false, error.message);
 } finally {
   baHelpServer.close();
+}
+
+console.log("\n== Background hide/show loop teardown ==");
+const hideServer = await startStaticServer();
+const { port: hidePort } = hideServer.address();
+const hideUrl = `http://127.0.0.1:${hidePort}/plutonium/`;
+try {
+  await withChrome(async (debugPort) => {
+    const page = await openPage(debugPort, hideUrl, 20000);
+    await page.send("Emulation.setDeviceMetricsOverride", {
+      width: 390,
+      height: 844,
+      deviceScaleFactor: 3,
+      mobile: true,
+    });
+    await page.evaluate(`
+      (() => {
+        localStorage.clear();
+        localStorage.setItem("plutonium_ftue_seen_v1", "1");
+        window.__loops = { rafLive: 0, intervalsLive: 0, listeners: 0 };
+        const liveRaf = new Set();
+        const origRaf = window.requestAnimationFrame.bind(window);
+        const origCaf = window.cancelAnimationFrame.bind(window);
+        window.requestAnimationFrame = (cb) => {
+          const id = origRaf((t) => { liveRaf.delete(id); window.__loops.rafLive = liveRaf.size; cb(t); window.__loops.rafLive = liveRaf.size; });
+          liveRaf.add(id);
+          window.__loops.rafLive = liveRaf.size;
+          return id;
+        };
+        window.cancelAnimationFrame = (id) => { liveRaf.delete(id); window.__loops.rafLive = liveRaf.size; return origCaf(id); };
+        const liveInt = new Set();
+        const origSI = window.setInterval.bind(window);
+        const origCI = window.clearInterval.bind(window);
+        window.setInterval = (fn, ms, ...rest) => { const id = origSI(fn, ms, ...rest); liveInt.add(id); window.__loops.intervalsLive = liveInt.size; return id; };
+        window.clearInterval = (id) => { liveInt.delete(id); window.__loops.intervalsLive = liveInt.size; return origCI(id); };
+        const origAdd = EventTarget.prototype.addEventListener;
+        EventTarget.prototype.addEventListener = function(type, listener, options) {
+          window.__loops.listeners += 1;
+          return origAdd.call(this, type, listener, options);
+        };
+      })()
+    `);
+    await page.evaluate(`
+      (async () => {
+        const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+        document.getElementById("liftoff-btn")?.click();
+        const start = Date.now();
+        while (document.body.dataset.phase !== "category" && Date.now() - start < 5000) await wait(40);
+        document.querySelector('.fuel[data-value="40"]')?.click();
+        const q = Date.now();
+        while (document.body.dataset.phase !== "question" && Date.now() - q < 8000) await wait(40);
+      })()
+    `);
+    const before = await page.evaluate(`({
+      phase: document.body.dataset.phase,
+      timer: document.getElementById("timer")?.textContent || "",
+      rafLive: window.__loops.rafLive,
+      intervalsLive: window.__loops.intervalsLive,
+      listeners: window.__loops.listeners,
+    })`);
+    assert("hide/show probe starts on the active question", before.phase === "question" && /s$/.test(before.timer), JSON.stringify(before));
+
+    const hidden = await page.evaluate(`
+      (() => {
+        Object.defineProperty(document, "hidden", { configurable: true, get: () => true });
+        Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" });
+        document.dispatchEvent(new Event("visibilitychange"));
+        window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true }));
+        return {
+          hiddenClass: document.body.classList.contains("page-hidden"),
+          rafLive: window.__loops.rafLive,
+          timer: document.getElementById("timer")?.textContent || "",
+        };
+      })()
+    `);
+    await new Promise((resolve) => setTimeout(resolve, 120));
+    const hiddenLater = await page.evaluate(`({ rafLive: window.__loops.rafLive, timer: document.getElementById("timer")?.textContent || "" })`);
+    assert("backgrounding pauses the question animation loop", hidden.hiddenClass && hiddenLater.rafLive === 0, JSON.stringify({ hidden, hiddenLater }));
+
+    await page.evaluate(`
+      (() => {
+        Object.defineProperty(document, "hidden", { configurable: true, get: () => false });
+        Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "visible" });
+        document.dispatchEvent(new Event("visibilitychange"));
+        window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
+        window.dispatchEvent(new Event("focus"));
+      })()
+    `);
+    await new Promise((resolve) => setTimeout(resolve, 80));
+    const resumed = await page.evaluate(`({
+      phase: document.body.dataset.phase,
+      timer: document.getElementById("timer")?.textContent || "",
+      rafLive: window.__loops.rafLive,
+      hiddenClass: document.body.classList.contains("page-hidden"),
+    })`);
+    assert("returning to the page resumes exactly one question timer loop", resumed.phase === "question" && !resumed.hiddenClass && resumed.rafLive === 1 && /s$/.test(resumed.timer), JSON.stringify(resumed));
+
+    for (let i = 0; i < 10; i += 1) {
+      await page.evaluate(`
+        (() => {
+          Object.defineProperty(document, "hidden", { configurable: true, get: () => true });
+          Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" });
+          document.dispatchEvent(new Event("visibilitychange"));
+          window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true }));
+          window.dispatchEvent(new Event("blur"));
+        })()
+      `);
+      await page.evaluate(`
+        (() => {
+          Object.defineProperty(document, "hidden", { configurable: true, get: () => false });
+          Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "visible" });
+          document.dispatchEvent(new Event("visibilitychange"));
+          window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
+          window.dispatchEvent(new Event("focus"));
+          window.visualViewport?.dispatchEvent(new Event("resize"));
+        })()
+      `);
+    }
+    await new Promise((resolve) => setTimeout(resolve, 80));
+    const after = await page.evaluate(`({
+      phase: document.body.dataset.phase,
+      timer: document.getElementById("timer")?.textContent || "",
+      rafLive: window.__loops.rafLive,
+      intervalsLive: window.__loops.intervalsLive,
+      listeners: window.__loops.listeners,
+    })`);
+    const beforeSeconds = Number(String(before.timer).replace("s", ""));
+    const afterSeconds = Number(String(after.timer).replace("s", ""));
+    assert(
+      "ten hide/show cycles keep one timer loop and do not stack listeners or intervals",
+      after.phase === "question" && after.rafLive === 1 && after.intervalsLive === 0 && after.listeners === before.listeners,
+      JSON.stringify({ before, after }),
+    );
+    assert(
+      "question timer keeps counting down from wall-clock time across hide/show",
+      afterSeconds > 0 && afterSeconds <= beforeSeconds,
+      JSON.stringify({ before, after, beforeSeconds, afterSeconds }),
+    );
+    await page.close();
+  });
+} catch (error) {
+  assert("background hide/show loop teardown completes", false, error.message);
+} finally {
+  hideServer.close();
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

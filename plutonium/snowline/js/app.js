@@ -865,6 +865,8 @@ function startSnow() {
   });
 }
 
+const snowLoops = [];
+
 function paintSnow(canvas, count, sizeFn) {
   if (!canvas) return;
   const ctx = canvas.getContext("2d");
@@ -874,12 +876,17 @@ function paintSnow(canvas, count, sizeFn) {
     s: Math.random() * 2 + 1,
     v: Math.random() * 0.4 + 0.2,
   }));
+  const loop = { raf: 0 };
   function resize() {
     const size = sizeFn();
     canvas.width = size.width;
     canvas.height = size.height;
   }
   function tick() {
+    if (document.hidden || document.visibilityState === "hidden") {
+      loop.raf = 0;
+      return;
+    }
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.fillStyle = "#f7fcff";
     flakes.forEach((flake) => {
@@ -889,11 +896,28 @@ function paintSnow(canvas, count, sizeFn) {
       if (flake.x > 1) flake.x = 0;
       ctx.fillRect(Math.round(flake.x * canvas.width), Math.round(flake.y * canvas.height), flake.s, flake.s);
     });
-    requestAnimationFrame(tick);
+    loop.raf = requestAnimationFrame(tick);
   }
+  loop.start = () => {
+    if (loop.raf || document.hidden || document.visibilityState === "hidden") return;
+    loop.raf = requestAnimationFrame(tick);
+  };
+  loop.stop = () => {
+    if (loop.raf) cancelAnimationFrame(loop.raf);
+    loop.raf = 0;
+  };
+  snowLoops.push(loop);
   resize();
   window.addEventListener("resize", resize);
-  tick();
+  loop.start();
+}
+
+function pauseSnow() {
+  snowLoops.forEach((loop) => loop.stop());
+}
+
+function resumeSnow() {
+  snowLoops.forEach((loop) => loop.start());
 }
 
 async function applyShot() {
@@ -1001,6 +1025,12 @@ function bindChrome() {
     window.visualViewport.addEventListener("resize", updateViewport);
     window.visualViewport.addEventListener("scroll", updateViewport);
   }
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden || document.visibilityState === "hidden") pauseSnow();
+    else resumeSnow();
+  });
+  window.addEventListener("pagehide", pauseSnow);
+  window.addEventListener("pageshow", resumeSnow);
 }
 
 window.Snowline = {
