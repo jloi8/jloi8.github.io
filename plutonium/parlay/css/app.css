@@ -1107,6 +1107,12 @@ body[data-phase="launch"] .top-actions {
   body[data-phase="launch"] #app { padding-top: calc(18px + var(--safe-top)); }
 }
 
+body.page-hidden .door-left,
+body.page-hidden .door-right,
+body.page-hidden .daily-rank.celebrate .daily-rank-headline {
+  animation-play-state: paused;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .prop-card.flipping { animation: none; }
   .bet-btn.is-suspense { animation: none; }

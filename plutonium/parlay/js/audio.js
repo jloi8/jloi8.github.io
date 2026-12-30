@@ -109,6 +109,9 @@ function tone({ freq, duration, type = "square", gain = 0.18, slide = 0, delay =
   amp.gain.exponentialRampToValueAtTime(0.0001, t0 + duration);
   osc.connect(amp);
   amp.connect(master);
+  osc.onended = () => {
+    try { osc.disconnect(); amp.disconnect(); } catch { /* already released */ }
+  };
   osc.start(t0);
   osc.stop(t0 + duration + 0.02);
 }

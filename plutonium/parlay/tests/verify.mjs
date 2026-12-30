@@ -291,7 +291,7 @@ assert("bust share URL carries the busted leg", shareBust.includes("https://plut
 assert("share card is 9:16", SHARE_CARD_WIDTH === 1080 && SHARE_CARD_HEIGHT === 1920);
 assert("share card footer has no puzzle number", SHARE_CARD_FOOTER === "plutonium.day/parlay");
 
-assert("index uses cache-bust query", htmlSource.includes("app.css?v=20261225f") && htmlSource.includes("app.js?v=20261229c"));
+assert("index uses cache-bust query", htmlSource.includes("app.css?v=20261230a") && htmlSource.includes("app.js?v=20261230a"));
 assert("OG tags point at plutonium.day/parlay", htmlSource.includes("https://plutonium.day/parlay") && htmlSource.includes("og-image.png"));
 assert("Twitter card tags are present", htmlSource.includes("twitter:card") && htmlSource.includes("summary_large_image"));
 assert("viewport uses dvh-friendly mobile meta", htmlSource.includes("viewport-fit=cover"));
@@ -839,7 +839,7 @@ try {
       banner: document.getElementById("challenge-banner")?.textContent || "",
       errors: window.PARLAY ? 0 : 1
     })`);
-    assert("headless splash loads with uppercase date and no challenge banner", splashState?.date === "FRIDAY, DEC 25" && !splashState?.banner && splash.errors.length === 0, JSON.stringify({ splashState, errors: splash.errors }));
+    assert("headless splash loads with uppercase date and no challenge banner", splashState?.date === formatNyDate(nyToday()) && !splashState?.banner && splash.errors.length === 0, JSON.stringify({ splashState, errors: splash.errors }));
     splash.close();
 
     const cash = await openPage(port, `http://127.0.0.1:${staticPort}/parlay/?vs=1800&skipftue=1`);

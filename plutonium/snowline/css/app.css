@@ -1125,6 +1125,13 @@ body.keyboard-up .actions { margin-top: 0; }
   .clue-text { font-size: 0.86rem; }
 }
 
+body.page-hidden .starfield::before,
+body.page-hidden .starfield::after,
+body.page-hidden .snow-sparkle i,
+body.page-hidden .cassette.playing {
+  animation-play-state: paused;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .shake, .mountain .skier-wrap, .snow-sparkle i, .snow-puff i, .snow-spray i, .daily-rank, .daily-rank.ready, .daily-rank-bar b, .daily-rank-marker, .starfield::before, .starfield::after {
     animation: none;
