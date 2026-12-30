@@ -1,4 +1,4 @@
-import { nyDateParts, nyToday } from "./board.js?v=20261229c";
+import { nyDateParts, nyToday } from "./board.js?v=20261229d";
 
 export const STREAK_STORE_KEY = "plutonium_streak_v1";
 

@@ -1,4 +1,4 @@
-import { shouldWearSantaHat } from "./board.js?v=20261229c";
+import { shouldWearSantaHat } from "./board.js?v=20261229d";
 
 const OUTLINE = "#0e0929";
 

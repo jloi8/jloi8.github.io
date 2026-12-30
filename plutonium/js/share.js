@@ -1,4 +1,4 @@
-import { PLANETS } from "./board.js?v=20261229c";
+import { PLANETS } from "./board.js?v=20261229d";
 
 export const SHARE_HIT = "🟩";
 export const SHARE_MISS = "🟥";

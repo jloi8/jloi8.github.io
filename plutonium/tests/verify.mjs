@@ -292,9 +292,9 @@ assert("July is outside Santa hat season", !isSantaHatSeason(new Date("2026-07-0
 assert("hat=1 overrides the calendar and forces the hat on", shouldWearSantaHat(new Date("2026-07-04T16:00:00.000Z"), "?hat=1") && santaHatOverride("?hat=1") === true);
 assert("hat=0 overrides the calendar and forces the hat off", !shouldWearSantaHat(new Date("2026-12-24T17:00:00.000Z"), "?hat=0") && santaHatOverride("hat=0") === false);
 assert("Santa hat helper uses New York calendar dates", /timeZone: "America\/New_York"/.test(boardSource) && /export function isSantaHatSeason/.test(boardSource) && /month === "12"/.test(boardSource));
-assert("index.html cache-busts CSS and JS", /href="\.\/css\/app\.css\?v=20261229c"/.test(htmlSource) && /src="\.\/js\/app\.js\?v=20261229c"/.test(htmlSource));
-assert("app.js cache-busts the updated board module", /from "\.\/board\.js\?v=20261229c"/.test(appSource));
-assert("app.js cache-busts the updated audio module", /from "\.\/audio\.js\?v=20261229c"/.test(appSource));
+assert("index.html cache-busts CSS and JS", /href="\.\/css\/app\.css\?v=20261229d"/.test(htmlSource) && /src="\.\/js\/app\.js\?v=20261229d"/.test(htmlSource));
+assert("app.js cache-busts the updated board module", /from "\.\/board\.js\?v=20261229d"/.test(appSource));
+assert("app.js cache-busts the updated audio module", /from "\.\/audio\.js\?v=20261229d"/.test(appSource));
 assert("question timer pauses in the background and resumes from wall-clock remaining", /function pauseGameplay/.test(appSource) && /function resumeGameplay/.test(appSource) && /function resumeQuestionTimer/.test(appSource) && /state\.deadline - Date\.now\(\)/.test(appSource) && /pagehide", pauseGameplay/.test(appSource) && /pageshow", resumeGameplay/.test(appSource));
 assert("audio playback suspends while the page is hidden and reuses one HTML fallback player", /export function pauseAudio/.test(audioSource) && /export function resumeAudio/.test(audioSource) && /htmlPool/.test(audioSource) && /if \(audioBound\) return;/.test(audioSource));
 assert("locked radar is not rebuilt on every viewport tick", /alreadyLocked/.test(appSource) && /children\.length === 1/.test(appSource));
@@ -1026,6 +1026,7 @@ assert("finale hides the run score and approaching HUD", /body\[data-phase="resu
 assert("Journey Log card spaces sections across the viewport", /\.flight-log \{[\s\S]*display:\s*flex/.test(cssSource) && /\.flight-log \{[\s\S]*flex-direction:\s*column/.test(cssSource) && /\.flight-log \{[\s\S]*justify-content:\s*space-between/.test(cssSource) && /body\[data-phase="results"\] #app \{[\s\S]*height:\s*var\(--vv-height/.test(cssSource) && /clamp\(/.test(cssSource));
 assert("flight log shows a portrait, rank, and journey strip", /flightPortrait/.test(appSource) && /rank-title/.test(appSource) && /class="journey"/.test(appSource) && /Orbital Stargazer/.test(boardSource));
 assert("Journey Log squares show wager numbers with green hits and coral misses", /row\.correct \? "hit" : "miss"/.test(appSource) && /\$\{wager\}<\/i>/.test(appSource) && /\.leg\.hit \{ background: #52e396/.test(cssSource) && /\.leg\.miss \{ background: #ff6b5a/.test(cssSource) && !/\.leg\.hit\.easy/.test(cssSource) && !/\.leg\.hit\.medium/.test(cssSource) && !/\.leg\.hit\.hard/.test(cssSource) && !/\.leg\.hit::after/.test(cssSource));
+assert("Journey Log answer review stores prompts and stays out of shares", /prompt: round\.question\.prompt/.test(appSource) && /answerReviewMarkup/.test(appSource) && /YOUR ANSWERS/.test(appSource) && /Your answers ↓/.test(appSource) && /Skipped/.test(appSource) && /No answer/.test(appSource) && /\.review-row\.hit \{ border-color: #52e396/.test(cssSource) && /\.review-row\.miss \{ border-color: #ff6b5a/.test(cssSource) && /body\[data-phase="results"\] \.stage-body \{[\s\S]*overflow-y:\s*auto/.test(cssSource) && !/prompt/.test(shareSource) && !/answer-review/.test(shareSource) && !/answer-review/.test(shareCardSource));
 assert("finale rank title sits without the blue kicker eyebrow", !/rank-kicker/.test(appSource) && !/rank-kicker/.test(cssSource) && !/Red dust trail/.test(appSource));
 assert("finale portrait pulls the astronaut and planet closer", /viewBox="0 0 148 80"/.test(planetsSource) && /transform="translate\(28 26\)"/.test(planetsSource) && /class="portrait-astro"/.test(planetsSource) && /planetArt\(planet, 96, 42, true\)/.test(planetsSource));
 assert("finale astronaut floats around the planet", /@keyframes portrait-float/.test(cssSource) && /\.portrait-astro[\s\S]*animation:\s*portrait-float/.test(cssSource) && /translate\(4px, -5px\) rotate\(4deg\)/.test(cssSource));
@@ -5620,6 +5621,261 @@ try {
   assert("background hide/show loop teardown completes", false, error.message);
 } finally {
   hideServer.close();
+}
+
+console.log("\n== Journey Log answer review ==");
+const reviewShareProbe = buildShareText({
+  number: "#1",
+  score: 40,
+  rankTitle: "Mars Trailblazer",
+  results: [
+    {
+      wager: 40,
+      correct: true,
+      typed: "secret typed answer",
+      prompt: "Secret spoiler prompt?",
+      answer: "Secret correct answer",
+    },
+  ],
+});
+assert(
+  "share text stays free of answer-review spoilers",
+  !/secret typed answer/i.test(reviewShareProbe) &&
+    !/Secret spoiler prompt/.test(reviewShareProbe) &&
+    !/Secret correct answer/.test(reviewShareProbe) &&
+    !/YOUR ANSWERS/.test(reviewShareProbe) &&
+    !/Skipped/.test(reviewShareProbe),
+  reviewShareProbe,
+);
+
+const reviewServer = await startStaticServer();
+const { port: reviewPort } = reviewServer.address();
+const reviewUrl = `http://127.0.0.1:${reviewPort}/plutonium/`;
+const reviewDate = nyToday();
+const reviewBoard = buildBoard({ date: reviewDate, bank: QUESTIONS });
+const reviewResults = reviewBoard.rounds.map((round, index) => {
+  const wager = [10, 20, 30, 40, 50, 60, 70, 80][index];
+  if (index === 1) {
+    return {
+      round: index + 1,
+      category: round.category,
+      difficulty: round.difficulty,
+      wager,
+      typed: "(skipped)",
+      prompt: round.question.prompt,
+      answer: round.question.answer,
+      correct: false,
+      fuzzy: false,
+      delta: 0,
+      skipped: true,
+      timedOut: false,
+      funFact: round.question.funFact,
+    };
+  }
+  if (index === 2) {
+    return {
+      round: index + 1,
+      category: round.category,
+      difficulty: round.difficulty,
+      wager,
+      typed: "(timeout)",
+      prompt: round.question.prompt,
+      answer: round.question.answer,
+      correct: false,
+      fuzzy: false,
+      delta: 0,
+      skipped: false,
+      timedOut: true,
+      funFact: round.question.funFact,
+    };
+  }
+  if (index === 3) {
+    return {
+      round: index + 1,
+      category: round.category,
+      difficulty: round.difficulty,
+      wager,
+      typed: "wrong guess",
+      prompt: round.question.prompt,
+      answer: round.question.answer,
+      correct: false,
+      fuzzy: false,
+      delta: 0,
+      skipped: false,
+      timedOut: false,
+      funFact: round.question.funFact,
+    };
+  }
+  return {
+    round: index + 1,
+    category: round.category,
+    difficulty: round.difficulty,
+    wager,
+    typed: index === 4 ? `${round.question.answer}x` : round.question.answer,
+    prompt: round.question.prompt,
+    answer: round.question.answer,
+    correct: true,
+    fuzzy: index === 4,
+    delta: wager,
+    skipped: false,
+    timedOut: false,
+    funFact: round.question.funFact,
+  };
+});
+const reviewScore = reviewResults.reduce((sum, row) => sum + row.delta, 0);
+const reviewHits = reviewResults.filter((row) => row.correct).length;
+
+async function readAnswerReview(page) {
+  return page.evaluate(`
+    (() => {
+      const rows = [...document.querySelectorAll(".review-row")].map((row) => ({
+        round: row.dataset.round,
+        kind: row.classList.contains("hit") ? "hit" : row.classList.contains("miss") ? "miss" : "",
+        meta: row.querySelector(".review-meta")?.textContent.replace(/\\s+/g, " ").trim() || "",
+        prompt: row.querySelector(".review-prompt")?.textContent || "",
+        player: row.querySelector(".review-answer")?.textContent.replace(/\\s+/g, " ").trim() || "",
+        correct: row.querySelector(".review-correct")?.textContent.replace(/\\s+/g, " ").trim() || "",
+      }));
+      const stageBody = document.querySelector(".stage-body");
+      const stageStyle = stageBody ? getComputedStyle(stageBody) : null;
+      return {
+        phase: document.body.dataset.phase,
+        hint: document.getElementById("answers-hint")?.textContent || "",
+        rows,
+        canScroll: Boolean(stageBody && stageBody.scrollHeight > stageBody.clientHeight + 8),
+        overflowY: stageStyle?.overflowY || "",
+        shareHasReview: /YOUR ANSWERS|answer-review/.test(document.getElementById("share-btn")?.textContent || ""),
+      };
+    })()
+  `);
+}
+
+function reviewRowsMatch(view) {
+  if (!view || view.rows.length !== 8) return false;
+  return reviewResults.every((row, index) => {
+    const got = view.rows[index];
+    const player = row.skipped ? "Skipped" : row.timedOut ? "No answer" : row.typed;
+    return (
+      got.round === String(index + 1) &&
+      got.kind === (row.correct ? "hit" : "miss") &&
+      got.meta.includes(`ROUND ${index + 1}`) &&
+      got.meta.includes(row.category) &&
+      got.meta.includes(String(row.difficulty).toUpperCase()) &&
+      got.meta.includes(String(row.wager)) &&
+      got.prompt === row.prompt &&
+      got.player.includes(player) &&
+      got.correct.includes(row.answer)
+    );
+  });
+}
+
+try {
+  await withChrome(async (debugPort) => {
+    const page = await openPage(debugPort, reviewUrl, 20000);
+    await page.send("Emulation.setDeviceMetricsOverride", {
+      width: 390,
+      height: 844,
+      deviceScaleFactor: 2,
+      mobile: true,
+    });
+    await page.evaluate(`
+      (() => {
+        localStorage.clear();
+        localStorage.setItem("plutonium_ftue_seen_v1", "1");
+        localStorage.setItem("make-it-to-pluto-v1", JSON.stringify({
+          dailyDate: ${JSON.stringify(reviewDate)},
+          dailyStarted: true,
+          dailyProgress: null,
+          dailyResult: {
+            date: ${JSON.stringify(reviewDate)},
+            score: ${reviewScore},
+            hits: ${reviewHits},
+            results: ${JSON.stringify(reviewResults)},
+            mode: "daily",
+            ramp: ${JSON.stringify(reviewBoard.ramp)},
+            weekday: ${JSON.stringify(reviewBoard.weekday)},
+          },
+        }));
+      })()
+    `);
+    await page.send("Page.reload", { ignoreCache: true });
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    const first = await readAnswerReview(page);
+    assert(
+      "finished Journey Log restores an 8-row answer review with correct data",
+      first.phase === "results" && first.hint === "Your answers ↓" && first.canScroll && first.overflowY === "auto" && reviewRowsMatch(first),
+      JSON.stringify(first),
+    );
+    await page.send("Page.reload", { ignoreCache: true });
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    const refreshed = await readAnswerReview(page);
+    assert(
+      "refresh restore keeps the same 8-row answer review",
+      refreshed.phase === "results" && reviewRowsMatch(refreshed),
+      JSON.stringify(refreshed),
+    );
+
+    await page.evaluate(`localStorage.clear()`);
+    await page.send("Page.reload", { ignoreCache: true });
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    const played = await page.evaluate(`
+      (async () => {
+        const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+        localStorage.setItem("plutonium_ftue_seen_v1", "1");
+        document.getElementById("liftoff-btn")?.click();
+        const launchStart = Date.now();
+        while (document.body.dataset.phase !== "category" && Date.now() - launchStart < 5000) await wait(40);
+        document.getElementById("ftue-skip")?.click();
+        const chips = [10, 20, 30, 40, 50, 60, 70, 80];
+        for (let i = 0; i < 8; i += 1) {
+          const catStart = Date.now();
+          while (document.body.dataset.phase !== "category" && Date.now() - catStart < 5000) await wait(40);
+          document.querySelector('.fuel[data-value="' + chips[i] + '"]')?.click();
+          const qStart = Date.now();
+          while (document.body.dataset.phase !== "question" && Date.now() - qStart < 6000) await wait(40);
+          if (i === 1) document.getElementById("skip-btn")?.click();
+          else {
+            const input = document.getElementById("answer-input");
+            if (input) input.value = "definitely wrong " + i;
+            document.getElementById("answer-form")?.requestSubmit();
+          }
+          const nextStart = Date.now();
+          while (document.body.dataset.phase !== "feedback" && document.body.dataset.phase !== "results" && Date.now() - nextStart < 8000) {
+            const cont = document.getElementById("ascent-continue");
+            if (cont && !cont.classList.contains("hidden") && !cont.disabled) cont.click();
+            await wait(40);
+          }
+          if (document.body.dataset.phase === "feedback") document.getElementById("next-btn")?.click();
+        }
+        const endStart = Date.now();
+        while (!document.querySelector(".review-row") && Date.now() - endStart < 6000) await wait(40);
+        const store = JSON.parse(localStorage.getItem("make-it-to-pluto-v1") || "{}");
+        return {
+          phase: document.body.dataset.phase,
+          rows: document.querySelectorAll(".review-row").length,
+          stored: store.dailyResult?.results?.map((row) => ({ typed: row.typed, prompt: row.prompt, skipped: row.skipped })) || [],
+        };
+      })()
+    `);
+    const afterPlay = await readAnswerReview(page);
+    assert(
+      "a full run renders 8 review rows and saves typed answers plus prompts",
+      played.phase === "results" &&
+        played.rows === 8 &&
+        afterPlay.rows.length === 8 &&
+        played.stored.length === 8 &&
+        played.stored.every((row) => row.prompt && row.typed) &&
+        played.stored[1].skipped === true &&
+        afterPlay.rows[1].player.includes("Skipped") &&
+        afterPlay.rows[0].player.includes("definitely wrong 0"),
+      JSON.stringify({ played, afterPlay }),
+    );
+    await page.close();
+  });
+} catch (error) {
+  assert("Journey Log answer review completes", false, error.message);
+} finally {
+  reviewServer.close();
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

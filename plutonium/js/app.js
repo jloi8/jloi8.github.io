@@ -1,7 +1,7 @@
-import { QUESTIONS } from "./questions.js?v=20261229c";
-import { resolveAnswer, timeoutAnswer } from "./grade.js?v=20261229c";
-import { buildShareText } from "./share.js?v=20261229c";
-import { downloadShareCard, renderShareCardBlob, shareJourneyCard } from "./share-card.js?v=20261229c";
+import { QUESTIONS } from "./questions.js?v=20261229d";
+import { resolveAnswer, timeoutAnswer } from "./grade.js?v=20261229d";
+import { buildShareText } from "./share.js?v=20261229d";
+import { downloadShareCard, renderShareCardBlob, shareJourneyCard } from "./share-card.js?v=20261229d";
 import {
   betterThanPercent,
   groupBucketsByPlanet,
@@ -9,14 +9,14 @@ import {
   percentileHeadline,
   PLANET_TIERS,
   playerTierIndex,
-} from "./api.js?v=20261229c";
+} from "./api.js?v=20261229d";
 import {
   formatCountdown,
   msUntilNextNyMidnight,
   readStreak,
   recordDailyCompletion,
   streakLine,
-} from "./streak.js?v=20261229c";
+} from "./streak.js?v=20261229d";
 import {
   CHIPS,
   DEEP_SPACE_SCORE,
@@ -33,11 +33,11 @@ import {
   puzzleNumber,
   questionLimitMs,
   remainingAfter,
-} from "./board.js?v=20261229c";
-import { radarMarkup, signalDot, SIGNALS } from "./icons.js?v=20261229c";
-import { ascentRocketMarkup, launchpadSceneMarkup, launchRocketMarkup, liftoffFxMarkup } from "./launchpad.js?v=20261229c";
-import { applyFlightProgress, ascentPlanetMarkup, flightPortrait, solarSystemMarkup } from "./planets.js?v=20261229c";
-import { ascentDetailsMarkup, ascentStarfieldMarkup, spacePalette } from "./ascent-sky.js?v=20261229c";
+} from "./board.js?v=20261229d";
+import { radarMarkup, signalDot, SIGNALS } from "./icons.js?v=20261229d";
+import { ascentRocketMarkup, launchpadSceneMarkup, launchRocketMarkup, liftoffFxMarkup } from "./launchpad.js?v=20261229d";
+import { applyFlightProgress, ascentPlanetMarkup, flightPortrait, solarSystemMarkup } from "./planets.js?v=20261229d";
+import { ascentDetailsMarkup, ascentStarfieldMarkup, spacePalette } from "./ascent-sky.js?v=20261229d";
 import {
   chipSlam,
   hardwareClick,
@@ -57,7 +57,7 @@ import {
   thrusterDuration,
   timerTick,
   unlockAudio,
-} from "./audio.js?v=20261229c";
+} from "./audio.js?v=20261229d";
 import {
   hapticChip,
   hapticLiftoff,
@@ -66,7 +66,7 @@ import {
   hapticTick,
   hapticWin,
   initHaptics,
-} from "./haptics.js?v=20261229c";
+} from "./haptics.js?v=20261229d";
 
 const STORAGE_KEY = "make-it-to-pluto-v1";
 const FTUE_KEY = "plutonium_ftue_seen_v1";
@@ -1460,6 +1460,7 @@ async function submitAnswer(raw, skipped, timedOut = false) {
     difficulty: round.difficulty,
     wager: state.selectedChip,
     typed: graded.recorded,
+    prompt: round.question.prompt,
     answer: round.question.answer,
     correct: graded.correct,
     fuzzy: graded.fuzzy,
@@ -1741,6 +1742,8 @@ async function renderResults() {
       <button class="text-btn" id="again-btn" type="button">Practice another journey</button>
       ${studioFooterHtml(nyToday())}
     </section>
+    <button class="answers-hint" id="answers-hint" type="button">Your answers ↓</button>
+    ${answerReviewMarkup()}
   `);
   setPhase("results");
   document.getElementById("share-btn").addEventListener("click", shareResult);
@@ -1748,11 +1751,56 @@ async function renderResults() {
   document.getElementById("again-btn").addEventListener("click", () => {
     els.practiceSheet.classList.remove("hidden");
   });
+  document.getElementById("answers-hint")?.addEventListener("click", () => {
+    document.getElementById("answer-review")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  });
   els.tray.innerHTML = "";
   renderHeader();
   playFinaleFlight(state.score);
   startJourneyCountdown();
   revealDailyPercentile();
+}
+
+function reviewPrompt(row, index) {
+  if (row?.prompt) return row.prompt;
+  const round = state.board?.rounds?.[index];
+  if (round?.question?.prompt && (!row?.category || round.category === row.category)) {
+    return round.question.prompt;
+  }
+  return "";
+}
+
+function reviewPlayerAnswer(row) {
+  const typed = String(row?.typed || "").trim();
+  if (row?.skipped || typed === "(skipped)") return "Skipped";
+  if (row?.timedOut || typed === "(timeout)" || !typed) return "No answer";
+  return typed;
+}
+
+function answerReviewMarkup() {
+  const rows = Array.from({ length: 8 }, (_, index) => {
+    const row = state.results[index] || {};
+    const hit = Boolean(row.correct);
+    const difficulty = String(row.difficulty || "").toUpperCase();
+    const wager = Math.max(10, Math.min(80, Number(row.wager) || 10));
+    return `
+      <article class="review-row ${hit ? "hit" : "miss"}" data-round="${index + 1}">
+        <header class="review-head">
+          <span class="review-mark" aria-hidden="true">${hit ? "✓" : "×"}</span>
+          <p class="review-meta">ROUND ${index + 1} · ${escapeHtml(row.category || "")} · ${escapeHtml(difficulty)} · ${wager}</p>
+        </header>
+        <p class="review-prompt">${escapeHtml(reviewPrompt(row, index))}</p>
+        <p class="review-answer"><span>YOU</span> ${escapeHtml(reviewPlayerAnswer(row))}</p>
+        <p class="review-correct"><span>ANSWER</span> ${escapeHtml(row.answer || "")}</p>
+      </article>
+    `;
+  }).join("");
+  return `
+    <section class="answer-review" id="answer-review" aria-label="Your answers">
+      <p class="eyebrow">YOUR ANSWERS</p>
+      ${rows}
+    </section>
+  `;
 }
 
 function shareNumber() {
@@ -2099,12 +2147,7 @@ function restoreFinished(saved) {
   state.displayScore = saved.score;
   state.hits = saved.hits;
   state.results = saved.results;
-  state.board = {
-    ramp: saved.ramp,
-    weekday: saved.weekday,
-    rounds: saved.results,
-    difficulties: saved.results.map((r) => r.difficulty),
-  };
+  state.board = buildBoard({ date: state.date, bank: QUESTIONS });
   state.roundIndex = 7;
   state.spunCount = 8;
   state.solarLitScore = null;
