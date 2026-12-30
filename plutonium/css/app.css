@@ -1112,7 +1112,7 @@ body[data-phase="liftoff"] .eyebrow {
   justify-content: space-between;
   flex: 0 0 auto;
   min-height: 100%;
-  height: auto;
+  height: 100%;
   gap: clamp(6px, 1.35dvh, 16px);
   padding: 0;
 }
