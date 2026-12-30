@@ -69,7 +69,7 @@ import {
   sfxSuspense,
   toggleMute,
   unlockAudio,
-} from "./audio.js";
+} from "./audio.js?v=20261230a";
 
 const DAILY_KEY = "parlay_daily_v1";
 const FTUE_KEY = "parlay_ftue_v1";
@@ -522,13 +522,30 @@ function renderResults() {
 
 function startCountdown() {
   clearInterval(state.countdownTimer);
+  state.countdownTimer = 0;
   if (state.mode !== "daily") return;
+  if (document.hidden || document.visibilityState === "hidden") return;
   const tick = () => {
     const node = document.getElementById("countdown");
     if (node) node.textContent = nextParlayLabel();
   };
   tick();
   state.countdownTimer = setInterval(tick, 1000);
+}
+
+function pauseBackgroundWork() {
+  document.body.classList.add("page-hidden");
+  clearInterval(state.countdownTimer);
+  state.countdownTimer = 0;
+  if (state.percentileAnim) {
+    cancelAnimationFrame(state.percentileAnim);
+    state.percentileAnim = 0;
+  }
+}
+
+function resumeBackgroundWork() {
+  document.body.classList.remove("page-hidden");
+  if (state.run?.phase === "results" || document.body.dataset.phase === "results") startCountdown();
 }
 
 function prefersReducedMotion() {
@@ -911,6 +928,12 @@ function bind() {
     window.visualViewport.addEventListener("resize", updateViewport);
     window.visualViewport.addEventListener("scroll", updateViewport);
   }
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden || document.visibilityState === "hidden") pauseBackgroundWork();
+    else resumeBackgroundWork();
+  });
+  window.addEventListener("pagehide", pauseBackgroundWork);
+  window.addEventListener("pageshow", resumeBackgroundWork);
 }
 
 function boot() {

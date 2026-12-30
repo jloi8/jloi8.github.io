@@ -1,7 +1,7 @@
-import { QUESTIONS } from "./questions.js?v=20261226a";
-import { resolveAnswer, timeoutAnswer } from "./grade.js?v=20261226a";
-import { buildShareText } from "./share.js?v=20261226a";
-import { downloadShareCard, renderShareCardBlob, shareJourneyCard } from "./share-card.js?v=20261226a";
+import { QUESTIONS } from "./questions.js?v=20261229c";
+import { resolveAnswer, timeoutAnswer } from "./grade.js?v=20261229c";
+import { buildShareText } from "./share.js?v=20261229c";
+import { downloadShareCard, renderShareCardBlob, shareJourneyCard } from "./share-card.js?v=20261229c";
 import {
   betterThanPercent,
   groupBucketsByPlanet,
@@ -9,14 +9,14 @@ import {
   percentileHeadline,
   PLANET_TIERS,
   playerTierIndex,
-} from "./api.js?v=20261226a";
+} from "./api.js?v=20261229c";
 import {
   formatCountdown,
   msUntilNextNyMidnight,
   readStreak,
   recordDailyCompletion,
   streakLine,
-} from "./streak.js?v=20261226a";
+} from "./streak.js?v=20261229c";
 import {
   CHIPS,
   DEEP_SPACE_SCORE,
@@ -33,21 +33,23 @@ import {
   puzzleNumber,
   questionLimitMs,
   remainingAfter,
-} from "./board.js?v=20261226a";
-import { radarMarkup, signalDot, SIGNALS } from "./icons.js?v=20261226a";
-import { ascentRocketMarkup, launchpadSceneMarkup, launchRocketMarkup, liftoffFxMarkup } from "./launchpad.js?v=20261226a";
-import { applyFlightProgress, ascentPlanetMarkup, flightPortrait, solarSystemMarkup } from "./planets.js?v=20261226a";
-import { ascentDetailsMarkup, ascentStarfieldMarkup, spacePalette } from "./ascent-sky.js?v=20261226a";
+} from "./board.js?v=20261229c";
+import { radarMarkup, signalDot, SIGNALS } from "./icons.js?v=20261229c";
+import { ascentRocketMarkup, launchpadSceneMarkup, launchRocketMarkup, liftoffFxMarkup } from "./launchpad.js?v=20261229c";
+import { applyFlightProgress, ascentPlanetMarkup, flightPortrait, solarSystemMarkup } from "./planets.js?v=20261229c";
+import { ascentDetailsMarkup, ascentStarfieldMarkup, spacePalette } from "./ascent-sky.js?v=20261229c";
 import {
   chipSlam,
   hardwareClick,
   initAudio,
   isMuted,
+  pauseAudio,
   playFailure,
   playFanfare,
   playSuccess,
   reelLock,
   reelTick,
+  resumeAudio,
   rocketLiftoff,
   rocketThruster,
   setMuted,
@@ -55,7 +57,7 @@ import {
   thrusterDuration,
   timerTick,
   unlockAudio,
-} from "./audio.js?v=20261226a";
+} from "./audio.js?v=20261229c";
 import {
   hapticChip,
   hapticLiftoff,
@@ -64,7 +66,7 @@ import {
   hapticTick,
   hapticWin,
   initHaptics,
-} from "./haptics.js?v=20261226a";
+} from "./haptics.js?v=20261229c";
 
 const STORAGE_KEY = "make-it-to-pluto-v1";
 const FTUE_KEY = "plutonium_ftue_seen_v1";
@@ -196,6 +198,15 @@ const state = {
   percentileAnim: null,
   percentileToken: 0,
   countdownTimer: null,
+  finalePaused: false,
+  pageHidden: false,
+  timerPaused: false,
+  questionDeadlineAt: 0,
+  confettiRaf: 0,
+  viewportRaf: 0,
+  keyboardFollowGen: 0,
+  ascentPaused: null,
+  spinPaused: null,
 };
 
 function isPlainObject(value) {
@@ -319,7 +330,7 @@ function questionRemainingMs() {
   if (state.phase !== "question" && state.phase !== "spinning") {
     return Math.max(0, Number(state.questionLimitMs) || 0);
   }
-  if (state.deadline) return Math.max(0, state.deadline - performance.now());
+  if (state.deadline) return Math.max(0, state.deadline - Date.now());
   if (state.questionStartedAt && state.questionLimitMs) {
     return Math.max(0, state.questionLimitMs - (Date.now() - state.questionStartedAt));
   }
@@ -367,7 +378,7 @@ function persistDailyProgress() {
       questionStartedAt: state.questionStartedAt || 0,
       questionLimitMs: state.questionLimitMs || 0,
       questionRemainingMs: remaining,
-      questionDeadlineAt: remaining > 0 ? Date.now() + remaining : 0,
+      questionDeadlineAt: remaining > 0 ? (state.questionDeadlineAt || Date.now() + remaining) : 0,
     },
   });
 }
@@ -618,17 +629,31 @@ function runAscentTween(duration, onFrame) {
       resolve(ok);
     };
     state.ascentFrameResolve = finish;
+    let elapsed = 0;
+    let last = start;
     const step = (now) => {
       if (state.ascentAborted) {
         state.ascentAnim = null;
+        state.ascentPaused = null;
         finish(false);
         return;
       }
-      const t = duration <= 0 ? 1 : Math.min(1, (now - start) / duration);
+      if (state.pageHidden) {
+        state.ascentAnim = null;
+        state.ascentPaused = () => {
+          last = performance.now();
+          state.ascentAnim = requestAnimationFrame(step);
+        };
+        return;
+      }
+      elapsed += Math.max(0, now - last);
+      last = now;
+      const t = duration <= 0 ? 1 : Math.min(1, elapsed / duration);
       onFrame(t);
       if (t < 1) state.ascentAnim = requestAnimationFrame(step);
       else {
         state.ascentAnim = null;
+        state.ascentPaused = null;
         finish(true);
       }
     };
@@ -640,6 +665,7 @@ function stopAscent() {
   state.ascentAborted = true;
   if (state.ascentAnim) cancelAnimationFrame(state.ascentAnim);
   state.ascentAnim = null;
+  state.ascentPaused = null;
   const frameResolve = state.ascentFrameResolve;
   state.ascentFrameResolve = null;
   frameResolve?.(false);
@@ -1030,8 +1056,14 @@ function buildReelIdle() {
 }
 
 function lockReel(target) {
+  const face = els.reelStrip?.querySelector(".reel-symbol");
+  const alreadyLocked = state.lockedDifficulty === target
+    && els.reelStrip?.children.length === 1
+    && face?.classList.contains(target)
+    && els.reelWindow?.classList.contains("locked");
   state.lockedDifficulty = target;
   setReelLocked(true);
+  if (alreadyLocked) return;
   els.reelStrip.style.transition = "none";
   els.reelStrip.style.transform = "translateY(0px)";
   els.reelStrip.innerHTML = `<div class="reel-symbol ${target}">${radarMarkup(target)}</div>`;
@@ -1078,9 +1110,17 @@ function updateViewport() {
   document.body.classList.toggle("vv-tight", tightQuestion);
   setKeyboardMode((keyboardDelta || compactQuestion) && state.phase === "question");
   if (state.lockedDifficulty && !state.spinning) lockReel(state.lockedDifficulty);
-  placeLaunchRocket();
+  if (!els.launchpad?.classList.contains("hidden")) placeLaunchRocket();
   if (state.ftueActive) placeFtue();
-  placeBeforeAfterHelp();
+  if (document.getElementById("ba-help-btn")) placeBeforeAfterHelp();
+}
+
+function scheduleViewport() {
+  if (state.pageHidden || state.viewportRaf) return;
+  state.viewportRaf = requestAnimationFrame(() => {
+    state.viewportRaf = 0;
+    updateViewport();
+  });
 }
 
 function setStageHtml(html) {
@@ -1216,8 +1256,19 @@ async function spinReel() {
   let lastStep = -1;
 
   await new Promise((resolve) => {
+    let elapsed = 0;
+    let last = startTime;
     function frame(now) {
-      const t = Math.min(1, (now - startTime) / duration);
+      if (state.pageHidden) {
+        state.spinPaused = () => {
+          last = performance.now();
+          requestAnimationFrame(frame);
+        };
+        return;
+      }
+      elapsed += Math.max(0, now - last);
+      last = now;
+      const t = Math.min(1, elapsed / duration);
       const eased = 1 - (1 - t) ** 3;
       const y = end * eased;
       els.reelStrip.style.transform = `translateY(${-y}px)`;
@@ -1228,7 +1279,10 @@ async function spinReel() {
         lastStep = step;
       }
       if (t < 1) requestAnimationFrame(frame);
-      else resolve();
+      else {
+        state.spinPaused = null;
+        resolve();
+      }
     }
     requestAnimationFrame(frame);
   });
@@ -1303,27 +1357,42 @@ async function startQuestion(remainingMs, { keepStart = false } = {}) {
   renderTray(false);
 }
 
+function expireQuestionTimer() {
+  const timer = document.getElementById("timer");
+  if (timer) timer.textContent = "0s";
+  const input = document.getElementById("answer-input");
+  const typed = timeoutAnswer(input?.value);
+  if (typed) submitAnswer(typed, false, true);
+  else submitAnswer("", true, true);
+}
+
 function startTimer(remainingMs, limitMs) {
   stopTimer();
   const limit = Math.max(250, Number(limitMs) || state.questionLimitMs || activeLimit(state.lockedDifficulty));
   const leftMs = Math.max(0, Number(remainingMs) || 0);
   state.questionLimitMs = limit;
-  state.deadline = performance.now() + leftMs;
+  state.deadline = Date.now() + leftMs;
+  state.questionDeadlineAt = state.deadline;
   if (!state.questionStartedAt) state.questionStartedAt = Date.now() - (limit - leftMs);
   state.lastTimerSecond = null;
   state.lastTickBucket = null;
+  state.timerPaused = false;
+  const timer = document.getElementById("timer");
+  const bar = document.querySelector("#timer-bar i");
+  const barWrap = document.getElementById("timer-bar");
   const tick = () => {
-    const left = Math.max(0, state.deadline - performance.now());
-    const timer = document.getElementById("timer");
-    const bar = document.querySelector("#timer-bar i");
-    const barWrap = document.getElementById("timer-bar");
-    if (!timer) return;
+    if (state.pageHidden) {
+      state.timerId = null;
+      state.timerPaused = true;
+      return;
+    }
+    const left = Math.max(0, state.deadline - Date.now());
+    if (!timer || !timer.isConnected) {
+      stopTimer();
+      return;
+    }
     if (left <= 0) {
-      timer.textContent = "0s";
-      const input = document.getElementById("answer-input");
-      const typed = timeoutAnswer(input?.value);
-      if (typed) submitAnswer(typed, false, true);
-      else submitAnswer("", true, true);
+      expireQuestionTimer();
       return;
     }
     const seconds = Math.max(1, Math.ceil(left / 1000));
@@ -1342,12 +1411,27 @@ function startTimer(remainingMs, limitMs) {
     }
     state.timerId = requestAnimationFrame(tick);
   };
+  if (state.pageHidden) {
+    state.timerPaused = true;
+    return;
+  }
   state.timerId = requestAnimationFrame(tick);
 }
 
 function stopTimer() {
   if (state.timerId) cancelAnimationFrame(state.timerId);
   state.timerId = null;
+  state.timerPaused = false;
+}
+
+function resumeQuestionTimer() {
+  if (state.phase !== "question" || state.answerLocked || !state.deadline) return;
+  const left = Math.max(0, state.deadline - Date.now());
+  if (left <= 0) {
+    expireQuestionTimer();
+    return;
+  }
+  startTimer(left, state.questionLimitMs);
 }
 
 async function submitAnswer(raw, skipped, timedOut = false) {
@@ -1799,6 +1883,10 @@ function placeLaunchRocket() {
 function startRocketFollow() {
   stopRocketFollow();
   const tick = () => {
+    if (state.pageHidden) {
+      state.rocketFollowRaf = 0;
+      return;
+    }
     placeLaunchRocket();
     state.rocketFollowRaf = requestAnimationFrame(tick);
   };
@@ -2098,7 +2186,13 @@ function burstConfetti() {
     star: Math.random() > 0.55,
   }));
   let frames = 0;
+  if (state.confettiRaf) cancelAnimationFrame(state.confettiRaf);
   function draw() {
+    if (state.pageHidden) {
+      state.confettiRaf = 0;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      return;
+    }
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     bits.forEach((b) => {
       b.x += b.vx;
@@ -2117,8 +2211,11 @@ function burstConfetti() {
       }
     });
     frames += 1;
-    if (frames < 64) requestAnimationFrame(draw);
-    else ctx.clearRect(0, 0, canvas.width, canvas.height);
+    if (frames < 64) state.confettiRaf = requestAnimationFrame(draw);
+    else {
+      state.confettiRaf = 0;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+    }
   }
   draw();
 }
@@ -2393,25 +2490,34 @@ function bindChrome() {
   els.ftueSkip.addEventListener("click", endFtue);
   els.homeLogo.addEventListener("click", goHome);
   window.addEventListener("resize", () => {
-    updateViewport();
+    scheduleViewport();
     if (state.ftueActive) placeFtue();
   });
-  window.addEventListener("orientationchange", updateViewport);
+  window.addEventListener("orientationchange", scheduleViewport);
   window.addEventListener("pagehide", persistDailyProgress);
+  window.addEventListener("pagehide", pauseGameplay);
   window.addEventListener("beforeunload", persistDailyProgress);
+  window.addEventListener("pageshow", resumeGameplay);
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "hidden") persistDailyProgress();
+    if (document.visibilityState === "hidden") {
+      persistDailyProgress();
+      pauseGameplay();
+    } else {
+      resumeGameplay();
+    }
   });
   if (window.visualViewport) {
-    window.visualViewport.addEventListener("resize", updateViewport);
-    window.visualViewport.addEventListener("scroll", updateViewport);
+    window.visualViewport.addEventListener("resize", scheduleViewport);
+    window.visualViewport.addEventListener("scroll", scheduleViewport);
   }
   document.addEventListener("focusin", (event) => {
     if (event.target?.id === "answer-input") {
       updateViewport();
       window.scrollTo(0, 0);
+      const gen = (state.keyboardFollowGen += 1);
       let frames = 0;
       const followKeyboard = () => {
+        if (gen !== state.keyboardFollowGen || state.pageHidden) return;
         updateViewport();
         frames += 1;
         if (frames < 24) requestAnimationFrame(followKeyboard);
@@ -2423,6 +2529,70 @@ function bindChrome() {
     setTimeout(updateViewport, 40);
     window.scrollTo(0, 0);
   });
+}
+
+function pauseGameplay() {
+  if (state.pageHidden) return;
+  state.pageHidden = true;
+  document.body.classList.add("page-hidden");
+  pauseAudio();
+  if (state.timerId) {
+    cancelAnimationFrame(state.timerId);
+    state.timerId = null;
+    state.timerPaused = state.phase === "question";
+  }
+  if (state.ascentAnim) {
+    cancelAnimationFrame(state.ascentAnim);
+    state.ascentAnim = null;
+  }
+  if (state.finaleAnim) {
+    cancelAnimationFrame(state.finaleAnim);
+    state.finaleAnim = null;
+    state.finalePaused = true;
+  }
+  if (state.rocketFollowRaf) stopRocketFollow();
+  if (state.confettiRaf) {
+    cancelAnimationFrame(state.confettiRaf);
+    state.confettiRaf = 0;
+  }
+  if (state.viewportRaf) {
+    cancelAnimationFrame(state.viewportRaf);
+    state.viewportRaf = 0;
+  }
+  state.keyboardFollowGen += 1;
+}
+
+function resumeGameplay() {
+  const wasHidden = state.pageHidden;
+  state.pageHidden = false;
+  document.body.classList.remove("page-hidden");
+  resumeAudio();
+  if (!wasHidden && !state.timerPaused) {
+    updateViewport();
+    return;
+  }
+  if (state.timerPaused || (state.phase === "question" && !state.timerId && !state.answerLocked)) {
+    resumeQuestionTimer();
+  }
+  if (state.ascentPaused) {
+    const resume = state.ascentPaused;
+    state.ascentPaused = null;
+    resume();
+  }
+  if (state.spinPaused) {
+    const resume = state.spinPaused;
+    state.spinPaused = null;
+    resume();
+  }
+  if (state.finalePaused && state.phase === "results") {
+    state.finalePaused = false;
+    state.displayScore = state.score;
+    state.thrusting = false;
+    const svg = solarSvg();
+    if (svg) applyFlightProgress(svg, state.score, { thrusting: false });
+    setFinaleTicker(state.score);
+  }
+  updateViewport();
 }
 
 initHaptics();

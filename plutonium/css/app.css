@@ -2013,6 +2013,19 @@ body[data-phase="ascent"] .stage {
   to { opacity: 0; }
 }
 
+body.page-hidden .starfield::before,
+body.page-hidden .starfield::after,
+body.page-hidden .starfield .twinkle-plus,
+body.page-hidden .pixel-star,
+body.page-hidden .ascent-sparkle,
+body.page-hidden .ascent-detail,
+body.page-hidden .ascent.holding .ascent-sky,
+body.page-hidden .ms-spark,
+body.page-hidden .daily-rank.celebrate .daily-rank-headline,
+body.page-hidden .daily-rank-marker {
+  animation-play-state: paused;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .astronaut-bob, .portrait-astro, .ship.thrusting .ship-plume, .stage, .starfield::before, .starfield::after, .starfield .twinkle-plus, .pixel-star,
   .launch-rocket.ignited, .launch-rocket.ignited .launch-plume, .launch-rocket.taking-off,

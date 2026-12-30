@@ -155,6 +155,9 @@ function tone({ freq, dur, type = "square", gain = 0.08, slide = 0, delay = 0 })
   g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
   osc.connect(g);
   g.connect(master);
+  osc.onended = () => {
+    try { osc.disconnect(); g.disconnect(); } catch { /* already released */ }
+  };
   osc.start(t0);
   osc.stop(t0 + dur + 0.02);
 }
@@ -179,6 +182,9 @@ function noiseBurst({ dur = 0.12, gain = 0.05, delay = 0, hp = 800 }) {
   src.connect(filter);
   filter.connect(g);
   g.connect(master);
+  src.onended = () => {
+    try { src.disconnect(); filter.disconnect(); g.disconnect(); } catch { /* already released */ }
+  };
   src.start(t0);
 }
 

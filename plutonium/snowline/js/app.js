@@ -1,6 +1,6 @@
-import { SONG_BANK, songById } from "./songs.js?v=20261225f";
-import { AUTOCOMPLETE_CATALOG } from "./catalog.js?v=20261225f";
-import { autocompleteSongs } from "./matcher.js?v=20261225f";
+import { SONG_BANK, songById } from "./songs.js?v=20261230a";
+import { AUTOCOMPLETE_CATALOG } from "./catalog.js?v=20261230a";
+import { autocompleteSongs } from "./matcher.js?v=20261230a";
 import {
   CLUE_LABELS,
   FTUE_KEY,
@@ -23,7 +23,7 @@ import {
   statusLine,
   submitGuess,
   unlockedClues,
-} from "./game.js?v=20261225f";
+} from "./game.js?v=20261230a";
 import {
   formatCountdown,
   msUntilNextNyMidnight,
@@ -31,9 +31,9 @@ import {
   readStreak,
   recordDailyCompletion,
   streakLine,
-} from "./streak.js?v=20261225f";
-import { buildShareText, challengeBannerText, challengeVerdict, readChallengeScore } from "./share.js?v=20261225f";
-import { SHARE_CARD_FILENAME, canvasToBlob, renderShareCard } from "./share-card.js?v=20261225f";
+} from "./streak.js?v=20261230a";
+import { buildShareText, challengeBannerText, challengeVerdict, readChallengeScore } from "./share.js?v=20261230a";
+import { SHARE_CARD_FILENAME, canvasToBlob, renderShareCard } from "./share-card.js?v=20261230a";
 import {
   isMuted,
   setMuted,
@@ -46,10 +46,10 @@ import {
   sfxWipeout,
   toggleMute,
   unlockAudio,
-} from "./audio.js?v=20261225f";
-import { getCachedPreview, pausePreparedPreview, playPreparedPreview, prefetchPreview } from "./preview.js?v=20261225f";
-import { alpineDioramaSvg, skierSvg, slopeSceneSvg } from "./sprites.js?v=20261225f";
-import { recordSnowlineDailyCompletion, studioFooterHtml } from "./studio.js?v=20261225f";
+} from "./audio.js?v=20261230a";
+import { getCachedPreview, pausePreparedPreview, playPreparedPreview, prefetchPreview } from "./preview.js?v=20261230a";
+import { alpineDioramaSvg, skierSvg, slopeSceneSvg } from "./sprites.js?v=20261230a";
+import { recordSnowlineDailyCompletion, studioFooterHtml } from "./studio.js?v=20261230a";
 import {
   SCORE_BUCKETS,
   betterThanPercent,
@@ -58,7 +58,7 @@ import {
   percentileHeadline,
   playerBucketIndex,
   shareTopPercent,
-} from "./api.js?v=20261225f";
+} from "./api.js?v=20261230a";
 
 const params = new URLSearchParams(location.search);
 const forcedDate = /^\d{4}-\d{2}-\d{2}$/.test(params.get("date") || "") ? params.get("date") : null;
@@ -220,6 +220,7 @@ function renderLaunch() {
   if (els.launchDiorama) els.launchDiorama.innerHTML = alpineDioramaSvg();
   document.body.dataset.phase = "launch";
   persist();
+  resumeSnow();
 }
 
 function mountainHtml(ledge) {
@@ -557,7 +558,10 @@ function syncPlayButton() {
 
 function startWaveform() {
   clearInterval(waveTimer);
+  waveTimer = 0;
+  if (document.hidden || document.visibilityState === "hidden") return;
   waveTimer = setInterval(() => {
+    if (document.hidden || document.visibilityState === "hidden") return;
     const bars = document.querySelectorAll("#waveform i");
     if (!bars.length) return;
     bars.forEach((bar, i) => {
@@ -732,6 +736,8 @@ function renderResults() {
 
 function startCountdown() {
   clearInterval(countdownTimer);
+  countdownTimer = 0;
+  if (document.hidden || document.visibilityState === "hidden") return;
   const tick = () => {
     const node = document.getElementById("countdown");
     if (node) node.textContent = `NEXT LINE IN ${formatCountdown(msUntilNextNyMidnight())}`;
@@ -865,6 +871,8 @@ function startSnow() {
   });
 }
 
+const snowLoops = [];
+
 function paintSnow(canvas, count, sizeFn) {
   if (!canvas) return;
   const ctx = canvas.getContext("2d");
@@ -874,12 +882,21 @@ function paintSnow(canvas, count, sizeFn) {
     s: Math.random() * 2 + 1,
     v: Math.random() * 0.4 + 0.2,
   }));
+  const loop = { raf: 0 };
   function resize() {
     const size = sizeFn();
     canvas.width = size.width;
     canvas.height = size.height;
   }
   function tick() {
+    if (document.hidden || document.visibilityState === "hidden") {
+      loop.raf = 0;
+      return;
+    }
+    if (canvas === els.launchSnow && els.launchpad?.classList.contains("hidden")) {
+      loop.raf = 0;
+      return;
+    }
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.fillStyle = "#f7fcff";
     flakes.forEach((flake) => {
@@ -889,11 +906,28 @@ function paintSnow(canvas, count, sizeFn) {
       if (flake.x > 1) flake.x = 0;
       ctx.fillRect(Math.round(flake.x * canvas.width), Math.round(flake.y * canvas.height), flake.s, flake.s);
     });
-    requestAnimationFrame(tick);
+    loop.raf = requestAnimationFrame(tick);
   }
+  loop.start = () => {
+    if (loop.raf || document.hidden || document.visibilityState === "hidden") return;
+    loop.raf = requestAnimationFrame(tick);
+  };
+  loop.stop = () => {
+    if (loop.raf) cancelAnimationFrame(loop.raf);
+    loop.raf = 0;
+  };
+  snowLoops.push(loop);
   resize();
   window.addEventListener("resize", resize);
-  tick();
+  loop.start();
+}
+
+function pauseSnow() {
+  snowLoops.forEach((loop) => loop.stop());
+}
+
+function resumeSnow() {
+  snowLoops.forEach((loop) => loop.start());
 }
 
 async function applyShot() {
@@ -1001,6 +1035,37 @@ function bindChrome() {
     window.visualViewport.addEventListener("resize", updateViewport);
     window.visualViewport.addEventListener("scroll", updateViewport);
   }
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden || document.visibilityState === "hidden") pauseBackgroundWork();
+    else resumeBackgroundWork();
+  });
+  window.addEventListener("pagehide", pauseBackgroundWork);
+  window.addEventListener("pageshow", resumeBackgroundWork);
+}
+
+function pauseBackgroundWork() {
+  document.body.classList.add("page-hidden");
+  pauseSnow();
+  clearInterval(waveTimer);
+  waveTimer = 0;
+  clearInterval(countdownTimer);
+  countdownTimer = 0;
+  if (percentileAnim) {
+    cancelAnimationFrame(percentileAnim);
+    percentileAnim = 0;
+  }
+  if (previewPlaying) {
+    pausePreparedPreview(activePreview);
+    previewPlaying = false;
+    syncPlayButton();
+  }
+}
+
+function resumeBackgroundWork() {
+  document.body.classList.remove("page-hidden");
+  resumeSnow();
+  if (run.phase === "reveal") startWaveform();
+  if (run.phase === "results") startCountdown();
 }
 
 window.Snowline = {

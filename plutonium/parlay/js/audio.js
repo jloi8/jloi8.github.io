@@ -5,6 +5,7 @@ let master = null;
 let muted = readMuted();
 let unlocked = false;
 let htmlUnlock = null;
+let audioBound = false;
 
 function readMuted() {
   try {
@@ -108,6 +109,9 @@ function tone({ freq, duration, type = "square", gain = 0.18, slide = 0, delay =
   amp.gain.exponentialRampToValueAtTime(0.0001, t0 + duration);
   osc.connect(amp);
   amp.connect(master);
+  osc.onended = () => {
+    try { osc.disconnect(); amp.disconnect(); } catch { /* already released */ }
+  };
   osc.start(t0);
   osc.stop(t0 + duration + 0.02);
 }
@@ -154,7 +158,25 @@ export function sfxBust() {
   tone({ freq: 98, duration: 0.36, type: "square", gain: 0.16, delay: 0.26, slide: -30 });
 }
 
+export function pauseAudio() {
+  try {
+    htmlUnlock?.pause?.();
+  } catch {
+    // Unlock pause is best-effort.
+  }
+  try {
+    if (ctx && ctx.state === "running" && typeof ctx.suspend === "function") {
+      const suspended = ctx.suspend();
+      if (suspended && typeof suspended.catch === "function") suspended.catch(() => {});
+    }
+  } catch {
+    // Suspending is best-effort.
+  }
+}
+
 export function bindAudioUnlock() {
+  if (audioBound) return;
+  audioBound = true;
   const kick = () => {
     unlockAudio();
   };
@@ -162,7 +184,9 @@ export function bindAudioUnlock() {
     window.addEventListener(event, kick, { passive: true });
   });
   document.addEventListener("visibilitychange", () => {
-    if (document.visibilityState === "visible") unlockAudio();
+    if (document.visibilityState === "hidden") pauseAudio();
+    else unlockAudio();
   });
+  window.addEventListener("pagehide", pauseAudio);
   window.addEventListener("pageshow", () => unlockAudio());
 }
