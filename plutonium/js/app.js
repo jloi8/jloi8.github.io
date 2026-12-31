@@ -1,7 +1,7 @@
-import { QUESTIONS } from "./questions.js?v=20261229d";
-import { resolveAnswer, timeoutAnswer } from "./grade.js?v=20261229d";
-import { buildShareText } from "./share.js?v=20261229d";
-import { downloadShareCard, renderShareCardBlob, shareJourneyCard } from "./share-card.js?v=20261229d";
+import { QUESTIONS } from "./questions.js?v=20261231a";
+import { resolveAnswer, timeoutAnswer } from "./grade.js?v=20261231a";
+import { buildShareText } from "./share.js?v=20261231a";
+import { downloadShareCard, renderShareCardBlob, shareJourneyCard } from "./share-card.js?v=20261231a";
 import {
   betterThanPercent,
   groupBucketsByPlanet,
@@ -9,14 +9,14 @@ import {
   percentileHeadline,
   PLANET_TIERS,
   playerTierIndex,
-} from "./api.js?v=20261229d";
+} from "./api.js?v=20261231a";
 import {
   formatCountdown,
   msUntilNextNyMidnight,
   readStreak,
   recordDailyCompletion,
   streakLine,
-} from "./streak.js?v=20261229d";
+} from "./streak.js?v=20261231a";
 import {
   CHIPS,
   DEEP_SPACE_SCORE,
@@ -33,11 +33,11 @@ import {
   puzzleNumber,
   questionLimitMs,
   remainingAfter,
-} from "./board.js?v=20261229d";
-import { radarMarkup, signalDot, SIGNALS } from "./icons.js?v=20261229d";
-import { ascentRocketMarkup, launchpadSceneMarkup, launchRocketMarkup, liftoffFxMarkup } from "./launchpad.js?v=20261229d";
-import { applyFlightProgress, ascentPlanetMarkup, flightPortrait, solarSystemMarkup } from "./planets.js?v=20261229d";
-import { ascentDetailsMarkup, ascentStarfieldMarkup, spacePalette } from "./ascent-sky.js?v=20261229d";
+} from "./board.js?v=20261231a";
+import { radarMarkup, SIGNALS } from "./icons.js?v=20261231a";
+import { ascentRocketMarkup, launchpadSceneMarkup, launchRocketMarkup, liftoffFxMarkup } from "./launchpad.js?v=20261231a";
+import { applyFlightProgress, ascentPlanetMarkup, flightPortrait, solarSystemMarkup } from "./planets.js?v=20261231a";
+import { ascentDetailsMarkup, ascentStarfieldMarkup, spacePalette } from "./ascent-sky.js?v=20261231a";
 import {
   chipSlam,
   hardwareClick,
@@ -57,7 +57,7 @@ import {
   thrusterDuration,
   timerTick,
   unlockAudio,
-} from "./audio.js?v=20261229d";
+} from "./audio.js?v=20261231a";
 import {
   hapticChip,
   hapticLiftoff,
@@ -66,7 +66,7 @@ import {
   hapticTick,
   hapticWin,
   initHaptics,
-} from "./haptics.js?v=20261229d";
+} from "./haptics.js?v=20261231a";
 
 const STORAGE_KEY = "make-it-to-pluto-v1";
 const FTUE_KEY = "plutonium_ftue_seen_v1";
@@ -99,13 +99,12 @@ const FTUE_STEPS = [
   {
     target: "#radar",
     title: "Radar Bar",
-    body: "Your wager spins the radar — Easy (25s) or Medium (30s) every day, plus Hard (35s) from Wednesday through Sunday — and launches the question.",
+    body: "The idle radar shows how many Easy, Medium, and Hard questions remain. Your wager spins it to reveal this round — Easy (25s) or Medium (30s) every day, plus Hard (35s) from Wednesday through Sunday — and launches the question.",
   },
 ];
 
 const els = {
   dayLabel: document.getElementById("day-label"),
-  counts: document.getElementById("counts"),
   reelWindow: document.getElementById("reel-window"),
   reelStrip: document.getElementById("reel-strip"),
   roundLabel: document.getElementById("round-label"),
@@ -373,7 +372,7 @@ function persistDailyProgress() {
       hits: state.hits,
       results: state.results,
       spunCount: state.spunCount,
-      lockedDifficulty: state.lockedDifficulty || round?.difficulty || null,
+      lockedDifficulty: persistablePhase() === "category" ? null : (state.lockedDifficulty || round?.difficulty || null),
       questionId: round?.question?.id || round?.questionId || null,
       questionStartedAt: state.questionStartedAt || 0,
       questionLimitMs: state.questionLimitMs || 0,
@@ -394,6 +393,7 @@ function setPhase(phase) {
 }
 
 function remainingCounts() {
+  if (!state.board?.difficulties) return { easy: 0, medium: 0, hard: 0 };
   return remainingAfter(state.board, state.spunCount);
 }
 
@@ -401,13 +401,13 @@ function weekdayName(index) {
   return ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][index];
 }
 
-function renderCounts() {
-  const left = remainingCounts();
-  els.counts.innerHTML = `
-    <span>${signalDot("easy")} ${left.easy}</span>
-    <span>${signalDot("medium")} ${left.medium}</span>
-    <span>${signalDot("hard")} ${left.hard}</span>
-  `;
+function idleReelActive() {
+  return !state.spinning && !state.lockedDifficulty && (state.phase === "category" || state.phase === "liftoff");
+}
+
+function refreshIdleReel() {
+  if (!idleReelActive()) return;
+  buildReelIdle();
 }
 
 function flightStatus() {
@@ -447,7 +447,7 @@ function renderHeader() {
   els.roundLabel.textContent = `RUN ${Math.min(state.roundIndex + 1, 8)}/8`;
   renderScoreHud();
   els.planetLabel.textContent = flightStatus();
-  renderCounts();
+  refreshIdleReel();
 }
 
 function easeOutCubic(t) {
@@ -1052,7 +1052,7 @@ function buildReelIdle() {
   els.reelWindow.classList.remove("landed");
   els.reelStrip.style.transition = "none";
   els.reelStrip.style.transform = "translateY(0px)";
-  els.reelStrip.innerHTML = `<div class="reel-symbol idle">${radarMarkup(null)}</div>`;
+  els.reelStrip.innerHTML = `<div class="reel-symbol idle">${radarMarkup(null, remainingCounts())}</div>`;
 }
 
 function lockReel(target) {
@@ -1201,6 +1201,8 @@ function renderCategory() {
   setStageHtml(categoryStageMarkup(round, { withHelp: true }));
   bindBeforeAfterHelp();
   renderTray(true);
+  state.lockedDifficulty = null;
+  buildReelIdle();
   renderHeader();
   persistDailyProgress();
 }
@@ -2084,7 +2086,7 @@ async function restoreDailyProgress(saved) {
   state.hits = Number(progress.hits) || 0;
   state.results = Array.isArray(progress.results) ? progress.results : [];
   state.spunCount = Number(progress.spunCount) || 0;
-  state.lockedDifficulty = progress.lockedDifficulty || currentRound()?.difficulty || null;
+  state.lockedDifficulty = progress.lockedDifficulty || null;
   state.questionStartedAt = Number(progress.questionStartedAt) || 0;
   state.questionLimitMs = Number(progress.questionLimitMs) || 0;
   state.solarLitScore = null;
@@ -2103,6 +2105,7 @@ async function restoreDailyProgress(saved) {
   }
   if (phase === "question" || phase === "spinning") {
     if (state.selectedChip == null && state.results.length === state.roundIndex) {
+      state.lockedDifficulty = null;
       renderCategory();
       maybeStartFtue();
       return;
@@ -2113,6 +2116,7 @@ async function restoreDailyProgress(saved) {
     await startQuestion(remaining, { keepStart: true });
     return;
   }
+  state.lockedDifficulty = null;
   renderCategory();
   maybeStartFtue();
 }

@@ -292,9 +292,9 @@ assert("July is outside Santa hat season", !isSantaHatSeason(new Date("2026-07-0
 assert("hat=1 overrides the calendar and forces the hat on", shouldWearSantaHat(new Date("2026-07-04T16:00:00.000Z"), "?hat=1") && santaHatOverride("?hat=1") === true);
 assert("hat=0 overrides the calendar and forces the hat off", !shouldWearSantaHat(new Date("2026-12-24T17:00:00.000Z"), "?hat=0") && santaHatOverride("hat=0") === false);
 assert("Santa hat helper uses New York calendar dates", /timeZone: "America\/New_York"/.test(boardSource) && /export function isSantaHatSeason/.test(boardSource) && /month === "12"/.test(boardSource));
-assert("index.html cache-busts CSS and JS", /href="\.\/css\/app\.css\?v=20261229d"/.test(htmlSource) && /src="\.\/js\/app\.js\?v=20261229d"/.test(htmlSource));
-assert("app.js cache-busts the updated board module", /from "\.\/board\.js\?v=20261229d"/.test(appSource));
-assert("app.js cache-busts the updated audio module", /from "\.\/audio\.js\?v=20261229d"/.test(appSource));
+assert("index.html cache-busts CSS and JS", /href="\.\/css\/app\.css\?v=20261231a"/.test(htmlSource) && /src="\.\/js\/app\.js\?v=20261231a"/.test(htmlSource));
+assert("app.js cache-busts the updated board module", /from "\.\/board\.js\?v=20261231a"/.test(appSource));
+assert("app.js cache-busts the updated audio module", /from "\.\/audio\.js\?v=20261231a"/.test(appSource));
 assert("question timer pauses in the background and resumes from wall-clock remaining", /function pauseGameplay/.test(appSource) && /function resumeGameplay/.test(appSource) && /function resumeQuestionTimer/.test(appSource) && /state\.deadline - Date\.now\(\)/.test(appSource) && /pagehide", pauseGameplay/.test(appSource) && /pageshow", resumeGameplay/.test(appSource));
 assert("audio playback suspends while the page is hidden and reuses one HTML fallback player", /export function pauseAudio/.test(audioSource) && /export function resumeAudio/.test(audioSource) && /htmlPool/.test(audioSource) && /if \(audioBound\) return;/.test(audioSource));
 assert("locked radar is not rebuilt on every viewport tick", /alreadyLocked/.test(appSource) && /children\.length === 1/.test(appSource));
@@ -532,6 +532,7 @@ assert("wager buttons stay disabled through the spin and landed hold", /state\.s
 assert("viewport updates leave the reel unlocked while it is spinning", /if \(state\.lockedDifficulty && !state\.spinning\) lockReel\(state\.lockedDifficulty\)/.test(appSource) && /function spinReel[\s\S]*fillReelStrip\(\);\s*setReelLocked\(false\)/.test(appSource) && !/function spinReel[\s\S]*state\.lockedDifficulty = currentRound\(\)\.difficulty/.test(appSource));
 assert("reduced motion does not freeze the difficulty reel transform", !/prefers-reduced-motion: reduce[\s\S]{0,800}\.reel-strip/.test(cssSource) && !/prefers-reduced-motion: reduce[\s\S]{0,800}\.reel-window:not\(\.landed\)/.test(cssSource));
 assert("idle radar shows unknown difficulty as ???", /radar-face idle[\s\S]*\?\?\?/.test(iconsSource) && !/RADAR/.test(iconsSource) && !/<strong>READY<\/strong>/.test(iconsSource) && !/RADAR READY/i.test(appSource + htmlSource + cssSource + iconsSource));
+assert("idle radar markup shows remaining difficulty counts without round order", /radar-split/.test(iconsSource) && /Easy, \$\{medium\} Medium, \$\{hard\} Hard remaining/.test(iconsSource) && /radarMarkup\(null, remainingCounts\(\)\)/.test(appSource) && !/difficulties\.map/.test(iconsSource + appSource) && !/data-order/.test(iconsSource + htmlSource + appSource));
 assert("locked radar still shows EASY MEDIUM HARD", /short: "EASY"/.test(iconsSource) && /short: "MEDIUM"/.test(iconsSource) && /short: "HARD"/.test(iconsSource));
 assert("wager category header is centered and enlarged", /body\[data-phase="category"\] \.stage-body[\s\S]*text-align:\s*center/.test(cssSource) && /body\[data-phase="category"\] \.eyebrow[\s\S]*text-align:\s*center/.test(cssSource) && /\.sector-title \{[\s\S]*text-align:\s*center/.test(cssSource) && /\.sector-title \{[\s\S]*font-size:\s*clamp\(1\.08rem/.test(cssSource));
 assert("sector eyebrow stays centered independently of launch and liftoff phases", /\.eyebrow \{[\s\S]*text-align:\s*center/.test(cssSource) && /\.eyebrow \{[\s\S]*width:\s*100%/.test(cssSource) && /\.eyebrow \{[\s\S]*padding-left:\s*0\.08em/.test(cssSource) && /\.eyebrow \{[\s\S]*letter-spacing:\s*0\.08em/.test(cssSource) && /\.sector-title \{[\s\S]*padding-left:\s*0\.02em/.test(cssSource) && /body\[data-phase="liftoff"\] \.eyebrow/.test(cssSource) && /body\[data-phase="launchpad"\] \.eyebrow/.test(cssSource));
@@ -539,7 +540,8 @@ assert("Before & After help matches the category case-insensitively", /function 
 assert("Before & After wager screen can render a contextual help button", /id="ba-help-btn"/.test(appSource) && /sector-help-btn/.test(appSource) && /withHelp: true/.test(appSource));
 assert("Before & After help modal explains the mashup with Wheel of Fortune Cookie", /id="ba-help-sheet"/.test(htmlSource) && /shared overlapping word/.test(htmlSource) && /TV letter-spinning game show meets a crispy takeout treat/.test(htmlSource) && /Wheel of <mark class="ba-bridge">Fortune<\/mark>/.test(htmlSource) && /<mark class="ba-bridge">Fortune<\/mark> Cookie/.test(htmlSource) && /Wheel of <mark class="ba-bridge">Fortune<\/mark> Cookie/.test(htmlSource));
 assert("Before & After help modal closes from Got it, backdrop, and Escape", /id="ba-help-close"/.test(htmlSource) && /event\.target === els\.baHelpSheet/.test(appSource) && /event\.key !== "Escape"/.test(appSource) && /closeBeforeAfterHelp\(\)/.test(appSource));
-assert("difficulty spinner is taller with larger badges", /--reel-h:\s*46px/.test(cssSource) && /\.radar-badge \{[\s\S]*font-size:\s*0\.58rem/.test(cssSource) && /\.radar-face\.idle strong \{[\s\S]*font-size:\s*0\.88rem/.test(cssSource));
+assert("difficulty spinner is taller with larger badges", /--reel-h:\s*46px/.test(cssSource) && /\.radar-badge \{[\s\S]*font-size:\s*0\.58rem/.test(cssSource) && /\.radar-face\.idle strong \{[\s\S]*font-size:\s*0\.58rem/.test(cssSource));
+assert("idle spinner stacks a compact remaining split under ???", /\.radar-face\.idle \{[\s\S]*flex-direction:\s*column/.test(cssSource) && /\.radar-split \{[\s\S]*flex-wrap:\s*nowrap/.test(cssSource) && /\.radar-face\.idle \.radar-split-item\.is-zero \{[\s\S]*opacity:\s*0\.38/.test(cssSource));
 assert("landed difficulty gets a locked-in highlight", /reel-window\.landed/.test(cssSource) && /classList\.add\("landed"\)/.test(appSource) && /@keyframes reel-land/.test(cssSource));
 assert("sound defaults on unless stored mute", /return localStorage.getItem\(MUTE_KEY\) === "1"/.test(audioSource));
 assert("iOS playback audio session is requested", /audioSession\.type = "playback"/.test(audioSource));
@@ -937,7 +939,8 @@ assert("info button sits in the top bar", /id="info-btn"/.test(htmlSource) && /a
 assert("mute control is an accessible 8-bit speaker icon", /id="mute-btn"/.test(htmlSource) && /aria-label="Mute sound"/.test(htmlSource) && /speaker-on/.test(htmlSource) && /speaker-off/.test(htmlSource) && /aria-label", muted \? "Unmute sound" : "Mute sound"/.test(appSource) && !/textContent = isMuted\(\) \? "Muted" : "Sound"/.test(appSource));
 assert("header controls share one pixel height", /--header-btn-h:\s*30px/.test(cssSource) && /\.top-actions \.chip-btn \{[\s\S]*height:\s*var\(--header-btn-h\)/.test(cssSource) && /\.mute-btn/.test(cssSource));
 assert("sound and help buttons are identical squares", /\.info-btn,\s*\.mute-btn \{[\s\S]*width:\s*var\(--header-btn-h\)/.test(cssSource) && /\.info-btn,\s*\.mute-btn \{[\s\S]*height:\s*var\(--header-btn-h\)/.test(cssSource) && /\.info-btn,\s*\.mute-btn \{[\s\S]*max-width:\s*var\(--header-btn-h\)/.test(cssSource));
-assert("how-to modal lists the four numbered steps", /id="help-sheet"/.test(htmlSource) && /Pick a fuel wager \(10–80\)/.test(htmlSource) && /Easy \(25s\) or Medium \(30s\) every day, plus Hard \(35s\) from Wednesday through Sunday/.test(htmlSource) && /Before &amp; After is a Hard category that appears once a week/.test(htmlSource) && /tap the mic to answer/.test(htmlSource) && /Reach Pluto \(320 pts\)/.test(htmlSource) && /perfect 360 for Deep Space/.test(htmlSource));
+assert("how-to modal lists the four numbered steps", /id="help-sheet"/.test(htmlSource) && /Pick a fuel wager \(10–80\)/.test(htmlSource) && /idle spinner shows remaining Easy, Medium, and Hard counts/.test(htmlSource) && /Easy \(25s\) or Medium \(30s\) every day, plus Hard \(35s\) from Wednesday through Sunday/.test(htmlSource) && /Before &amp; After is a Hard category that appears once a week/.test(htmlSource) && /tap the mic to answer/.test(htmlSource) && /Reach Pluto \(320 pts\)/.test(htmlSource) && /perfect 360 for Deep Space/.test(htmlSource));
+assert("tour radar copy mentions remaining difficulty counts", /idle radar shows how many Easy, Medium, and Hard questions remain/.test(appSource));
 assert("how-to and tour copy never place Before & After on Medium", !/Before & After[^\n]{0,80}Medium/.test(htmlSource + appSource) && !/medium or hard/.test(boardSource + htmlSource + appSource));
 assert("how-to modal closes from Got it and the backdrop", /id="help-close"/.test(htmlSource) && /event\.target === els\.helpSheet/.test(appSource));
 assert("replay tour button is present", /id="replay-tour"/.test(htmlSource) && /Replay Tour/.test(htmlSource));
@@ -1078,10 +1081,11 @@ console.log("\n== Compact mobile layout guards ==");
 assert("stacked sections refuse to shrink", /\.radar \{[\s\S]*flex-shrink:\s*0/.test(cssSource) && /\.stage \{[\s\S]*flex-shrink:\s*0/.test(cssSource) && /\.fuel-tray \{[\s\S]*flex-shrink:\s*0/.test(cssSource));
 assert("gameplay markup omits the solar-system planet map", !/id="solar-svg"/.test(htmlSource) && !/class="hud-well"/.test(htmlSource));
 assert("gameplay markup drops the separate bordered telemetry HUD", !/class="telemetry"/.test(htmlSource) && !/class="flight-deck"/.test(htmlSource) && !/id="flight-deck"/.test(htmlSource));
-assert("remaining difficulty counters sit in the top run progress row", /id="run-progress"[\s\S]*id="counts"/.test(htmlSource) && /class="hazards" id="counts"/.test(htmlSource) && /id="stage-status"[\s\S]*id="counts"/.test(htmlSource) && !/id="radar"[\s\S]*id="counts"/.test(htmlSource));
+assert("remaining difficulty counters live inside the idle spinner", /radar-split/.test(iconsSource) && /function remainingCounts/.test(appSource) && /remainingAfter\(state\.board, state\.spunCount\)/.test(appSource) && !/id="counts"/.test(htmlSource) && !/class="hazards"/.test(htmlSource));
 assert("stage card owns the category, spinner, and wager buttons", /id="stage"[\s\S]*id="stage-body"[\s\S]*id="radar"[\s\S]*id="chip-tray"/.test(htmlSource) && /id="reel-window"/.test(htmlSource));
 assert("run progress keeps a borderless live status line", /id="run-progress"[\s\S]*id="stage-status"[\s\S]*id="round-label"[\s\S]*id="score-label"[\s\S]*id="planet-label"/.test(htmlSource) && /\.stage-status \{[\s\S]*border:\s*0/.test(cssSource) && /\.stage-status \{[\s\S]*background:\s*transparent/.test(cssSource) && /0 \/ 360/.test(htmlSource));
-assert("run progress keeps counters on one unwrapped row", /\.run-progress \{[\s\S]*display:\s*flex/.test(cssSource) && /\.hazards \{[\s\S]*flex-wrap:\s*nowrap/.test(cssSource) && /\.hazards \{[\s\S]*white-space:\s*nowrap/.test(cssSource));
+assert("idle spinner remaining split stays on one unwrapped row", /\.radar-split \{[\s\S]*flex-wrap:\s*nowrap/.test(cssSource) && /\.radar-split \{[\s\S]*white-space:\s*nowrap/.test(cssSource));
+assert("category restore keeps the reel idle instead of locking the current difficulty", /state\.lockedDifficulty = null;\s*renderCategory\(\);/.test(appSource) && /persistablePhase\(\) === "category" \? null/.test(appSource));
 assert("live HUD ids still update round score and next planet", /roundLabel\.textContent = `RUN \$\{Math\.min\(state\.roundIndex \+ 1, 8\)\}\/8`/.test(appSource) && /scoreLabel\.textContent = shown > 360 \? String\(shown\) : `\$\{shown\} \/ 360`/.test(appSource) && /planetLabel\.textContent = flightStatus\(\)/.test(appSource) && /function setStageHtml/.test(appSource) && /stageBody/.test(appSource));
 assert("mobile layout still pins to dynamic viewport height", /--vvh:\s*100dvh/.test(cssSource) && /height:\s*var\(--vv-height, var\(--vvh\)\)/.test(cssSource));
 assert("finale flight log injects the solar-system planet map", /id="solar-svg"/.test(appSource) && /finale-map/.test(appSource) && /viewBox="0 0 360 128"/.test(appSource));
@@ -2615,7 +2619,7 @@ try {
         const box = document.getElementById("ftue-box")?.getBoundingClientRect();
         const status = document.querySelector(".stage-status");
         const statusStyle = status ? getComputedStyle(status) : null;
-        const counts = document.getElementById("counts");
+        const split = document.querySelector(".radar-face.idle .radar-split");
         return {
           phase: document.body.dataset.phase,
           scores,
@@ -2623,7 +2627,7 @@ try {
           hud: Boolean(status) && Boolean(document.getElementById("run-progress")?.contains(status)),
           hudVisible: Boolean(status && statusStyle && statusStyle.display !== "none" && statusStyle.visibility !== "hidden" && status.getBoundingClientRect().height > 0),
           telemetryGone: !document.querySelector(".telemetry") && !document.querySelector(".flight-deck"),
-          countsInProgress: Boolean(counts && document.getElementById("run-progress")?.contains(counts)),
+          countsInProgress: Boolean(split && document.getElementById("radar")?.contains(split) && !document.getElementById("counts")),
           roundLabel: document.getElementById("round-label")?.textContent || "",
           scoreLabel: document.getElementById("score-label")?.textContent || "",
           radar: Boolean(document.getElementById("radar")),
@@ -3705,7 +3709,7 @@ try {
           const tray = document.getElementById("chip-tray");
           const reel = document.getElementById("reel-window");
           const bezel = document.querySelector(".reel-bezel");
-          const counts = document.getElementById("counts");
+          const split = document.querySelector(".radar-split");
           const status = document.getElementById("stage-status");
           const idle = document.querySelector(".radar-face.idle strong");
           const vh = window.visualViewport?.height || window.innerHeight;
@@ -3745,11 +3749,19 @@ try {
           const trayBox = box(tray);
           const reelBox = box(reel);
           const bezelBox = bezel ? box(bezel) : null;
-          const countsBox = counts ? box(counts) : null;
+          const splitBox = split ? box(split) : null;
           const statusBox = status ? box(status) : null;
           const statusStyle = status ? getComputedStyle(status) : null;
-          const countsStyle = counts ? getComputedStyle(counts) : null;
+          const splitStyle = split ? getComputedStyle(split) : null;
           const bezelStyle = bezel ? getComputedStyle(bezel) : null;
+          const splitCounts = {
+            easy: Number(document.querySelector(".radar-split-item.easy em")?.textContent),
+            medium: Number(document.querySelector(".radar-split-item.medium em")?.textContent),
+            hard: Number(document.querySelector(".radar-split-item.hard em")?.textContent),
+          };
+          const hardZero = document.querySelector(".radar-split-item.hard")?.classList.contains("is-zero") || false;
+          const radarHtml = document.getElementById("radar")?.innerHTML || "";
+          const leakAttrs = [...document.querySelectorAll("#radar [data-difficulty], #radar [data-round], #radar [data-order], #stage [data-difficulty]")].map((node) => node.outerHTML);
           const progress = document.getElementById("run-progress");
           const progressBox = progress ? box(progress) : null;
           const stackedBoxes = [...document.querySelectorAll("#app > .run-progress, #app > .stage")];
@@ -3782,6 +3794,13 @@ try {
             reelHeight: reelBox.height,
             badgeSize: parseFloat(getComputedStyle(document.querySelector(".radar-badge") || idle).fontSize) || 0,
             idleSize: idle ? parseFloat(getComputedStyle(idle).fontSize) : 0,
+            splitCounts,
+            hardZero,
+            splitInside: Boolean(splitBox && splitBox.left >= reelBox.left - 0.5 && splitBox.right <= reelBox.right + 0.5 && splitBox.top >= reelBox.top - 0.5 && splitBox.bottom <= reelBox.bottom + 0.5),
+            splitUnclipped: Boolean(split && split.scrollWidth <= split.clientWidth + 1 && reel.scrollWidth <= reel.clientWidth + 1),
+            splitSingleRow: Boolean(splitBox && splitBox.height <= 16),
+            leakAttrs,
+            radarHasOrderList: /easy,\s*easy|medium,\s*medium|hard,\s*hard/.test(radarHtml) || /data-difficulty=/.test(radarHtml),
             stageInside: inside(stage),
             radarInside: inside(radar) && stage.contains(radar),
             trayInside: inside(tray) && stage.contains(tray),
@@ -3792,10 +3811,9 @@ try {
             radarAboveTray: radarBox.bottom <= trayBox.top + 1,
             telemetryGone: !document.querySelector(".telemetry") && !document.querySelector(".flight-deck"),
             oneStageCard: stackedBoxes.length === 2 && progressBox && progressBox.bottom <= stageBox.top + 1,
-            countsInProgress: Boolean(counts && progress?.contains(counts)),
-            countsSingleRow: Boolean(countsBox && progressBox && Math.abs(countsBox.top + countsBox.height / 2 - (progressBox.top + progressBox.height / 2)) <= 8 && countsBox.bottom <= progressBox.bottom + 1 && countsBox.top >= progressBox.top - 1),
-            spinnerNoWrap: bezelStyle?.flexWrap === "nowrap" && countsStyle?.flexWrap === "nowrap",
-            progressUnclipped: Boolean(progress && counts && progress.scrollWidth <= progress.clientWidth + 1 && counts.scrollWidth <= counts.clientWidth + 1 && countsBox.right <= progressBox.right + 1),
+            countsGoneFromProgress: !document.getElementById("counts") && !progress?.querySelector(".hazards"),
+            spinnerNoWrap: bezelStyle?.flexWrap === "nowrap" && splitStyle?.flexWrap === "nowrap",
+            progressUnclipped: Boolean(progress && progress.scrollWidth <= progress.clientWidth + 1),
             statusInProgress: Boolean(status && progress?.contains(status)),
             statusBorderless: Boolean(statusStyle && statusStyle.borderTopWidth === "0px" && statusStyle.backgroundColor === "rgba(0, 0, 0, 0)" && statusBox && progressBox && statusBox.top >= progressBox.top - 1 && statusBox.bottom <= stageBox.top + 1),
             statusText: status?.textContent.replace(/\\s+/g, " ").trim() || "",
@@ -3807,11 +3825,13 @@ try {
       `);
       const label = `${viewport.width}x${viewport.height}`;
       assert(`wager category is centered and prominent at ${label}`, layout.phase === "category" && layout.titleAlign === "center" && layout.eyebrowAlign === "center" && layout.titleCentered && layout.eyebrowCenteredOnTitle && layout.titleSize >= 16, JSON.stringify(layout));
-      assert(`idle radar shows ??? instead of RADAR READY at ${label}`, layout.idleText === "???" && layout.idleCentered && layout.radarReadyGone && layout.idleSize >= 12, JSON.stringify(layout));
+      const todaySplit = RAMPS[weekdayIndex(nyToday())];
+      assert(`idle radar shows ??? instead of RADAR READY at ${label}`, layout.idleText === "???" && layout.idleCentered && layout.radarReadyGone && layout.idleSize >= 7, JSON.stringify(layout));
+      assert(`idle spinner shows today's remaining difficulty counts at ${label}`, layout.splitCounts.easy === todaySplit.easy && layout.splitCounts.medium === todaySplit.medium && layout.splitCounts.hard === todaySplit.hard && layout.splitInside && layout.splitUnclipped && layout.splitSingleRow && layout.hardZero === (todaySplit.hard === 0) && !layout.radarHasOrderList && layout.leakAttrs.length === 0, JSON.stringify({ layout, todaySplit }));
       assert(`difficulty spinner sits below the category and above the wager grid at ${label}`, layout.reelHeight >= 40 && layout.categoryAboveRadar && layout.radarAboveTray && layout.radarInside && layout.trayInside, JSON.stringify(layout));
       assert(`wager layout stays unclipped without overflow at ${label}`, layout.stageInside && layout.titleInside && layout.noHorizontalOverflow && layout.longFits.every((row) => row.fits), JSON.stringify(layout));
       assert(`gameplay keeps run progress above one stage card at ${label}`, layout.telemetryGone && layout.oneStageCard && layout.statusInProgress, JSON.stringify(layout));
-      assert(`run progress keeps remaining counters on one crisp row at ${label}`, layout.countsInProgress && layout.countsSingleRow && layout.spinnerNoWrap && layout.progressUnclipped, JSON.stringify(layout));
+      assert(`idle spinner keeps remaining counts on one crisp row at ${label}`, layout.countsGoneFromProgress && layout.spinnerNoWrap && layout.progressUnclipped && layout.splitUnclipped, JSON.stringify(layout));
       assert(`run progress line stays lightweight and live at ${label}`, layout.statusBorderless && /RUN [1-8]\/8/.test(layout.statusText) && /\/ 360/.test(layout.statusText), JSON.stringify(layout));
       if (viewport.width === 390 && viewport.height === 664) {
         assert("390x664 wager buttons stay above the fold without scrolling", layout.trayInside && layout.stageInside && layout.noVerticalScroll && layout.reelHeight <= 42, JSON.stringify(layout));
@@ -5876,6 +5896,174 @@ try {
   assert("Journey Log answer review completes", false, error.message);
 } finally {
   reviewServer.close();
+}
+
+console.log("\n== Idle spinner remaining difficulty split ==");
+const splitServer = await startStaticServer();
+const { port: splitHttpPort } = splitServer.address();
+const splitUrl = `http://127.0.0.1:${splitHttpPort}/plutonium/`;
+const splitToday = nyToday();
+const splitTodayBoard = buildBoard({ date: splitToday, bank: QUESTIONS });
+const readIdleSplit = `(() => {
+  const items = ["easy", "medium", "hard"].map((kind) => {
+    const node = document.querySelector(".radar-split-item." + kind);
+    return {
+      kind,
+      count: Number(node?.querySelector("em")?.textContent),
+      zero: Boolean(node?.classList.contains("is-zero")),
+      visible: Boolean(node),
+    };
+  });
+  const radar = document.getElementById("radar");
+  const labels = [...(radar?.querySelectorAll("[aria-label]") || [])].map((node) => node.getAttribute("aria-label") || "");
+  const html = radar?.innerHTML || "";
+  return {
+    phase: document.body.dataset.phase,
+    idle: document.querySelector(".radar-face.idle strong")?.textContent || "",
+    badge: document.querySelector(".radar-badge")?.textContent || "",
+    easy: items[0].count,
+    medium: items[1].count,
+    hard: items[2].count,
+    hardZero: items[2].zero,
+    itemsVisible: items.every((item) => item.visible),
+    labels,
+    leak: /data-difficulty|data-round|data-order/.test(html) || labels.some((label) => /round\\s*\\d|sector\\s*\\d|order/i.test(label)),
+    countsGone: !document.getElementById("counts"),
+    splitFits: (() => {
+      const split = document.querySelector(".radar-split");
+      const reel = document.getElementById("reel-window");
+      if (!split || !reel) return false;
+      const splitBox = split.getBoundingClientRect();
+      const reelBox = reel.getBoundingClientRect();
+      return splitBox.left >= reelBox.left - 0.5 && splitBox.right <= reelBox.right + 0.5 && split.scrollWidth <= split.clientWidth + 1;
+    })(),
+  };
+})()`;
+
+try {
+  await withChrome(async (debugPort) => {
+    const openSplitPage = async () => {
+      const page = await openPage(debugPort, splitUrl, 20000);
+      await page.send("Emulation.setDeviceMetricsOverride", {
+        width: 390,
+        height: 844,
+        deviceScaleFactor: 2,
+        mobile: true,
+      });
+      await page.evaluate(`localStorage.clear(); localStorage.setItem("plutonium_ftue_seen_v1", "1");`);
+      await page.send("Page.reload", { ignoreCache: true });
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      return page;
+    };
+
+    for (const weekday of [1, 2, 3, 4, 5]) {
+      const page = await openSplitPage();
+      const expected = RAMPS[weekday];
+      const idle = await page.evaluate(`
+        (async () => {
+          const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+          document.getElementById("practice-btn")?.click();
+          document.querySelector('#day-grid button[data-day="${weekday}"]')?.click();
+          const start = Date.now();
+          while (document.body.dataset.phase !== "category" && Date.now() - start < 4000) await wait(40);
+          await wait(80);
+          return ${readIdleSplit};
+        })()
+      `);
+      assert(
+        `practice weekday ${weekday} idle spinner shows remaining ${expected.easy}/${expected.medium}/${expected.hard}`,
+        idle.phase === "category"
+          && idle.idle === "???"
+          && idle.easy === expected.easy
+          && idle.medium === expected.medium
+          && idle.hard === expected.hard
+          && idle.itemsVisible
+          && idle.hardZero === (expected.hard === 0)
+          && idle.countsGone
+          && idle.splitFits
+          && !idle.leak
+          && idle.labels.some((label) => label.includes(`${expected.easy} Easy`) && label.includes(`${expected.hard} Hard remaining`)),
+        JSON.stringify({ idle, expected }),
+      );
+      await page.close();
+    }
+
+    {
+      const page = await openSplitPage();
+      const afterRound = await page.evaluate(`
+        (async () => {
+          const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+          document.getElementById("liftoff-btn")?.click();
+          const start = Date.now();
+          while (document.body.dataset.phase !== "category" && Date.now() - start < 4000) await wait(40);
+          const before = ${readIdleSplit};
+          document.querySelector('.fuel[data-value="40"]')?.click();
+          const spinStart = Date.now();
+          while (!document.querySelector(".reel-window.landed") && Date.now() - spinStart < 4000) await wait(20);
+          const landed = document.querySelector(".radar-badge")?.textContent || "";
+          const qStart = Date.now();
+          while (document.body.dataset.phase !== "question" && Date.now() - qStart < 5000) await wait(40);
+          document.getElementById("skip-btn")?.click();
+          const fStart = Date.now();
+          while (document.body.dataset.phase !== "feedback" && Date.now() - fStart < 8000) await wait(40);
+          const feedbackBadge = document.querySelector(".radar-badge")?.textContent || "";
+          const feedbackIdle = document.querySelector(".radar-face.idle");
+          document.getElementById("next-btn")?.click();
+          const cStart = Date.now();
+          while (document.body.dataset.phase !== "category" && Date.now() - cStart < 4000) await wait(40);
+          await wait(80);
+          return { before, landed, feedbackBadge, feedbackIdle: Boolean(feedbackIdle), after: ${readIdleSplit} };
+        })()
+      `);
+      const landedKey = String(afterRound.landed || "").toLowerCase();
+      const expectedAfter = remainingAfter(splitTodayBoard, 1);
+      assert(
+        "idle spinner remaining counts decrement after a used difficulty",
+        afterRound.before.easy === splitTodayBoard.remaining.easy
+          && afterRound.before.medium === splitTodayBoard.remaining.medium
+          && afterRound.before.hard === splitTodayBoard.remaining.hard
+          && /^(EASY|MEDIUM|HARD)$/.test(afterRound.landed)
+          && afterRound.feedbackBadge === afterRound.landed
+          && afterRound.feedbackIdle === false
+          && afterRound.after.phase === "category"
+          && afterRound.after.idle === "???"
+          && afterRound.after.easy === expectedAfter.easy
+          && afterRound.after.medium === expectedAfter.medium
+          && afterRound.after.hard === expectedAfter.hard
+          && afterRound.after[landedKey] === afterRound.before[landedKey] - 1
+          && !afterRound.after.leak,
+        JSON.stringify({ afterRound, expectedAfter, landedKey }),
+      );
+
+      await page.send("Page.reload", { ignoreCache: true });
+      await new Promise((resolve) => setTimeout(resolve, 400));
+      const restored = await page.evaluate(`
+        (async () => {
+          const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+          const start = Date.now();
+          while (document.body.dataset.phase !== "category" && Date.now() - start < 4000) await wait(40);
+          await wait(80);
+          return ${readIdleSplit};
+        })()
+      `);
+      assert(
+        "refresh restore keeps idle spinner remaining counts in sync",
+        restored.phase === "category"
+          && restored.idle === "???"
+          && restored.easy === expectedAfter.easy
+          && restored.medium === expectedAfter.medium
+          && restored.hard === expectedAfter.hard
+          && restored.badge === ""
+          && !restored.leak,
+        JSON.stringify({ restored, expectedAfter }),
+      );
+      await page.close();
+    }
+  });
+} catch (error) {
+  assert("idle spinner remaining split flow completes", false, error.message);
+} finally {
+  splitServer.close();
 }
 
 console.log(`\n${passed} passed, ${failed} failed`);

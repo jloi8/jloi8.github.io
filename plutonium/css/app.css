@@ -536,29 +536,6 @@ button, input { font: inherit; }
   text-overflow: ellipsis;
 }
 
-.hazards {
-  margin: 0;
-  display: inline-flex;
-  gap: 6px;
-  align-items: center;
-  flex: 0 0 auto;
-  flex-wrap: nowrap;
-  padding: 0;
-  color: var(--ivory);
-  font-family: var(--hud);
-  font-size: 0.42rem;
-  letter-spacing: 0;
-  line-height: 1;
-  white-space: nowrap;
-}
-
-.hazards span {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-  flex: 0 0 auto;
-}
-
 .signal-dot {
   display: inline-block;
   border-radius: 0;
@@ -667,16 +644,72 @@ button, input { font: inherit; }
 .radar-face.medium .radar-badge { background: var(--gold); color: var(--ink); }
 .radar-face.hard .radar-badge { background: var(--crimson); color: var(--ink); }
 .radar-face.idle {
+  flex-direction: column;
   justify-content: center;
+  gap: 3px;
+  padding: 2px 6px;
+  min-width: 0;
 }
 
 .radar-face.idle strong {
   color: var(--cyan);
-  font-size: 0.88rem;
+  font-size: 0.58rem;
   letter-spacing: 0.28em;
   line-height: 1;
   margin-right: -0.28em;
   text-shadow: 2px 2px 0 var(--shadow);
+}
+
+.radar-split {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: nowrap;
+  gap: 8px;
+  max-width: 100%;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.radar-face.idle .radar-split,
+.radar-face.idle .radar-split-item,
+.radar-face.idle .radar-split-item b,
+.radar-face.idle .radar-split-item em {
+  display: inline-flex;
+  align-items: center;
+  letter-spacing: 0;
+}
+
+.radar-face.idle .radar-split-item {
+  gap: 3px;
+  flex: 0 0 auto;
+  color: var(--ivory);
+  font-family: var(--hud);
+  font-size: 0.38rem;
+  line-height: 1;
+}
+
+.radar-face.idle .radar-split-item b,
+.radar-face.idle .radar-split-item em {
+  font-family: var(--hud);
+  font-size: inherit;
+  font-weight: 400;
+  font-style: normal;
+}
+
+.radar-face.idle .radar-split-item.easy b,
+.radar-face.idle .radar-split-item.easy em { color: var(--mint); }
+.radar-face.idle .radar-split-item.medium b,
+.radar-face.idle .radar-split-item.medium em { color: var(--amber); }
+.radar-face.idle .radar-split-item.hard b,
+.radar-face.idle .radar-split-item.hard em { color: var(--crimson); }
+
+.radar-face.idle .radar-split-item.is-zero {
+  opacity: 0.38;
+}
+
+.radar-face.idle .radar-split-item .signal-dot {
+  flex: 0 0 auto;
 }
 .radar-face.easy strong { color: var(--mint); }
 .radar-face.medium strong { color: var(--amber); }
@@ -2249,7 +2282,6 @@ body.page-hidden .daily-rank-marker {
   .chip-btn { padding: 7px 6px; }
   .top-actions .chip-btn { padding: 0 8px; }
   .stage-status { margin-bottom: 0; font-size: 0.38rem; gap: 5px; }
-  .hazards { gap: 5px; font-size: 0.38rem; }
   .fuel { min-height: 42px; }
   .sector-title { font-size: clamp(1.02rem, 5vw, 1.22rem); }
   body[data-phase="category"] .eyebrow,
@@ -2260,7 +2292,10 @@ body.page-hidden .daily-rank-marker {
   .radar { margin: 8px 0 10px; }
   :root { --reel-h: 40px; }
   .radar-badge { padding: 5px 8px; font-size: 0.54rem; }
-  .radar-face.idle strong { font-size: 0.8rem; }
+  .radar-face.idle { gap: 2px; padding: 1px 4px; }
+  .radar-face.idle strong { font-size: 0.5rem; }
+  .radar-split { gap: 6px; }
+  .radar-face.idle .radar-split-item { font-size: 0.34rem; gap: 2px; }
 }
 
 @media (min-height: 800px) {
@@ -2312,8 +2347,8 @@ body.page-hidden .daily-rank-marker {
     letter-spacing: 0.02em;
   }
   .reel-bezel { gap: 4px; padding: 3px; }
-  .hazards { gap: 4px; padding: 0 2px 0 0; font-size: 0.36rem; }
-  .hazards span { gap: 2px; }
+  .radar-split { gap: 5px; }
+  .radar-face.idle .radar-split-item { font-size: 0.32rem; }
 }
 
 .answer-field .answer-input {
