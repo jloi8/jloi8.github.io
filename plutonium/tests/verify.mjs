@@ -292,9 +292,9 @@ assert("July is outside Santa hat season", !isSantaHatSeason(new Date("2026-07-0
 assert("hat=1 overrides the calendar and forces the hat on", shouldWearSantaHat(new Date("2026-07-04T16:00:00.000Z"), "?hat=1") && santaHatOverride("?hat=1") === true);
 assert("hat=0 overrides the calendar and forces the hat off", !shouldWearSantaHat(new Date("2026-12-24T17:00:00.000Z"), "?hat=0") && santaHatOverride("hat=0") === false);
 assert("Santa hat helper uses New York calendar dates", /timeZone: "America\/New_York"/.test(boardSource) && /export function isSantaHatSeason/.test(boardSource) && /month === "12"/.test(boardSource));
-assert("index.html cache-busts CSS and JS", /href="\.\/css\/app\.css\?v=20261231a"/.test(htmlSource) && /src="\.\/js\/app\.js\?v=20261231a"/.test(htmlSource));
-assert("app.js cache-busts the updated board module", /from "\.\/board\.js\?v=20261231a"/.test(appSource));
-assert("app.js cache-busts the updated audio module", /from "\.\/audio\.js\?v=20261231a"/.test(appSource));
+assert("index.html cache-busts CSS and JS", /href="\.\/css\/app\.css\?v=20270101a"/.test(htmlSource) && /src="\.\/js\/app\.js\?v=20270101a"/.test(htmlSource));
+assert("app.js cache-busts the updated board module", /from "\.\/board\.js\?v=20270101a"/.test(appSource));
+assert("app.js cache-busts the updated audio module", /from "\.\/audio\.js\?v=20270101a"/.test(appSource));
 assert("question timer pauses in the background and resumes from wall-clock remaining", /function pauseGameplay/.test(appSource) && /function resumeGameplay/.test(appSource) && /function resumeQuestionTimer/.test(appSource) && /state\.deadline - Date\.now\(\)/.test(appSource) && /pagehide", pauseGameplay/.test(appSource) && /pageshow", resumeGameplay/.test(appSource));
 assert("audio playback suspends while the page is hidden and reuses one HTML fallback player", /export function pauseAudio/.test(audioSource) && /export function resumeAudio/.test(audioSource) && /htmlPool/.test(audioSource) && /if \(audioBound\) return;/.test(audioSource));
 assert("locked radar is not rebuilt on every viewport tick", /alreadyLocked/.test(appSource) && /children\.length === 1/.test(appSource));
@@ -556,6 +556,8 @@ assert("launchpad still bobs the pad astronaut", /astronaut-bob/.test(cssSource)
 assert("visualViewport pins the mobile layout", /visualViewport/.test(appSource) && /--vvh/.test(cssSource) && /--vv-top/.test(cssSource));
 assert("focus mode tracks visualViewport height and offset", /--vv-height/.test(appSource) && /--vv-offset-top/.test(appSource) && /--vv-height/.test(cssSource) && /--vv-offset-top/.test(cssSource));
 assert("keyboard-open compact state triggers at a constrained visual viewport", /vv-compact/.test(appSource) && /roundedHeight <= 500/.test(appSource) && /body\.vv-compact\[data-phase="question"\]/.test(cssSource));
+assert("viewport metrics ignore zero or oversized visualViewport heights", /function readViewportMetrics/.test(appSource) && /rawVisual > 1 \? rawVisual : layoutHeight/.test(appSource) && /Math\.min\(layoutHeight, usableVisual\)/.test(appSource));
+assert("question focus locks html scrolling and keeps layout height on --vvh", /lockQuestionViewport/.test(appSource) && /html\.vv-locked/.test(cssSource) && /--vvh", `\$\{layoutHeight\}px`/.test(appSource) && /html:has\(> body\[data-phase="question"\]\)/.test(cssSource));
 
 console.log("\n== Launchpad intro and liftoff ==");
 assert("launchpad intro markup is present", /id="launchpad"/.test(htmlSource) && /id="liftoff-btn"/.test(htmlSource));
@@ -3667,6 +3669,159 @@ try {
   assert("focus keyboard visualViewport layout completes", false, error.message);
 } finally {
   keyboardServer.close();
+}
+
+console.log("\n== iOS visualViewport keyboard pan ==");
+const iosKeyboardServer = await startStaticServer();
+const { port: iosKeyboardPort } = iosKeyboardServer.address();
+const iosKeyboardUrl = `http://127.0.0.1:${iosKeyboardPort}/plutonium/`;
+try {
+  await withChrome(async (debugPort) => {
+    const profiles = [
+      { width: 390, height: 844, visual: 508, offset: 0 },
+      { width: 390, height: 844, visual: 508, offset: 180 },
+      { width: 390, height: 844, visual: 508, offset: 336 },
+      { width: 375, height: 667, visual: 407, offset: 200 },
+      { width: 430, height: 932, visual: 586, offset: 220 },
+      { width: 390, height: 664, visual: 364, offset: 160 },
+    ];
+    for (const profile of profiles) {
+      const page = await openPage(debugPort, iosKeyboardUrl, 20000);
+      await page.send("Emulation.setDeviceMetricsOverride", {
+        width: profile.width,
+        height: profile.height,
+        deviceScaleFactor: 2,
+        mobile: true,
+      });
+      await page.evaluate(`localStorage.clear()`);
+      await page.send("Page.reload", { ignoreCache: true });
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      const layout = await page.evaluate(`
+        (async () => {
+          const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+          document.getElementById("liftoff-btn")?.click();
+          const start = Date.now();
+          while (document.body.dataset.phase !== "category" && Date.now() - start < 4000) await wait(40);
+          document.getElementById("ftue-skip")?.click();
+          document.querySelector('.fuel[data-value="40"]').click();
+          const qStart = Date.now();
+          while (document.body.dataset.phase !== "question" && Date.now() - qStart < 5000) await wait(40);
+          const input = document.getElementById("answer-input");
+          input?.focus();
+          const native = window.visualViewport;
+          const override = { height: ${profile.visual}, offsetTop: ${profile.offset}, width: ${profile.width} };
+          Object.defineProperty(native, "height", { configurable: true, get: () => override.height });
+          Object.defineProperty(native, "offsetTop", { configurable: true, get: () => override.offsetTop });
+          native.dispatchEvent(new Event("resize"));
+          native.dispatchEvent(new Event("scroll"));
+          window.scrollTo(0, ${profile.offset});
+          await wait(80);
+          const visTop = override.offsetTop;
+          const visBottom = override.offsetTop + override.height;
+          const box = (sel) => document.querySelector(sel).getBoundingClientRect();
+          const fully = (sel) => {
+            const rect = box(sel);
+            return rect.top >= visTop - 1.5 && rect.bottom <= visBottom + 1.5;
+          };
+          const afterOpen = {
+            phase: document.body.dataset.phase,
+            locked: document.documentElement.classList.contains("vv-locked"),
+            htmlOverflow: getComputedStyle(document.documentElement).overflowY,
+            scrollY: window.scrollY,
+            vvh: getComputedStyle(document.documentElement).getPropertyValue("--vvh").trim(),
+            vvHeight: getComputedStyle(document.documentElement).getPropertyValue("--vv-height").trim(),
+            vvOffset: getComputedStyle(document.documentElement).getPropertyValue("--vv-offset-top").trim(),
+            prompt: fully(".prompt"),
+            timer: fully("#timer"),
+            input: fully("#answer-input"),
+            mic: fully("#mic-btn"),
+            head: fully(".focus-head"),
+            appTop: getComputedStyle(document.getElementById("app")).top,
+          };
+          override.height = 0;
+          override.offsetTop = 0;
+          native.dispatchEvent(new Event("resize"));
+          await wait(40);
+          const zeroHeight = getComputedStyle(document.documentElement).getPropertyValue("--vv-height").trim();
+          const zeroApp = document.getElementById("app").getBoundingClientRect().height;
+          override.height = ${profile.height};
+          override.offsetTop = 0;
+          native.dispatchEvent(new Event("resize"));
+          input?.blur();
+          await wait(80);
+          return {
+            ...afterOpen,
+            zeroHeight,
+            zeroApp,
+            closedHeight: getComputedStyle(document.documentElement).getPropertyValue("--vv-height").trim(),
+            closedOffset: getComputedStyle(document.documentElement).getPropertyValue("--vv-offset-top").trim(),
+            closedPhase: document.body.dataset.phase,
+          };
+        })()
+      `);
+      assert(
+        `iOS keyboard pan keeps the question visible at ${profile.width}x${profile.height} offset ${profile.offset}`,
+        layout.phase === "question"
+          && layout.locked
+          && layout.htmlOverflow === "hidden"
+          && layout.scrollY === 0
+          && layout.vvh === `${profile.height}px`
+          && layout.vvHeight === `${profile.visual}px`
+          && layout.vvOffset === `${profile.offset}px`
+          && layout.prompt && layout.timer && layout.input && layout.mic && layout.head
+          && layout.zeroHeight === `${profile.height}px`
+          && layout.zeroApp > 100
+          && layout.closedPhase === "question",
+        JSON.stringify(layout),
+      );
+      await page.close();
+    }
+
+    const desktop = await openPage(debugPort, iosKeyboardUrl, 20000);
+    await desktop.send("Emulation.setDeviceMetricsOverride", {
+      width: 1280,
+      height: 800,
+      deviceScaleFactor: 1,
+      mobile: false,
+    });
+    await desktop.evaluate(`localStorage.clear()`);
+    await desktop.send("Page.reload", { ignoreCache: true });
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    const desktopLayout = await desktop.evaluate(`
+      (async () => {
+        const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+        document.getElementById("liftoff-btn")?.click();
+        const start = Date.now();
+        while (document.body.dataset.phase !== "category" && Date.now() - start < 4000) await wait(40);
+        document.getElementById("ftue-skip")?.click();
+        document.querySelector('.fuel[data-value="40"]').click();
+        const qStart = Date.now();
+        while (document.body.dataset.phase !== "question" && Date.now() - qStart < 5000) await wait(40);
+        document.getElementById("answer-input")?.focus();
+        await wait(80);
+        const app = document.getElementById("app").getBoundingClientRect();
+        const input = document.getElementById("answer-input").getBoundingClientRect();
+        return {
+          phase: document.body.dataset.phase,
+          locked: document.documentElement.classList.contains("vv-locked"),
+          appTop: app.top,
+          inputVisible: input.top >= 0 && input.bottom <= window.innerHeight,
+          promptVisible: document.querySelector(".prompt").getBoundingClientRect().top >= 0,
+          mic: Boolean(document.getElementById("mic-btn")),
+        };
+      })()
+    `);
+    assert(
+      "desktop question layout stays visible with the mic button",
+      desktopLayout.phase === "question" && desktopLayout.inputVisible && desktopLayout.promptVisible && desktopLayout.mic && desktopLayout.appTop >= -0.5,
+      JSON.stringify(desktopLayout),
+    );
+    await desktop.close();
+  });
+} catch (error) {
+  assert("iOS visualViewport keyboard pan completes", false, error.message);
+} finally {
+  iosKeyboardServer.close();
 }
 
 console.log("\n== Wager screen category, radar, and landed hold ==");
