@@ -1,7 +1,7 @@
-import { QUESTIONS } from "./questions.js?v=20261231a";
-import { resolveAnswer, timeoutAnswer } from "./grade.js?v=20261231a";
-import { buildShareText } from "./share.js?v=20261231a";
-import { downloadShareCard, renderShareCardBlob, shareJourneyCard } from "./share-card.js?v=20261231a";
+import { QUESTIONS } from "./questions.js?v=20270101a";
+import { resolveAnswer, timeoutAnswer } from "./grade.js?v=20270101a";
+import { buildShareText } from "./share.js?v=20270101a";
+import { downloadShareCard, renderShareCardBlob, shareJourneyCard } from "./share-card.js?v=20270101a";
 import {
   betterThanPercent,
   groupBucketsByPlanet,
@@ -9,14 +9,14 @@ import {
   percentileHeadline,
   PLANET_TIERS,
   playerTierIndex,
-} from "./api.js?v=20261231a";
+} from "./api.js?v=20270101a";
 import {
   formatCountdown,
   msUntilNextNyMidnight,
   readStreak,
   recordDailyCompletion,
   streakLine,
-} from "./streak.js?v=20261231a";
+} from "./streak.js?v=20270101a";
 import {
   CHIPS,
   DEEP_SPACE_SCORE,
@@ -33,11 +33,11 @@ import {
   puzzleNumber,
   questionLimitMs,
   remainingAfter,
-} from "./board.js?v=20261231a";
-import { radarMarkup, SIGNALS } from "./icons.js?v=20261231a";
-import { ascentRocketMarkup, launchpadSceneMarkup, launchRocketMarkup, liftoffFxMarkup } from "./launchpad.js?v=20261231a";
-import { applyFlightProgress, ascentPlanetMarkup, flightPortrait, solarSystemMarkup } from "./planets.js?v=20261231a";
-import { ascentDetailsMarkup, ascentStarfieldMarkup, spacePalette } from "./ascent-sky.js?v=20261231a";
+} from "./board.js?v=20270101a";
+import { radarMarkup, SIGNALS } from "./icons.js?v=20270101a";
+import { ascentRocketMarkup, launchpadSceneMarkup, launchRocketMarkup, liftoffFxMarkup } from "./launchpad.js?v=20270101a";
+import { applyFlightProgress, ascentPlanetMarkup, flightPortrait, solarSystemMarkup } from "./planets.js?v=20270101a";
+import { ascentDetailsMarkup, ascentStarfieldMarkup, spacePalette } from "./ascent-sky.js?v=20270101a";
 import {
   chipSlam,
   hardwareClick,
@@ -57,7 +57,7 @@ import {
   thrusterDuration,
   timerTick,
   unlockAudio,
-} from "./audio.js?v=20261231a";
+} from "./audio.js?v=20270101a";
 import {
   hapticChip,
   hapticLiftoff,
@@ -66,7 +66,7 @@ import {
   hapticTick,
   hapticWin,
   initHaptics,
-} from "./haptics.js?v=20261231a";
+} from "./haptics.js?v=20270101a";
 
 const STORAGE_KEY = "make-it-to-pluto-v1";
 const FTUE_KEY = "plutonium_ftue_seen_v1";
@@ -99,9 +99,12 @@ const FTUE_STEPS = [
   {
     target: "#radar",
     title: "Radar Bar",
-    body: "The idle radar shows how many Easy, Medium, and Hard questions remain. Your wager spins it to reveal this round — Easy (25s) or Medium (30s) every day, plus Hard (35s) from Wednesday through Sunday — and launches the question.",
+    body: "The idle radar shows remaining counts in colored squares. Your wager spins it to reveal this round — Easy (25s) or Medium (30s) every day, plus Hard (35s) from Wednesday through Sunday — and launches the question.",
+    key: true,
   },
 ];
+
+const DIFFICULTY_KEY_MARKUP = `<span class="diff-key-line"><i class="diff-swatch easy" aria-hidden="true"></i> green = Easy · <i class="diff-swatch medium" aria-hidden="true"></i> gold = Medium · <i class="diff-swatch hard" aria-hidden="true"></i> coral = Hard</span>`;
 
 const els = {
   dayLabel: document.getElementById("day-label"),
@@ -2415,7 +2418,9 @@ function renderFtueStep() {
   }
   els.ftueStep.textContent = `Step ${state.ftueIndex + 1} of 3`;
   els.ftueTitle.textContent = step.title;
-  els.ftueCopy.textContent = step.body;
+  els.ftueCopy.innerHTML = step.key
+    ? `${escapeHtml(step.body)} ${DIFFICULTY_KEY_MARKUP}`
+    : escapeHtml(step.body);
   els.ftueNext.textContent = state.ftueIndex >= FTUE_STEPS.length - 1 ? "Done" : "Next";
   requestAnimationFrame(() => {
     placeFtue();

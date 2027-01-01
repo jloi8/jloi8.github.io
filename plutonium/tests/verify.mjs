@@ -292,9 +292,9 @@ assert("July is outside Santa hat season", !isSantaHatSeason(new Date("2026-07-0
 assert("hat=1 overrides the calendar and forces the hat on", shouldWearSantaHat(new Date("2026-07-04T16:00:00.000Z"), "?hat=1") && santaHatOverride("?hat=1") === true);
 assert("hat=0 overrides the calendar and forces the hat off", !shouldWearSantaHat(new Date("2026-12-24T17:00:00.000Z"), "?hat=0") && santaHatOverride("hat=0") === false);
 assert("Santa hat helper uses New York calendar dates", /timeZone: "America\/New_York"/.test(boardSource) && /export function isSantaHatSeason/.test(boardSource) && /month === "12"/.test(boardSource));
-assert("index.html cache-busts CSS and JS", /href="\.\/css\/app\.css\?v=20261231a"/.test(htmlSource) && /src="\.\/js\/app\.js\?v=20261231a"/.test(htmlSource));
-assert("app.js cache-busts the updated board module", /from "\.\/board\.js\?v=20261231a"/.test(appSource));
-assert("app.js cache-busts the updated audio module", /from "\.\/audio\.js\?v=20261231a"/.test(appSource));
+assert("index.html cache-busts CSS and JS", /href="\.\/css\/app\.css\?v=20270101a"/.test(htmlSource) && /src="\.\/js\/app\.js\?v=20270101a"/.test(htmlSource));
+assert("app.js cache-busts the updated board module", /from "\.\/board\.js\?v=20270101a"/.test(appSource));
+assert("app.js cache-busts the updated audio module", /from "\.\/audio\.js\?v=20270101a"/.test(appSource));
 assert("question timer pauses in the background and resumes from wall-clock remaining", /function pauseGameplay/.test(appSource) && /function resumeGameplay/.test(appSource) && /function resumeQuestionTimer/.test(appSource) && /state\.deadline - Date\.now\(\)/.test(appSource) && /pagehide", pauseGameplay/.test(appSource) && /pageshow", resumeGameplay/.test(appSource));
 assert("audio playback suspends while the page is hidden and reuses one HTML fallback player", /export function pauseAudio/.test(audioSource) && /export function resumeAudio/.test(audioSource) && /htmlPool/.test(audioSource) && /if \(audioBound\) return;/.test(audioSource));
 assert("locked radar is not rebuilt on every viewport tick", /alreadyLocked/.test(appSource) && /children\.length === 1/.test(appSource));
@@ -532,7 +532,7 @@ assert("wager buttons stay disabled through the spin and landed hold", /state\.s
 assert("viewport updates leave the reel unlocked while it is spinning", /if \(state\.lockedDifficulty && !state\.spinning\) lockReel\(state\.lockedDifficulty\)/.test(appSource) && /function spinReel[\s\S]*fillReelStrip\(\);\s*setReelLocked\(false\)/.test(appSource) && !/function spinReel[\s\S]*state\.lockedDifficulty = currentRound\(\)\.difficulty/.test(appSource));
 assert("reduced motion does not freeze the difficulty reel transform", !/prefers-reduced-motion: reduce[\s\S]{0,800}\.reel-strip/.test(cssSource) && !/prefers-reduced-motion: reduce[\s\S]{0,800}\.reel-window:not\(\.landed\)/.test(cssSource));
 assert("idle radar shows unknown difficulty as ???", /radar-face idle[\s\S]*\?\?\?/.test(iconsSource) && !/RADAR/.test(iconsSource) && !/<strong>READY<\/strong>/.test(iconsSource) && !/RADAR READY/i.test(appSource + htmlSource + cssSource + iconsSource));
-assert("idle radar markup shows remaining difficulty counts without round order", /radar-split/.test(iconsSource) && /Easy, \$\{medium\} Medium, \$\{hard\} Hard remaining/.test(iconsSource) && /radarMarkup\(null, remainingCounts\(\)\)/.test(appSource) && !/difficulties\.map/.test(iconsSource + appSource) && !/data-order/.test(iconsSource + htmlSource + appSource));
+assert("idle radar markup shows remaining difficulty counts without round order", /radar-split/.test(iconsSource) && /\$\{easy\} easy, \$\{medium\} medium, \$\{hard\} hard remaining/.test(iconsSource) && /radarMarkup\(null, remainingCounts\(\)\)/.test(appSource) && !/SPLIT_LABELS/.test(iconsSource) && !/difficulties\.map/.test(iconsSource + appSource) && !/data-order/.test(iconsSource + htmlSource + appSource));
 assert("locked radar still shows EASY MEDIUM HARD", /short: "EASY"/.test(iconsSource) && /short: "MEDIUM"/.test(iconsSource) && /short: "HARD"/.test(iconsSource));
 assert("wager category header is centered and enlarged", /body\[data-phase="category"\] \.stage-body[\s\S]*text-align:\s*center/.test(cssSource) && /body\[data-phase="category"\] \.eyebrow[\s\S]*text-align:\s*center/.test(cssSource) && /\.sector-title \{[\s\S]*text-align:\s*center/.test(cssSource) && /\.sector-title \{[\s\S]*font-size:\s*clamp\(1\.08rem/.test(cssSource));
 assert("sector eyebrow stays centered independently of launch and liftoff phases", /\.eyebrow \{[\s\S]*text-align:\s*center/.test(cssSource) && /\.eyebrow \{[\s\S]*width:\s*100%/.test(cssSource) && /\.eyebrow \{[\s\S]*padding-left:\s*0\.08em/.test(cssSource) && /\.eyebrow \{[\s\S]*letter-spacing:\s*0\.08em/.test(cssSource) && /\.sector-title \{[\s\S]*padding-left:\s*0\.02em/.test(cssSource) && /body\[data-phase="liftoff"\] \.eyebrow/.test(cssSource) && /body\[data-phase="launchpad"\] \.eyebrow/.test(cssSource));
@@ -540,8 +540,8 @@ assert("Before & After help matches the category case-insensitively", /function 
 assert("Before & After wager screen can render a contextual help button", /id="ba-help-btn"/.test(appSource) && /sector-help-btn/.test(appSource) && /withHelp: true/.test(appSource));
 assert("Before & After help modal explains the mashup with Wheel of Fortune Cookie", /id="ba-help-sheet"/.test(htmlSource) && /shared overlapping word/.test(htmlSource) && /TV letter-spinning game show meets a crispy takeout treat/.test(htmlSource) && /Wheel of <mark class="ba-bridge">Fortune<\/mark>/.test(htmlSource) && /<mark class="ba-bridge">Fortune<\/mark> Cookie/.test(htmlSource) && /Wheel of <mark class="ba-bridge">Fortune<\/mark> Cookie/.test(htmlSource));
 assert("Before & After help modal closes from Got it, backdrop, and Escape", /id="ba-help-close"/.test(htmlSource) && /event\.target === els\.baHelpSheet/.test(appSource) && /event\.key !== "Escape"/.test(appSource) && /closeBeforeAfterHelp\(\)/.test(appSource));
-assert("difficulty spinner is taller with larger badges", /--reel-h:\s*46px/.test(cssSource) && /\.radar-badge \{[\s\S]*font-size:\s*0\.58rem/.test(cssSource) && /\.radar-face\.idle strong \{[\s\S]*font-size:\s*0\.58rem/.test(cssSource));
-assert("idle spinner stacks a compact remaining split under ???", /\.radar-face\.idle \{[\s\S]*flex-direction:\s*column/.test(cssSource) && /\.radar-split \{[\s\S]*flex-wrap:\s*nowrap/.test(cssSource) && /\.radar-face\.idle \.radar-split-item\.is-zero \{[\s\S]*opacity:\s*0\.38/.test(cssSource));
+assert("difficulty spinner is taller with larger badges", /--reel-h:\s*46px/.test(cssSource) && /\.radar-badge \{[\s\S]*font-size:\s*0\.58rem/.test(cssSource) && /\.radar-face\.idle strong \{[\s\S]*font-size:\s*0\.88rem/.test(cssSource));
+assert("idle spinner right-aligns numbered difficulty squares beside centered ???", /\.radar-split \{[\s\S]*position:\s*absolute/.test(cssSource) && /\.radar-split \{[\s\S]*right:\s*6px/.test(cssSource) && /\.radar-face\.idle \.radar-split-item \{[\s\S]*width:\s*18px/.test(cssSource) && /\.radar-face\.idle \.radar-split-item\.is-zero \{[\s\S]*opacity:\s*0\.38/.test(cssSource) && /\.diff-key-line \{[\s\S]*white-space:\s*nowrap/.test(cssSource));
 assert("landed difficulty gets a locked-in highlight", /reel-window\.landed/.test(cssSource) && /classList\.add\("landed"\)/.test(appSource) && /@keyframes reel-land/.test(cssSource));
 assert("sound defaults on unless stored mute", /return localStorage.getItem\(MUTE_KEY\) === "1"/.test(audioSource));
 assert("iOS playback audio session is requested", /audioSession\.type = "playback"/.test(audioSource));
@@ -939,8 +939,9 @@ assert("info button sits in the top bar", /id="info-btn"/.test(htmlSource) && /a
 assert("mute control is an accessible 8-bit speaker icon", /id="mute-btn"/.test(htmlSource) && /aria-label="Mute sound"/.test(htmlSource) && /speaker-on/.test(htmlSource) && /speaker-off/.test(htmlSource) && /aria-label", muted \? "Unmute sound" : "Mute sound"/.test(appSource) && !/textContent = isMuted\(\) \? "Muted" : "Sound"/.test(appSource));
 assert("header controls share one pixel height", /--header-btn-h:\s*30px/.test(cssSource) && /\.top-actions \.chip-btn \{[\s\S]*height:\s*var\(--header-btn-h\)/.test(cssSource) && /\.mute-btn/.test(cssSource));
 assert("sound and help buttons are identical squares", /\.info-btn,\s*\.mute-btn \{[\s\S]*width:\s*var\(--header-btn-h\)/.test(cssSource) && /\.info-btn,\s*\.mute-btn \{[\s\S]*height:\s*var\(--header-btn-h\)/.test(cssSource) && /\.info-btn,\s*\.mute-btn \{[\s\S]*max-width:\s*var\(--header-btn-h\)/.test(cssSource));
-assert("how-to modal lists the four numbered steps", /id="help-sheet"/.test(htmlSource) && /Pick a fuel wager \(10–80\)/.test(htmlSource) && /idle spinner shows remaining Easy, Medium, and Hard counts/.test(htmlSource) && /Easy \(25s\) or Medium \(30s\) every day, plus Hard \(35s\) from Wednesday through Sunday/.test(htmlSource) && /Before &amp; After is a Hard category that appears once a week/.test(htmlSource) && /tap the mic to answer/.test(htmlSource) && /Reach Pluto \(320 pts\)/.test(htmlSource) && /perfect 360 for Deep Space/.test(htmlSource));
-assert("tour radar copy mentions remaining difficulty counts", /idle radar shows how many Easy, Medium, and Hard questions remain/.test(appSource));
+assert("how-to modal lists the four numbered steps", /id="help-sheet"/.test(htmlSource) && /Pick a fuel wager \(10–80\)/.test(htmlSource) && /idle spinner shows remaining counts in colored squares/.test(htmlSource) && /Easy \(25s\) or Medium \(30s\) every day, plus Hard \(35s\) from Wednesday through Sunday/.test(htmlSource) && /Before &amp; After is a Hard category that appears once a week/.test(htmlSource) && /tap the mic to answer/.test(htmlSource) && /Reach Pluto \(320 pts\)/.test(htmlSource) && /perfect 360 for Deep Space/.test(htmlSource));
+assert("how-to and tour show a one-line difficulty color key", /green = Easy/.test(htmlSource) && /gold = Medium/.test(htmlSource) && /coral = Hard/.test(htmlSource) && /diff-swatch easy/.test(htmlSource) && /green = Easy/.test(appSource) && /gold = Medium/.test(appSource) && /coral = Hard/.test(appSource) && /DIFFICULTY_KEY_MARKUP/.test(appSource));
+assert("tour radar copy mentions remaining difficulty counts", /idle radar shows remaining counts in colored squares/.test(appSource));
 assert("how-to and tour copy never place Before & After on Medium", !/Before & After[^\n]{0,80}Medium/.test(htmlSource + appSource) && !/medium or hard/.test(boardSource + htmlSource + appSource));
 assert("how-to modal closes from Got it and the backdrop", /id="help-close"/.test(htmlSource) && /event\.target === els\.helpSheet/.test(appSource));
 assert("replay tour button is present", /id="replay-tour"/.test(htmlSource) && /Replay Tour/.test(htmlSource));
@@ -3798,7 +3799,10 @@ try {
             hardZero,
             splitInside: Boolean(splitBox && splitBox.left >= reelBox.left - 0.5 && splitBox.right <= reelBox.right + 0.5 && splitBox.top >= reelBox.top - 0.5 && splitBox.bottom <= reelBox.bottom + 0.5),
             splitUnclipped: Boolean(split && split.scrollWidth <= split.clientWidth + 1 && reel.scrollWidth <= reel.clientWidth + 1),
-            splitSingleRow: Boolean(splitBox && splitBox.height <= 16),
+            splitSingleRow: Boolean(splitBox && splitBox.height <= 22),
+            splitRightAligned: Boolean(splitBox && reelBox && Math.abs(reelBox.right - splitBox.right) <= 10 && splitBox.left > (reelBox.left + reelBox.right) / 2),
+            splitClearOfIdle: Boolean(idle && splitBox && box(idle).right <= splitBox.left - 2),
+            splitHasNoWords: !/EASY|MED|HARD/.test(split?.textContent || ""),
             leakAttrs,
             radarHasOrderList: /easy,\s*easy|medium,\s*medium|hard,\s*hard/.test(radarHtml) || /data-difficulty=/.test(radarHtml),
             stageInside: inside(stage),
@@ -3826,8 +3830,8 @@ try {
       const label = `${viewport.width}x${viewport.height}`;
       assert(`wager category is centered and prominent at ${label}`, layout.phase === "category" && layout.titleAlign === "center" && layout.eyebrowAlign === "center" && layout.titleCentered && layout.eyebrowCenteredOnTitle && layout.titleSize >= 16, JSON.stringify(layout));
       const todaySplit = RAMPS[weekdayIndex(nyToday())];
-      assert(`idle radar shows ??? instead of RADAR READY at ${label}`, layout.idleText === "???" && layout.idleCentered && layout.radarReadyGone && layout.idleSize >= 7, JSON.stringify(layout));
-      assert(`idle spinner shows today's remaining difficulty counts at ${label}`, layout.splitCounts.easy === todaySplit.easy && layout.splitCounts.medium === todaySplit.medium && layout.splitCounts.hard === todaySplit.hard && layout.splitInside && layout.splitUnclipped && layout.splitSingleRow && layout.hardZero === (todaySplit.hard === 0) && !layout.radarHasOrderList && layout.leakAttrs.length === 0, JSON.stringify({ layout, todaySplit }));
+      assert(`idle radar shows ??? instead of RADAR READY at ${label}`, layout.idleText === "???" && layout.idleCentered && layout.radarReadyGone && layout.idleSize >= 12, JSON.stringify(layout));
+      assert(`idle spinner shows today's remaining difficulty counts at ${label}`, layout.splitCounts.easy === todaySplit.easy && layout.splitCounts.medium === todaySplit.medium && layout.splitCounts.hard === todaySplit.hard && layout.splitInside && layout.splitUnclipped && layout.splitSingleRow && layout.splitRightAligned && layout.splitClearOfIdle && layout.splitHasNoWords && layout.hardZero === (todaySplit.hard === 0) && !layout.radarHasOrderList && layout.leakAttrs.length === 0, JSON.stringify({ layout, todaySplit }));
       assert(`difficulty spinner sits below the category and above the wager grid at ${label}`, layout.reelHeight >= 40 && layout.categoryAboveRadar && layout.radarAboveTray && layout.radarInside && layout.trayInside, JSON.stringify(layout));
       assert(`wager layout stays unclipped without overflow at ${label}`, layout.stageInside && layout.titleInside && layout.noHorizontalOverflow && layout.longFits.every((row) => row.fits), JSON.stringify(layout));
       assert(`gameplay keeps run progress above one stage card at ${label}`, layout.telemetryGone && layout.oneStageCard && layout.statusInProgress, JSON.stringify(layout));
@@ -5920,6 +5924,7 @@ const readIdleSplit = `(() => {
   return {
     phase: document.body.dataset.phase,
     idle: document.querySelector(".radar-face.idle strong")?.textContent || "",
+    splitText: document.querySelector(".radar-split")?.textContent || "",
     badge: document.querySelector(".radar-badge")?.textContent || "",
     easy: items[0].count,
     medium: items[1].count,
@@ -5982,7 +5987,8 @@ try {
           && idle.countsGone
           && idle.splitFits
           && !idle.leak
-          && idle.labels.some((label) => label.includes(`${expected.easy} Easy`) && label.includes(`${expected.hard} Hard remaining`)),
+          && idle.labels.some((label) => label.toLowerCase().includes(`${expected.easy} easy`) && label.toLowerCase().includes(`${expected.hard} hard remaining`))
+          && !/EASY|MED|HARD/.test(idle.splitText || ""),
         JSON.stringify({ idle, expected }),
       );
       await page.close();

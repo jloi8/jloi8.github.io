@@ -4,12 +4,6 @@ export const SIGNALS = {
   hard: { name: "BLACK HOLE", short: "HARD", color: "#ff6b9d" },
 };
 
-const SPLIT_LABELS = {
-  easy: "EASY",
-  medium: "MED",
-  hard: "HARD",
-};
-
 export function signalDot(kind, size = 8) {
   const color = SIGNALS[kind]?.color || "#c9c2ff";
   return `<span class="signal-dot" style="width:${size}px;height:${size}px;background:${color};box-shadow:1px 1px 0 #0c0724"></span>`;
@@ -26,7 +20,7 @@ function remainingSplitMarkup(remaining) {
     .map((kind) => {
       const count = remainingCount(left[kind]);
       const zero = count === 0 ? " is-zero" : "";
-      return `<span class="radar-split-item ${kind}${zero}">${signalDot(kind, 6)}<b>${SPLIT_LABELS[kind]}</b><em>${count}</em></span>`;
+      return `<span class="radar-split-item ${kind}${zero}"><em>${count}</em></span>`;
     })
     .join("");
 }
@@ -37,7 +31,7 @@ export function radarMarkup(kind, remaining = null) {
     const easy = remainingCount(left.easy);
     const medium = remainingCount(left.medium);
     const hard = remainingCount(left.hard);
-    return `<div class="radar-face idle" aria-label="Difficulty unknown. ${easy} Easy, ${medium} Medium, ${hard} Hard remaining"><strong>???</strong><span class="radar-split" aria-hidden="true">${remainingSplitMarkup({ easy, medium, hard })}</span></div>`;
+    return `<div class="radar-face idle" aria-label="Difficulty unknown. ${easy} easy, ${medium} medium, ${hard} hard remaining"><strong>???</strong><span class="radar-split" aria-hidden="true">${remainingSplitMarkup({ easy, medium, hard })}</span></div>`;
   }
   const signal = SIGNALS[kind];
   return `<div class="radar-face ${kind}"><span class="radar-badge">${signal.short}</span></div>`;

@@ -1,5 +1,5 @@
-import { DEEP_SPACE_SCORE, PLANETS, PLUTO_SCORE } from "./board.js?v=20261231a";
-import { ROCKET_PALETTE, ROCKET_ROWS, astroSantaHatMarkup } from "./launchpad.js?v=20261231a";
+import { DEEP_SPACE_SCORE, PLANETS, PLUTO_SCORE } from "./board.js?v=20270101a";
+import { ROCKET_PALETTE, ROCKET_ROWS, astroSantaHatMarkup } from "./launchpad.js?v=20270101a";
 
 export const TRACK = [
   [30, 78],

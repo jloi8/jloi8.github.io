@@ -644,16 +644,15 @@ button, input { font: inherit; }
 .radar-face.medium .radar-badge { background: var(--gold); color: var(--ink); }
 .radar-face.hard .radar-badge { background: var(--crimson); color: var(--ink); }
 .radar-face.idle {
-  flex-direction: column;
+  position: relative;
   justify-content: center;
-  gap: 3px;
-  padding: 2px 6px;
   min-width: 0;
+  padding: 0 72px;
 }
 
 .radar-face.idle strong {
   color: var(--cyan);
-  font-size: 0.58rem;
+  font-size: 0.88rem;
   letter-spacing: 0.28em;
   line-height: 1;
   margin-right: -0.28em;
@@ -661,56 +660,81 @@ button, input { font: inherit; }
 }
 
 .radar-split {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-end;
   flex-wrap: nowrap;
-  gap: 8px;
-  max-width: 100%;
-  min-width: 0;
+  gap: 4px;
   white-space: nowrap;
 }
 
 .radar-face.idle .radar-split,
 .radar-face.idle .radar-split-item,
-.radar-face.idle .radar-split-item b,
 .radar-face.idle .radar-split-item em {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   letter-spacing: 0;
 }
 
 .radar-face.idle .radar-split-item {
-  gap: 3px;
   flex: 0 0 auto;
-  color: var(--ivory);
+  width: 18px;
+  height: 18px;
+  border: 2px solid #fff8e7;
+  box-shadow: 1px 1px 0 var(--shadow);
+  color: var(--ink);
   font-family: var(--hud);
-  font-size: 0.38rem;
+  font-size: 0.46rem;
   line-height: 1;
 }
 
-.radar-face.idle .radar-split-item b,
 .radar-face.idle .radar-split-item em {
   font-family: var(--hud);
   font-size: inherit;
   font-weight: 400;
   font-style: normal;
+  color: var(--ink);
 }
 
-.radar-face.idle .radar-split-item.easy b,
-.radar-face.idle .radar-split-item.easy em { color: var(--mint); }
-.radar-face.idle .radar-split-item.medium b,
-.radar-face.idle .radar-split-item.medium em { color: var(--amber); }
-.radar-face.idle .radar-split-item.hard b,
-.radar-face.idle .radar-split-item.hard em { color: var(--crimson); }
+.radar-face.idle .radar-split-item.easy { background: var(--mint); }
+.radar-face.idle .radar-split-item.medium { background: var(--gold); }
+.radar-face.idle .radar-split-item.hard { background: var(--crimson); }
 
 .radar-face.idle .radar-split-item.is-zero {
   opacity: 0.38;
 }
 
-.radar-face.idle .radar-split-item .signal-dot {
-  flex: 0 0 auto;
+.diff-key-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 3px;
+  margin: 6px 0 0;
+  max-width: 100%;
+  color: var(--muted);
+  font-family: var(--read);
+  font-size: 0.58rem;
+  line-height: 1.3;
+  white-space: nowrap;
 }
+
+.diff-swatch {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  flex: 0 0 auto;
+  border: 1px solid #fff8e7;
+  box-shadow: 1px 1px 0 var(--shadow);
+}
+
+.diff-swatch.easy { background: var(--mint); }
+.diff-swatch.medium { background: var(--gold); }
+.diff-swatch.hard { background: var(--crimson); }
 .radar-face.easy strong { color: var(--mint); }
 .radar-face.medium strong { color: var(--amber); }
 .radar-face.hard strong { color: var(--crimson); }
@@ -2292,10 +2316,10 @@ body.page-hidden .daily-rank-marker {
   .radar { margin: 8px 0 10px; }
   :root { --reel-h: 40px; }
   .radar-badge { padding: 5px 8px; font-size: 0.54rem; }
-  .radar-face.idle { gap: 2px; padding: 1px 4px; }
-  .radar-face.idle strong { font-size: 0.5rem; }
-  .radar-split { gap: 6px; }
-  .radar-face.idle .radar-split-item { font-size: 0.34rem; gap: 2px; }
+  .radar-face.idle { padding: 0 68px; }
+  .radar-face.idle strong { font-size: 0.8rem; }
+  .radar-split { right: 5px; gap: 3px; }
+  .radar-face.idle .radar-split-item { width: 16px; height: 16px; font-size: 0.4rem; }
 }
 
 @media (min-height: 800px) {
@@ -2347,8 +2371,10 @@ body.page-hidden .daily-rank-marker {
     letter-spacing: 0.02em;
   }
   .reel-bezel { gap: 4px; padding: 3px; }
-  .radar-split { gap: 5px; }
-  .radar-face.idle .radar-split-item { font-size: 0.32rem; }
+  .radar-face.idle { padding: 0 62px; }
+  .radar-split { right: 4px; gap: 3px; }
+  .radar-face.idle .radar-split-item { width: 16px; height: 16px; font-size: 0.4rem; }
+  .diff-key-line { font-size: 0.52rem; gap: 2px; }
 }
 
 .answer-field .answer-input {
@@ -2663,6 +2689,10 @@ body.cockpit-return .stage-status {
   color: var(--ivory);
   font-family: var(--body);
   font-weight: 700;
+}
+
+.howto .diff-key-line {
+  margin-top: 6px;
 }
 
 .replay-tour {
