@@ -262,15 +262,11 @@ export function createSlopeScene() {
       const cx = trailCenter(z, dist, terrain);
       px(ctx, 0, y, SLOPE_W, 1, time.snow);
       const left = cx - half;
-      px(ctx, left, y, half * 2, 1, "#fff8e7");
-      const grooves = 5;
-      for (let g = 1; g < grooves; g += 1) {
-        const gx = left + (half * 2 * g) / grooves;
-        px(ctx, gx, y, 1, 1, time.snowShade);
-      }
-      if (terrain.ice && Math.floor(world) % 11 === 0) px(ctx, left + 3, y, 2, 1, "#c5e7f4");
-      px(ctx, left, y, 1 + persp, 1, time.haze);
-      px(ctx, cx + half - 1, y, 1 + persp, 1, time.haze);
+      const width = half * 2;
+      const edge = Math.max(2, Math.round(half * 0.18));
+      px(ctx, left - 1, y, width + 2, 1, time.snowShade);
+      px(ctx, left, y, width, 1, "#fff6e4");
+      px(ctx, left + edge, y, Math.max(1, width - edge * 2), 1, "#fff8e7");
     }
 
     px(ctx, 0, HORIZON - 2, SLOPE_W, 7, time.haze);
@@ -416,9 +412,9 @@ export function createSlopeScene() {
     const rows = skierFrame(pose, state.lean, Math.floor(state.t * 12));
     const scale = 1;
     const cx = trailCenter(0.72, state.distance, state.world.terrain);
-    const x = Math.round(cx - 13 * scale + state.skierX);
-    const y = Math.round(172 + state.wobble);
-    px(ctx, x + 6, y + 22, 14, 2, state.world.time.snowShade);
+    const x = Math.round(cx - 12 * scale + state.skierX);
+    const y = Math.round(174 + state.wobble);
+    px(ctx, x + 5, y + 18, 14, 2, state.world.time.snowShade);
     const tilt = state.mode === "wobble" ? 0 : clamp(Math.round(state.lean * 5), -5, 5);
     rows.forEach((line, row) => {
       const shift = Math.round(((rows.length - row) / rows.length) * tilt);
@@ -428,6 +424,13 @@ export function createSlopeScene() {
         px(ctx, x + col * scale + shift, y + row * scale, scale, scale, color);
       }
     });
+    if (state.mode !== "wobble") {
+      const flutter = state.reduced ? 0 : Math.round(Math.sin(state.distance * 0.2 + state.lean) * 2);
+      const scarfX = x + 16 + Math.round(state.lean * 2);
+      px(ctx, scarfX, y + 8, 3, 1, "#ffd94a");
+      px(ctx, scarfX + 2, y + 9 + flutter, 3, 1, "#ffd94a");
+      px(ctx, scarfX + 4, y + 8 + flutter, 2, 1, "#fff8e7");
+    }
   }
 
   function mapPoint(score) {
