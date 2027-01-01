@@ -221,22 +221,26 @@ export function createSlopeScene() {
     for (let y = HORIZON; y < SLOPE_H; y += 1) {
       const z = (y - HORIZON) / (SLOPE_H - HORIZON);
       const persp = z * z;
-      const world = dist * (0.35 + persp * 2.4);
+      const world = dist * (0.28 + persp * 2.6);
       const half = (8 + persp * 74) * (terrain.width || 1);
       const cx = trailCenter(z, dist, terrain);
-      const mogul = Math.sin(world * 0.55) * (1 + persp * 3);
-      const grooveGap = Math.max(1, Math.round(1 + persp * 7));
-      const cord = Math.floor(world * 1.8) % 2;
-      const shade = cord ? time.snowShade : time.snow;
-      px(ctx, 0, y, SLOPE_W, 1, shade);
+      const roller = Math.sin(world * 0.22 + z) * (0.4 + persp);
+      px(ctx, 0, y, SLOPE_W, 1, time.snow);
+      if (roller > 0.85) {
+        px(ctx, 6, y, 10 + persp * 8, 1, time.snowShade);
+        px(ctx, SLOPE_W - 18 - persp * 8, y, 10 + persp * 8, 1, time.snowShade);
+      }
       const left = cx - half;
-      px(ctx, left, y, half * 2, 1, cord ? time.snow : "#ffffff");
-      if (y % grooveGap === 0) px(ctx, left + 1, y, Math.max(2, half * 2 - 2), 1, time.snowShade);
-      if (mogul > 1.6) px(ctx, left + 2, y, half * 2 - 4, 1, time.snowShade);
-      if (terrain.ice && cord && y % 3 === 0) px(ctx, left + 3, y, 4, 1, "#b9e4f2");
-      px(ctx, left, y, 1 + persp * 2, 1, time.haze);
-      px(ctx, cx + half - 1, y, 1 + persp * 2, 1, time.haze);
-      if (terrain.posts && Math.floor(world) % 18 === 0) {
+      px(ctx, left, y, half * 2, 1, "#ffffff");
+      const grooves = 6;
+      for (let g = 1; g < grooves; g += 1) {
+        const gx = left + (half * 2 * g) / grooves;
+        px(ctx, gx, y, 1, 1, time.snowShade);
+      }
+      if (terrain.ice && Math.floor(world) % 9 === 0) px(ctx, left + 4, y, 3, 1, "#c5e7f4");
+      px(ctx, left, y, 1 + persp, 1, time.haze);
+      px(ctx, cx + half - 1, y, 1 + persp, 1, time.haze);
+      if (terrain.posts && Math.floor(world) % 22 === 0) {
         px(ctx, left - 2, y - 3 * persp, 1, 3 + persp * 3, "#e85d4c");
         px(ctx, cx + half + 1, y - 3 * persp, 1, 3 + persp * 3, "#2f6fbf");
       }
@@ -252,6 +256,7 @@ export function createSlopeScene() {
       const y = HORIZON + 4 + z * z * 128;
       const scale = 0.7 + z * 3.4;
       const x = trailCenter(z, dist, terrain) + side * (16 + z * 58) - 3 * scale;
+      px(ctx, x - 2, y + 2, 8 * scale, 2 + scale, time.snowShade);
       drawPine(ctx, x, y - 9 * scale, scale, time);
     }
 
@@ -327,8 +332,8 @@ export function createSlopeScene() {
     else if (state.mode === "carve" && Math.abs(state.lean) > 0.85) pose = "plant";
     const rows = skierFrame(pose, state.lean, Math.floor(state.t * 12));
     const scale = 2;
-    const x = Math.round(SLOPE_W / 2 - 11 * scale + state.skierX + sway());
-    const y = Math.round(168 + state.wobble);
+    const x = Math.round(SLOPE_W / 2 - 13 * scale + state.skierX + sway());
+    const y = Math.round(158 + state.wobble);
     drawPixelSprite(ctx, rows, SKIER_PALETTE, x, y, scale);
   }
 
@@ -374,7 +379,11 @@ export function createSlopeScene() {
     });
 
     const here = mapPoint(state.elevation);
-    drawPixelSprite(ctx, SKIER_BACK_ROWS, SKIER_PALETTE, here.x - 22, here.y - 36, 2);
+    px(ctx, here.x - 2, here.y - 6, 4, 3, "#1b3a4a");
+    px(ctx, here.x - 3, here.y - 3, 6, 3, "#245ea8");
+    px(ctx, here.x - 3, here.y, 6, 1, "#f7fcff");
+    px(ctx, here.x + 4, here.y - 8, 1, 6, "#102033");
+    px(ctx, here.x + 5, here.y - 8, 3, 2, "#e85d4c");
     drawLodge(ctx, 108, 206, 1.3);
   }
 
