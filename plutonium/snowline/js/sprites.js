@@ -91,11 +91,91 @@ export const SKIER_TUMBLE_ROWS = [
   "................",
 ];
 
+export const SKIER_BACK_ROWS = [
+  "......kkkk......",
+  ".....krrrrk.....",
+  "....krryyrrk....",
+  "....krrrrrrk....",
+  ".....krrrrk.....",
+  "....kkbbbbkk....",
+  "...kbbwbbwbbk...",
+  "..ykbwbbbbwbyk..",
+  "...ykbbbbbbky...",
+  "....kbbkkbbk....",
+  "....kd....dk....",
+  "...knn....nnk...",
+  "..knnnk..knnnk..",
+  ".kwwwwk..kwwwwk.",
+  "................",
+  "................",
+];
+
+export const SKIER_BACK_LEFT_ROWS = [
+  "...kkkk.........",
+  "..krrrrk........",
+  ".krryyrrk.......",
+  ".krrrrrrk.......",
+  "..krrrrk........",
+  ".kkbbbbkk.......",
+  "kbbwbbwbbk......",
+  "ykbwbbbbwbyk....",
+  ".ykbbbbbbky.....",
+  "..kbbkkbbk......",
+  "..kd....dk......",
+  ".knn....nnk.....",
+  "knnnk..knnnk....",
+  "kwwwwk.kwwwwk...",
+  "................",
+  "................",
+];
+
+export const SKIER_BACK_RIGHT_ROWS = [
+  ".........kkkk...",
+  "........krrrrk..",
+  ".......krryyrrk.",
+  ".......krrrrrrk.",
+  "........krrrrk..",
+  ".......kkbbbbkk.",
+  "......kbbwbbwbbk",
+  "....ykbwbbbbwbyk",
+  ".....ykbbbbbbky.",
+  "......kbbkkbbk..",
+  "......kd....dk..",
+  ".....knn....nnk.",
+  "....knnnk..knnnk",
+  "...kwwwwk.kwwwwk",
+  "................",
+  "................",
+];
+
+export const SKIER_BACK_WOBBLE_ROWS = [
+  "y.....kkkk.....y",
+  "yk...krrrrk...ky",
+  ".k..krryyrrk..k.",
+  "....krrrrrrk....",
+  ".....krrrrk.....",
+  "....kkbbbbkk....",
+  "...kbbwbbwbbk...",
+  "..ykbwbbbbwbyk..",
+  "...ykbbbbbbky...",
+  "....kbbkkbbk....",
+  "...kd......dk...",
+  "..knn......nnk..",
+  ".knnnk....knnnk.",
+  "kwwwwk....kwwwwk",
+  "................",
+  "................",
+];
+
 export const SKIER_POSES = {
   idle: SKIER_ROWS,
   carve: SKIER_CARVE_ROWS,
   jump: SKIER_JUMP_ROWS,
   tumble: SKIER_TUMBLE_ROWS,
+  back: SKIER_BACK_ROWS,
+  backLeft: SKIER_BACK_LEFT_ROWS,
+  backRight: SKIER_BACK_RIGHT_ROWS,
+  backWobble: SKIER_BACK_WOBBLE_ROWS,
 };
 
 export function drawPixelSprite(ctx, rows, palette, x, y, scale = 4) {

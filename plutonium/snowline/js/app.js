@@ -1,29 +1,34 @@
-import { SONG_BANK, songById } from "./songs.js?v=20261230a";
-import { AUTOCOMPLETE_CATALOG } from "./catalog.js?v=20261230a";
-import { autocompleteSongs } from "./matcher.js?v=20261230a";
+import { SONG_BANK, songById } from "./songs.js?v=20270101c";
+import { AUTOCOMPLETE_CATALOG } from "./catalog.js?v=20270101c";
+import { autocompleteSongs } from "./matcher.js?v=20270101c";
 import {
   CLUE_LABELS,
+  CLUE_VALUES,
   FTUE_KEY,
   LEGACY_RUN_STORE_KEY,
+  MAX_CLUE_STEP,
   RUN_STORE_KEY,
+  canRevealClue,
   continueAfterReveal,
   createRun,
+  crossedCheckpoint,
   currentRound,
   currentSong,
-  dropLedge,
   formatLaunchDate,
   hydrateRun,
+  nextClueLabel,
   nyToday,
-  pointsForLedge,
+  pointsForStep,
   puzzleNumber,
   rankForElevation,
+  revealNextClue,
   serializeRun,
   skipSong,
   startRun,
   statusLine,
   submitGuess,
   unlockedClues,
-} from "./game.js?v=20261230a";
+} from "./game.js?v=20270101c";
 import {
   formatCountdown,
   msUntilNextNyMidnight,
@@ -31,25 +36,27 @@ import {
   readStreak,
   recordDailyCompletion,
   streakLine,
-} from "./streak.js?v=20261230a";
-import { buildShareText, challengeBannerText, challengeVerdict, readChallengeScore } from "./share.js?v=20261230a";
-import { SHARE_CARD_FILENAME, canvasToBlob, renderShareCard } from "./share-card.js?v=20261230a";
+} from "./streak.js?v=20270101c";
+import { buildShareText, challengeBannerText, challengeVerdict, readChallengeScore } from "./share.js?v=20270101c";
+import { SHARE_CARD_FILENAME, canvasToBlob, renderShareCard } from "./share-card.js?v=20270101c";
 import {
   isMuted,
   setMuted,
   sfxCarve,
   sfxClick,
   sfxFanfare,
+  sfxMilestone,
   sfxMiss,
   sfxSparkle,
   sfxWin,
   sfxWipeout,
+  sfxWobble,
   toggleMute,
   unlockAudio,
-} from "./audio.js?v=20261230a";
-import { getCachedPreview, pausePreparedPreview, playPreparedPreview, prefetchPreview } from "./preview.js?v=20261230a";
-import { alpineDioramaSvg, skierSvg, slopeSceneSvg } from "./sprites.js?v=20261230a";
-import { recordSnowlineDailyCompletion, studioFooterHtml } from "./studio.js?v=20261230a";
+} from "./audio.js?v=20270101c";
+import { getCachedPreview, pausePreparedPreview, playPreparedPreview, prefetchPreview } from "./preview.js?v=20270101c";
+import { alpineDioramaSvg, skierSvg } from "./sprites.js?v=20270101c";
+import { recordSnowlineDailyCompletion, studioFooterHtml } from "./studio.js?v=20270101c";
 import {
   SCORE_BUCKETS,
   betterThanPercent,
@@ -58,7 +65,9 @@ import {
   percentileHeadline,
   playerBucketIndex,
   shareTopPercent,
-} from "./api.js?v=20261230a";
+} from "./api.js?v=20270101c";
+import { applyWorldPalette, worldForDate } from "./terrain.js?v=20270101c";
+import { carveDurationMs, createSlopeScene } from "./slope.js?v=20270101c";
 
 const params = new URLSearchParams(location.search);
 const forcedDate = /^\d{4}-\d{2}-\d{2}$/.test(params.get("date") || "") ? params.get("date") : null;
@@ -92,12 +101,18 @@ const els = {
   toast: document.getElementById("toast"),
   shareCanvas: document.getElementById("share-canvas"),
   snow: document.getElementById("snow"),
+  descent: document.getElementById("descent"),
+  descentCanvas: document.getElementById("descent-canvas"),
+  descentDelta: document.getElementById("descent-delta"),
+  descentScore: document.getElementById("descent-score"),
+  descentMilestone: document.getElementById("descent-milestone"),
+  descentContinue: document.getElementById("descent-continue"),
 };
 
 const FTUE_STEPS = [
-  { title: "Summit lyric", copy: "Each song starts at 100 with one iconic line. Read it before you guess.", target: "#clue-now" },
-  { title: "Guess or drop", copy: "Type or pick the song title. Drop a ledge to unlock the next clue for 20 pts.", target: "#guess-input" },
-  { title: "Ride the snowline", copy: "Five songs make a 500-pt run. Earlier hits keep more of the mountain.", target: "#drop-btn" },
+  { title: "Opening lyric", copy: "Each song starts at 100 with one opening line. Read it before you guess.", target: "#clue-now" },
+  { title: "Spend a clue", copy: "Reveal the next clue in order: second lyric, then genre, then artist. The song drops 100 → 75 → 50 → 25.", target: "#reveal-btn" },
+  { title: "Ski the mountain", copy: "A correct guess scores the song's current value and carves that far downhill. Checkpoints land every 100.", target: "#guess-input" },
 ];
 
 let today = forcedDate || nyToday();
@@ -113,9 +128,20 @@ let dailyStats = null;
 let percentileAnim = 0;
 let percentileToken = 0;
 let skiBusy = false;
+let world = worldForDate(today);
+const playSlope = createSlopeScene();
+const descentSlope = createSlopeScene();
+let descentContinueWait = null;
 
 function todayKey() {
   return forcedDate || nyToday();
+}
+
+function paintWorld(date = run?.date || todayKey()) {
+  world = worldForDate(date);
+  applyWorldPalette(world);
+  playSlope.setWorld(date);
+  descentSlope.setWorld(date);
 }
 
 function loadStore() {
@@ -160,16 +186,28 @@ function showToast(message) {
   toastTimer = setTimeout(() => els.toast.classList.add("hidden"), 1800);
 }
 
+function pinToVisualViewport() {
+  window.scrollTo(0, 0);
+  document.documentElement.scrollTop = 0;
+  document.body.scrollTop = 0;
+}
+
 function updateViewport() {
   const vv = window.visualViewport;
   const height = vv ? vv.height : window.innerHeight;
-  const offset = vv ? vv.offsetTop : 0;
+  const offsetTop = vv ? vv.offsetTop : 0;
+  const offsetLeft = vv ? vv.offsetLeft : 0;
   document.documentElement.style.setProperty("--vvh", `${Math.round(height)}px`);
-  document.documentElement.style.setProperty("--vv-top", `${Math.round(offset)}px`);
+  document.documentElement.style.setProperty("--vv-top", `${Math.round(offsetTop)}px`);
   document.documentElement.style.setProperty("--vv-height", `${Math.round(height)}px`);
-  document.documentElement.style.setProperty("--vv-offset-top", `${Math.round(offset)}px`);
-  const keyboard = Boolean(vv && window.innerHeight - vv.height > 80);
+  document.documentElement.style.setProperty("--vv-offset-top", `${Math.round(offsetTop)}px`);
+  document.documentElement.style.setProperty("--vv-offset-left", `${Math.round(offsetLeft)}px`);
+  const occluded = vv ? window.innerHeight - vv.height - vv.offsetTop : 0;
+  const keyboard = Boolean(vv && (window.innerHeight - vv.height > 80 || occluded > 80 || vv.offsetTop > 40));
   document.body.classList.toggle("keyboard-up", keyboard && run.phase === "play");
+  pinToVisualViewport();
+  playSlope.resize();
+  descentSlope.resize();
 }
 
 function syncMuteUi() {
@@ -215,6 +253,7 @@ function challengeVerdictHtml() {
 
 function renderLaunch() {
   setPhase("launch");
+  paintWorld(run.date);
   els.launchDate.textContent = formatLaunchDate(run.date);
   syncChallengeBanner();
   if (els.launchDiorama) els.launchDiorama.innerHTML = alpineDioramaSvg();
@@ -223,53 +262,56 @@ function renderLaunch() {
   resumeSnow();
 }
 
-function mountainHtml(ledge) {
-  const top = 8 + ledge * 16;
-  const ledges = [0, 1, 2, 3, 4]
-    .map((i) => `<i class="ledge" style="top:${16 + i * 16}%"><b>${LEDGE_MARKS[i]}</b></i>`)
-    .join("");
-  return `<div class="mountain" id="mountain">
-    <div class="slope-scene">${slopeSceneSvg()}</div>
-    ${ledges}
-    <div class="skier-wrap" id="skier" style="top:${top}%">${skierSvg(3)}</div>
-    <div class="snow-puff hidden" id="snow-puff" aria-hidden="true"></div>
+function valueMeterHtml(step) {
+  return `<div class="value-meter" id="value-meter" aria-label="Song value ${pointsForStep(step)}">
+    ${CLUE_VALUES.map((value, i) => `<b class="${i === step ? "now" : i < step ? "spent" : ""}">${value}</b>`).join("<i>→</i>")}
   </div>`;
 }
 
-const LEDGE_MARKS = ["100", "80", "60", "40", "20"];
-
 function renderPlay() {
   stopPreview();
+  hideDescent();
   setPhase("play");
+  paintWorld(run.date);
   const song = currentSong(run);
   const round = currentRound(run);
-  const clues = unlockedClues(song, round.ledge);
+  const clues = unlockedClues(song, round.clueStep);
   const clueHtml = clues
     .map((clue, i) => {
       const current = i === clues.length - 1;
       return `<div class="clue-card ${current ? "" : "old"}" ${current ? 'id="clue-now"' : ""}>
-        <p class="clue-kicker">${clue.label} · ${pointsForLedge(i)}</p>
+        <p class="clue-kicker">${clue.label}</p>
         <p class="clue-text">${escapeHtml(clue.text)}</p>
       </div>`;
     })
     .join("");
+  const revealLabel = canRevealClue(run)
+    ? `REVEAL ${nextClueLabel(round.clueStep).toUpperCase()} · ${pointsForStep(round.clueStep + 1)}`
+    : "NO MORE CLUES";
   els.stageBody.innerHTML = `
-    ${mountainHtml(round.ledge)}
-    <div class="clue-stack">${clueHtml}</div>
+    <div class="slope-stage" id="slope-stage">
+      <canvas id="slope-canvas" class="slope-canvas" aria-hidden="true"></canvas>
+    </div>
+    ${valueMeterHtml(round.clueStep)}
+    <div class="clue-stack" id="clue-stack">${clueHtml}</div>
     <div class="guess-wrap" id="guess-wrap">
       <input class="guess-input" id="guess-input" type="text" inputmode="search" autocomplete="off" placeholder="Guess the song" />
       <div class="song-list hidden" id="song-list"></div>
     </div>
     <div class="actions">
       <button class="primary-btn" id="guess-btn" type="button">SUBMIT</button>
-      <button class="ghost-btn" id="drop-btn" type="button">DROP LEDGE</button>
+      <button class="ghost-btn" id="reveal-btn" type="button" ${canRevealClue(run) ? "" : "disabled"}>${revealLabel}</button>
       <button class="ghost-btn skip" id="skip-btn" type="button">SKIP · WIPEOUT</button>
     </div>
   `;
+  const canvas = document.getElementById("slope-canvas");
+  playSlope.attach(canvas);
+  playSlope.setIdle(run.elevation);
   bindPlay();
   persist();
   prefetchCurrentSong();
   maybeStartFtue();
+  updateViewport();
 }
 
 function bindPlay() {
@@ -292,6 +334,9 @@ function bindPlay() {
       )
       .join("");
   });
+  list.addEventListener("pointerdown", (event) => {
+    event.preventDefault();
+  });
   list.addEventListener("click", (event) => {
     const btn = event.target.closest(".song-option");
     if (!btn) return;
@@ -300,7 +345,10 @@ function bindPlay() {
     input.value = song ? song.title : input.value;
     list.classList.add("hidden");
   });
-  input.addEventListener("focus", updateViewport);
+  input.addEventListener("focus", () => {
+    updateViewport();
+    pinToVisualViewport();
+  });
   input.addEventListener("blur", () => {
     setTimeout(updateViewport, 50);
   });
@@ -311,7 +359,7 @@ function bindPlay() {
     }
   });
   document.getElementById("guess-btn").addEventListener("click", onGuess);
-  document.getElementById("drop-btn").addEventListener("click", onDrop);
+  document.getElementById("reveal-btn").addEventListener("click", onReveal);
   document.getElementById("skip-btn").addEventListener("click", onSkip);
 }
 
@@ -327,74 +375,105 @@ function prefersReducedMotion() {
   return Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches);
 }
 
-function waitMs(ms) {
-  return new Promise((resolve) => setTimeout(resolve, prefersReducedMotion() ? 0 : ms));
-}
-
-function puffMarkup(count, spread) {
-  return Array.from({ length: count }, (_, i) => {
-    const dx = `${(i % 2 ? 1 : -1) * (8 + i * spread)}px`;
-    const dy = `${-10 - (i % 4) * 6}px`;
-    return `<i style="left:${10 + i * 8}px;top:${18 + (i % 3) * 6}px;--dx:${dx};--dy:${dy}"></i>`;
-  }).join("");
-}
-
-function setSkierPose(pose) {
-  const skier = document.getElementById("skier");
-  if (skier) skier.innerHTML = skierSvg(3, pose);
-}
-
-function spawnPuff(kind = "puff") {
-  const mountain = document.getElementById("mountain");
-  const skier = document.getElementById("skier");
-  if (!mountain || !skier) return;
-  mountain.querySelectorAll(".snow-puff, .snow-spray").forEach((node) => node.remove());
-  const puff = document.createElement("div");
-  puff.className = kind === "spray" ? "snow-spray" : "snow-puff";
-  puff.style.top = skier.style.top;
-  puff.innerHTML = puffMarkup(kind === "spray" ? 12 : 7, kind === "spray" ? 6 : 4);
-  mountain.appendChild(puff);
-}
-
-function keepMountainVisible() {
+function keepPlayfieldStable() {
   document.getElementById("guess-input")?.blur();
   document.getElementById("song-list")?.classList.add("hidden");
   document.body.classList.remove("keyboard-up");
+  pinToVisualViewport();
 }
 
-async function animateCarveDrop(nextLedge) {
-  keepMountainVisible();
-  const skier = document.getElementById("skier");
-  if (!skier) return;
-  setSkierPose("carve");
-  skier.classList.add("is-carving");
-  spawnPuff("puff");
-  skier.style.top = `${8 + nextLedge * 16}%`;
-  await waitMs(400);
-  skier.classList.remove("is-carving");
-  setSkierPose("idle");
+function showDescent() {
+  els.descent?.classList.remove("hidden");
+  els.descent?.setAttribute("aria-hidden", "false");
+  document.body.classList.add("descent-active");
+  descentSlope.attach(els.descentCanvas);
+  descentSlope.setWorld(run.date);
 }
 
-async function animateSolve() {
-  keepMountainVisible();
-  const skier = document.getElementById("skier");
-  if (!skier) return;
-  setSkierPose("jump");
-  skier.classList.add("is-jumping");
-  spawnPuff("spray");
-  await waitMs(640);
-  skier.classList.remove("is-jumping");
+function hideDescent() {
+  els.descent?.classList.add("hidden");
+  els.descent?.classList.remove("waiting");
+  els.descent?.setAttribute("aria-hidden", "true");
+  document.body.classList.remove("descent-active");
+  els.descentMilestone?.classList.add("hidden");
+  els.descentContinue?.classList.add("hidden");
+  descentSlope.stop();
 }
 
-async function animateWipeout() {
-  keepMountainVisible();
-  const skier = document.getElementById("skier");
-  if (!skier) return;
-  setSkierPose("tumble");
-  skier.classList.add("is-tumbling");
-  spawnPuff("puff");
-  await waitMs(660);
-  skier.classList.remove("is-tumbling");
+function renderDescentHud(from, shown, gained) {
+  if (els.descentDelta) els.descentDelta.textContent = `+${Math.max(0, Math.round(gained))}`;
+  if (els.descentScore) els.descentScore.textContent = `${Math.round(from)} → ${Math.round(shown)}`;
+}
+
+function waitForDescentContinue() {
+  return new Promise((resolve) => {
+    const btn = els.descentContinue;
+    if (!btn) {
+      resolve();
+      return;
+    }
+    btn.classList.remove("hidden");
+    els.descent?.classList.add("waiting");
+    const finish = () => {
+      btn.classList.add("hidden");
+      els.descent?.classList.remove("waiting");
+      btn.removeEventListener("click", finish);
+      descentContinueWait = null;
+      resolve();
+    };
+    descentContinueWait = finish;
+    btn.addEventListener("click", finish);
+  });
+}
+
+async function playCorrectTransition(from, points) {
+  keepPlayfieldStable();
+  const to = from + points;
+  const mark = crossedCheckpoint(from, to);
+  showDescent();
+  descentSlope.setIdle(from);
+  renderDescentHud(from, from, 0);
+  sfxCarve();
+  const freezeAt = params.get("shot") === "carve" ? 0.28 : params.get("shot") === "milestone" ? 0.92 : null;
+  await descentSlope.playCarve({
+    from,
+    to,
+    points,
+    reduced: prefersReducedMotion(),
+    duration: carveDurationMs(points, prefersReducedMotion()),
+    freezeAt,
+  });
+  renderDescentHud(from, to, points);
+  if (freezeAt != null) {
+    if (params.get("shot") === "milestone" && els.descentMilestone) {
+      els.descentMilestone.innerHTML = `<div class="milestone-banner"><span>CHECKPOINT</span><strong>LODGE</strong></div>`;
+      els.descentMilestone.classList.remove("hidden");
+    }
+    return;
+  }
+  if (mark) {
+    if (els.descentMilestone) {
+      els.descentMilestone.innerHTML = `<div class="milestone-banner"><span>CHECKPOINT</span><strong>${escapeHtml(mark.name.toUpperCase())}</strong></div>`;
+      els.descentMilestone.classList.remove("hidden");
+    }
+    sfxMilestone(mark.score);
+    if (!qa) await waitForDescentContinue();
+  } else if (!prefersReducedMotion()) {
+    await new Promise((resolve) => setTimeout(resolve, 280));
+  }
+}
+
+async function playWrongTransition() {
+  keepPlayfieldStable();
+  showDescent();
+  descentSlope.setIdle(run.elevation);
+  renderDescentHud(run.elevation, run.elevation, 0);
+  sfxWobble();
+  const freezeAt = params.get("shot") === "wobble" ? 0.35 : null;
+  await descentSlope.playWobble({
+    reduced: prefersReducedMotion(),
+    freezeAt,
+  });
 }
 
 function startRevealAudioSync() {
@@ -423,60 +502,41 @@ function startRevealAudioSync() {
 async function onGuess() {
   if (skiBusy) return;
   sfxClick();
-  const guess = currentGuessText();
-  const result = submitGuess(run, guess, SONG_BANK);
+  const before = run.elevation;
+  const result = submitGuess(run, currentGuessText(), SONG_BANK);
   run = result.run;
   persist();
-  if (result.correct) {
-    skiBusy = true;
-    startRevealAudioSync();
-    sfxWin();
-    sfxSparkle();
-    await animateSolve();
-    skiBusy = false;
-    renderReveal();
-    return;
-  }
   if (result.reason === "empty") {
     showToast("Type a song title");
     return;
   }
-  sfxMiss();
-  if (run.phase === "reveal") {
-    skiBusy = true;
+  skiBusy = true;
+  if (result.correct) {
     startRevealAudioSync();
-    sfxWipeout();
-    await animateWipeout();
+    sfxWin();
+    sfxSparkle();
+    await playCorrectTransition(before, run.rounds[run.roundIndex].points);
     skiBusy = false;
+    if (params.get("shot") === "carve" || params.get("shot") === "milestone") return;
+    hideDescent();
     renderReveal();
     return;
   }
-  skiBusy = true;
-  sfxCarve();
-  await animateCarveDrop(run.rounds[run.roundIndex].ledge);
+  sfxMiss();
+  startRevealAudioSync();
+  sfxWipeout();
+  await playWrongTransition();
   skiBusy = false;
-  renderPlay();
-  document.getElementById("guess-wrap")?.classList.add("shake");
-  showToast("Not quite — dropped a ledge");
+  if (params.get("shot") === "wobble") return;
+  hideDescent();
+  renderReveal();
 }
 
-async function onDrop() {
-  if (skiBusy) return;
-  sfxCarve();
-  run = dropLedge(run);
+function onReveal() {
+  if (skiBusy || !canRevealClue(run)) return;
+  sfxClick();
+  run = revealNextClue(run);
   persist();
-  if (run.phase === "reveal") {
-    skiBusy = true;
-    startRevealAudioSync();
-    sfxWipeout();
-    await animateWipeout();
-    skiBusy = false;
-    renderReveal();
-    return;
-  }
-  skiBusy = true;
-  await animateCarveDrop(run.rounds[run.roundIndex].ledge);
-  skiBusy = false;
   renderPlay();
 }
 
@@ -487,8 +547,9 @@ async function onSkip() {
   sfxWipeout();
   run = skipSong(run);
   persist();
-  await animateWipeout();
+  await playWrongTransition();
   skiBusy = false;
+  hideDescent();
   renderReveal();
 }
 
@@ -499,6 +560,8 @@ function waveformHtml() {
 function renderReveal() {
   setPhase("reveal");
   hideFtue(false);
+  hideDescent();
+  playSlope.stop();
   const song = currentSong(run);
   const round = currentRound(run);
   const hit = round.solved;
@@ -515,7 +578,7 @@ function renderReveal() {
         ${art}
         <div class="cassette-meta">
           <h3>${escapeHtml(song.title)}</h3>
-          <p>${escapeHtml(song.artist)} · ${song.year}</p>
+          <p>${escapeHtml(song.artist)} · ${song.year} · ${escapeHtml(song.genre)}</p>
           ${waveformHtml()}
         </div>
         <button class="play-btn" id="play-btn" type="button" aria-label="Play preview">${previewPlaying ? "❚❚" : "▶"}</button>
@@ -696,7 +759,10 @@ async function revealDailyPercentile() {
 function renderResults() {
   setPhase("results");
   hideFtue(false);
+  hideDescent();
   stopPreview();
+  playSlope.stop();
+  paintWorld(run.date);
   if (run.mode === "daily") {
     recordDailyCompletion({ mode: "daily", todayNY: run.date });
     recordSnowlineDailyCompletion({ date: run.date, elevation: run.elevation });
@@ -711,8 +777,10 @@ function renderResults() {
     .join("");
   els.stageBody.innerHTML = `
     <div class="score-card">
+      <div class="route-map" id="route-map">
+        <canvas id="route-canvas" class="slope-canvas" aria-label="Mountain route"></canvas>
+      </div>
       <div class="score-hero">
-        <div class="skier-wrap">${skierSvg(5)}</div>
         <strong>${run.elevation}/500</strong>
         <p>${escapeHtml(rank.name)}</p>
       </div>
@@ -726,6 +794,13 @@ function renderResults() {
       ${studioFooterHtml(run.date)}
     </div>
   `;
+  const canvas = document.getElementById("route-canvas");
+  playSlope.attach(canvas);
+  playSlope.setMap(run.elevation);
+  requestAnimationFrame(() => {
+    playSlope.resize();
+    playSlope.setMap(run.elevation);
+  });
   document.getElementById("share-btn").addEventListener("click", shareRun);
   document.getElementById("card-btn").addEventListener("click", saveShareCard);
   document.getElementById("again-btn")?.addEventListener("click", startPractice);
@@ -800,6 +875,7 @@ function startDaily() {
   today = todayKey();
   const saved = loadDailyRun();
   run = saved || createRun({ mode: "daily", date: today });
+  paintWorld(run.date);
   document.body.dataset.phase = run.phase;
   if (run.phase === "launch") renderLaunch();
   else if (run.phase === "play") renderPlay();
@@ -940,19 +1016,56 @@ async function applyShot() {
   }
   try {
     localStorage.removeItem(FTUE_KEY);
+    localStorage.setItem(FTUE_KEY, "1");
   } catch {
     // Ignore.
   }
+  hideFtue(false);
   if (shot === "launch") {
     run = createRun({ mode: "daily", date: todayKey() });
     renderLaunch();
     return;
   }
   run = startRun(createRun({ mode: "daily", date: todayKey() }));
-  if (shot === "play" || shot === "ftue") {
+  if (shot === "play" || shot === "ftue" || shot === "keyboard") {
     renderPlay();
+    hideFtue(false);
     if (shot === "ftue") showFtue();
-    else hideFtue(false);
+    return;
+  }
+  if (shot === "lyric2" || shot === "genre" || shot === "artist") {
+    const steps = shot === "lyric2" ? 1 : shot === "genre" ? 2 : 3;
+    for (let i = 0; i < steps; i += 1) run = revealNextClue(run);
+    renderPlay();
+    hideFtue(false);
+    return;
+  }
+  if (shot === "run") {
+    renderPlay();
+    hideFtue(false);
+    const song = currentSong(run);
+    const before = run.elevation;
+    run = submitGuess(run, song.title, SONG_BANK).run;
+    await playCorrectTransition(before, run.rounds[0].points);
+    hideDescent();
+    renderReveal();
+    return;
+  }
+  if (shot === "carve" || shot === "wobble" || shot === "milestone") {
+    renderPlay();
+    hideFtue(false);
+    const song = currentSong(run);
+    if (shot === "wobble") {
+      run = submitGuess(run, "Definitely Not This Song", SONG_BANK).run;
+      await playWrongTransition();
+      return;
+    }
+    if (shot === "milestone") {
+      run.elevation = 75;
+    }
+    const before = run.elevation;
+    run = submitGuess(run, song.title, SONG_BANK).run;
+    await playCorrectTransition(before, run.rounds[0].points);
     return;
   }
   if (shot === "reveal") {
@@ -965,13 +1078,14 @@ async function applyShot() {
   }
   if (shot === "results" || shot === "share") {
     run.rounds = run.songs.map((_, i) => ({
-      ledge: i === 4 ? 4 : i,
-      points: [100, 80, 80, 80, 80][i],
-      solved: true,
-      skipped: false,
+      clueStep: i === 4 ? 3 : i % 4,
+      points: [100, 75, 50, 25, 0][i],
+      solved: i < 4,
+      skipped: i === 4,
       guesses: [],
+      revealed: { lyric2: i >= 1, genre: i >= 2, artist: i >= 3 },
     }));
-    run.elevation = 420;
+    run.elevation = 250;
     run.phase = "results";
     renderResults();
     if (shot === "share") {
@@ -1031,6 +1145,8 @@ function bindChrome() {
   els.ftueSkip.addEventListener("click", () => hideFtue(true));
   document.addEventListener("pointerdown", () => unlockAudio(), { once: true });
   window.addEventListener("resize", updateViewport);
+  window.addEventListener("orientationchange", () => setTimeout(updateViewport, 50));
+  window.addEventListener("scroll", pinToVisualViewport, { passive: true });
   if (window.visualViewport) {
     window.visualViewport.addEventListener("resize", updateViewport);
     window.visualViewport.addEventListener("scroll", updateViewport);
@@ -1040,12 +1156,17 @@ function bindChrome() {
     else resumeBackgroundWork();
   });
   window.addEventListener("pagehide", pauseBackgroundWork);
-  window.addEventListener("pageshow", resumeBackgroundWork);
+  window.addEventListener("pageshow", () => {
+    resumeBackgroundWork();
+    updateViewport();
+  });
 }
 
 function pauseBackgroundWork() {
   document.body.classList.add("page-hidden");
   pauseSnow();
+  playSlope.pause();
+  descentSlope.pause();
   clearInterval(waveTimer);
   waveTimer = 0;
   clearInterval(countdownTimer);
@@ -1064,8 +1185,11 @@ function pauseBackgroundWork() {
 function resumeBackgroundWork() {
   document.body.classList.remove("page-hidden");
   resumeSnow();
+  playSlope.resume();
+  if (document.body.classList.contains("descent-active")) descentSlope.resume();
   if (run.phase === "reveal") startWaveform();
   if (run.phase === "results") startCountdown();
+  updateViewport();
 }
 
 window.Snowline = {
@@ -1080,10 +1204,14 @@ window.Snowline = {
   startPractice,
   prefetchPreview,
   playPreparedPreview,
+  updateViewport,
+  playSlope,
+  descentSlope,
 };
 
 syncMuteUi();
 setMuted(isMuted());
+paintWorld(today);
 updateViewport();
 if (els.launchDiorama) els.launchDiorama.innerHTML = alpineDioramaSvg();
 startSnow();

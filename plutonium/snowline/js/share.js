@@ -8,12 +8,11 @@ export const SHARE_MISS = "⬛";
 
 export function squaresForPoints(points) {
   const value = Number(points) || 0;
-  if (value >= 100) return SHARE_HIT.repeat(5);
-  if (value >= 80) return SHARE_HIT.repeat(4) + SHARE_MISS;
-  if (value >= 60) return SHARE_HIT.repeat(3) + SHARE_MISS.repeat(2);
-  if (value >= 40) return SHARE_MID.repeat(2) + SHARE_MISS.repeat(3);
-  if (value >= 20) return SHARE_LOW + SHARE_MISS.repeat(4);
-  return SHARE_MISS.repeat(5);
+  if (value >= 100) return SHARE_HIT.repeat(4);
+  if (value >= 75) return SHARE_HIT.repeat(3) + SHARE_MISS;
+  if (value >= 50) return SHARE_MID.repeat(2) + SHARE_MISS.repeat(2);
+  if (value >= 25) return SHARE_LOW + SHARE_MISS.repeat(3);
+  return SHARE_MISS.repeat(4);
 }
 
 export function shareRoundRow(index, round) {

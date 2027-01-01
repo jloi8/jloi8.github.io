@@ -12,7 +12,7 @@
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta
       name="description"
-      content="Guess 5 daily songs from their lyrics. Fewer clues, higher score — hear the track on every reveal."
+      content="Guess 5 daily songs from their lyrics. Extra clues cost points — hear the track on every reveal."
     />
     <title>SNOWLINE — Daily Alpine Lyric Game</title>
     <link rel="canonical" href="https://plutonium.day/snowline" />
@@ -22,25 +22,25 @@
     <meta property="og:title" content="SNOWLINE — Daily Alpine Lyric Game" />
     <meta
       property="og:description"
-      content="Guess 5 daily songs from their lyrics. Fewer clues, higher score — hear the track on every reveal."
+      content="Guess 5 daily songs from their lyrics. Extra clues cost points — hear the track on every reveal."
     />
-    <meta property="og:image" content="https://plutonium.day/snowline/og-image.png?v=20261230a" />
+    <meta property="og:image" content="https://plutonium.day/snowline/og-image.png?v=20270101c" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="SNOWLINE — Daily Alpine Lyric Game" />
     <meta
       name="twitter:description"
-      content="Guess 5 daily songs from their lyrics. Fewer clues, higher score — hear the track on every reveal."
+      content="Guess 5 daily songs from their lyrics. Extra clues cost points — hear the track on every reveal."
     />
-    <meta name="twitter:image" content="https://plutonium.day/snowline/og-image.png?v=20261230a" />
+    <meta name="twitter:image" content="https://plutonium.day/snowline/og-image.png?v=20270101c" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Silkscreen:wght@400;700&family=Space+Mono:wght@400;700&display=swap"
       rel="stylesheet"
     />
-    <link rel="stylesheet" href="./css/app.css?v=20261230a" />
+    <link rel="stylesheet" href="./css/app.css?v=20270101c" />
     <link
       rel="icon"
       href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' shape-rendering='crispEdges'%3E%3Crect width='16' height='16' fill='%2312243f'/%3E%3Crect x='2' y='10' width='12' height='4' fill='%23f7fcff'/%3E%3Crect x='4' y='6' width='3' height='4' fill='%23e85d4c'/%3E%3Crect x='8' y='4' width='4' height='6' fill='%232f6fbf'/%3E%3Crect x='3' y='13' width='10' height='1' fill='%237ee7f2'/%3E%3C/svg%3E"
@@ -56,7 +56,7 @@
           <span class="brand-mark" aria-hidden="true"></span>
           <span class="brand-copy">
             <span class="brand">SNOWLINE</span>
-            <span class="subbrand" id="day-label">Today's descent</span>
+            <span class="subbrand" id="day-label">Today's run</span>
           </span>
         </button>
         <div class="top-actions">
@@ -96,15 +96,25 @@
     <section class="launchpad hidden" id="launchpad" aria-label="Launchpad">
       <p class="launch-kicker">Daily alpine lyric run</p>
       <h1 class="launch-title">SNOWLINE</h1>
-      <p class="launch-date" id="launch-date">FRIDAY, DEC 25 · GLACIER DESCENT</p>
+      <p class="launch-date" id="launch-date">FRIDAY, DEC 25 · SUMMIT RUN</p>
       <p class="challenge-banner hidden" id="challenge-banner" hidden></p>
       <div class="launch-scene" id="launch-scene" aria-hidden="true">
         <canvas id="launch-snow" class="launch-snow"></canvas>
         <div class="launch-diorama" id="launch-diorama"></div>
       </div>
-      <p class="launch-copy">Five songs. Start at the summit. Name the track before the mountain runs out.</p>
+      <p class="launch-copy">Five songs. One mountain. Read the lyric, spend clues if you need them, and ski what you earn.</p>
       <button class="primary-btn drop-in-btn" id="drop-in-btn" type="button">DROP IN</button>
     </section>
+
+    <div class="descent hidden" id="descent" aria-hidden="true">
+      <canvas id="descent-canvas" class="descent-canvas"></canvas>
+      <div class="descent-hud">
+        <p class="descent-delta" id="descent-delta">+0</p>
+        <p class="descent-score" id="descent-score">0 → 0</p>
+      </div>
+      <div class="descent-milestone hidden" id="descent-milestone"></div>
+      <button class="primary-btn descent-continue hidden" id="descent-continue" type="button">CONTINUE</button>
+    </div>
 
     <div class="sheet hidden" id="help-sheet" role="dialog" aria-modal="true" aria-labelledby="help-title">
       <div class="sheet-card help-card">
@@ -112,7 +122,7 @@
         <ol class="howto">
           <li>
             <span class="howto-num">1</span>
-            <p><b>Read the summit lyric.</b> Each song starts at 100 with one iconic line.</p>
+            <p><b>Read the opening lyric.</b> Each song starts worth 100.</p>
           </li>
           <li>
             <span class="howto-num">2</span>
@@ -120,11 +130,11 @@
           </li>
           <li>
             <span class="howto-num">3</span>
-            <p><b>Drop a ledge</b> to unlock the next clue. Each drop costs 20 pts.</p>
+            <p><b>Reveal the next clue</b> in order: second lyric (75), genre (50), then artist (25). Each clue is one-time.</p>
           </li>
           <li>
             <span class="howto-num">4</span>
-            <p><b>Clear five songs</b> and chase First Tracks at 500. A skip is a 0-pt wipeout.</p>
+            <p><b>Clear five songs</b> and chase the Summit at 500. A miss or skip is a 0-pt wipeout. Checkpoints land every 100.</p>
           </li>
         </ol>
         <button class="primary-btn" id="help-close" type="button">Got it</button>
@@ -136,7 +146,7 @@
       <div class="ftue-ring" id="ftue-ring" aria-hidden="true"></div>
       <div class="ftue-box" id="ftue-box" role="dialog" aria-modal="true" aria-labelledby="ftue-step">
         <p class="ftue-step" id="ftue-step">Step 1 of 3</p>
-        <p class="ftue-title" id="ftue-title">Summit lyric</p>
+        <p class="ftue-title" id="ftue-title">Opening lyric</p>
         <p class="ftue-copy" id="ftue-copy"></p>
         <div class="ftue-actions">
           <button class="text-btn" id="ftue-skip" type="button">Skip</button>
@@ -147,6 +157,6 @@
 
     <div class="toast hidden" id="toast" role="status" aria-live="polite"></div>
     <canvas id="share-canvas" class="hidden" width="1080" height="1920" aria-hidden="true"></canvas>
-    <script type="module" src="./js/app.js?v=20261230a"></script>
+    <script type="module" src="./js/app.js?v=20270101c"></script>
   </body>
 </html>

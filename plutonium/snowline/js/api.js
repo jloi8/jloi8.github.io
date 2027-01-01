@@ -4,13 +4,15 @@ export const API_TIMEOUT_MS = 4000;
 export const SCORE_STORE_KEY = "snowline_daily_score_v1";
 export const GAME_ID = "snowline";
 
+export const STATS_BUCKET_STEP = 25;
+
 export const SCORE_BUCKETS = [
-  { id: "bunny", short: "BH", min: 0, max: 99, color: "#7ee7f2" },
-  { id: "green", short: "GC", min: 100, max: 199, color: "#3dd6c6" },
-  { id: "blue", short: "BS", min: 200, max: 299, color: "#5aa4ff" },
-  { id: "black", short: "BD", min: 300, max: 399, color: "#8aa0b8" },
-  { id: "double", short: "DB", min: 400, max: 449, color: "#ffb347" },
-  { id: "first", short: "FT", min: 450, max: 500, color: "#ffd27a" },
+  { id: "trail", short: "TH", min: 0, max: 99, color: "#7ee7f2" },
+  { id: "lodge", short: "LDG", min: 100, max: 199, color: "#3dd6c6" },
+  { id: "tree", short: "TL", min: 200, max: 299, color: "#5aa4ff" },
+  { id: "ridge", short: "RDG", min: 300, max: 399, color: "#8aa0b8" },
+  { id: "glacier", short: "GL", min: 400, max: 499, color: "#ffb347" },
+  { id: "summit", short: "SMT", min: 500, max: 500, color: "#ffd27a" },
 ];
 
 export function apiBase(hostname = globalThis.location?.hostname, override = globalThis.window?.PLUTONIUM_API_BASE) {

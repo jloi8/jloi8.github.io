@@ -131,7 +131,8 @@ export function unlockAudio() {
   }
   if (audio && audio.state !== "running") {
     try {
-      audio.resume();
+      const resumed = audio.resume();
+      if (resumed && typeof resumed.catch === "function") resumed.catch(() => {});
     } catch {
       // Resume may still be blocked.
     }
@@ -230,6 +231,24 @@ export function sfxWipeout() {
 export function sfxFanfare() {
   const notes = [392, 523, 659, 784, 1046];
   notes.forEach((freq, i) => tone({ freq, dur: 0.16, gain: 0.07, delay: i * 0.1 }));
+}
+
+export function sfxMilestone(score = 100) {
+  const tier = Math.max(1, Math.min(5, Math.round((Number(score) || 100) / 100)));
+  const root = 392 + (tier - 1) * 36;
+  const notes = [root, root * 1.25, root * 1.5, root * 2];
+  notes.forEach((freq, i) => tone({ freq, dur: 0.14 + tier * 0.02, gain: 0.06 + tier * 0.008, delay: i * 0.09 }));
+  if (tier >= 3) tone({ freq: root * 2.5, dur: 0.22, gain: 0.07, delay: 0.38 });
+  if (tier >= 5) {
+    tone({ freq: root * 3, dur: 0.28, gain: 0.08, delay: 0.52 });
+    noiseBurst({ dur: 0.18, gain: 0.04, hp: 1800, delay: 0.2 });
+  }
+}
+
+export function sfxWobble() {
+  tone({ freq: 180, dur: 0.16, type: "sawtooth", gain: 0.05, slide: 40 });
+  tone({ freq: 140, dur: 0.18, type: "triangle", gain: 0.04, delay: 0.12, slide: -30 });
+  noiseBurst({ dur: 0.2, gain: 0.05, hp: 500 });
 }
 
 export function sfxDrop() {
