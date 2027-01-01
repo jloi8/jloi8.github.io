@@ -292,9 +292,9 @@ assert("July is outside Santa hat season", !isSantaHatSeason(new Date("2026-07-0
 assert("hat=1 overrides the calendar and forces the hat on", shouldWearSantaHat(new Date("2026-07-04T16:00:00.000Z"), "?hat=1") && santaHatOverride("?hat=1") === true);
 assert("hat=0 overrides the calendar and forces the hat off", !shouldWearSantaHat(new Date("2026-12-24T17:00:00.000Z"), "?hat=0") && santaHatOverride("hat=0") === false);
 assert("Santa hat helper uses New York calendar dates", /timeZone: "America\/New_York"/.test(boardSource) && /export function isSantaHatSeason/.test(boardSource) && /month === "12"/.test(boardSource));
-assert("index.html cache-busts CSS and JS", /href="\.\/css\/app\.css\?v=20270101a"/.test(htmlSource) && /src="\.\/js\/app\.js\?v=20270101a"/.test(htmlSource));
-assert("app.js cache-busts the updated board module", /from "\.\/board\.js\?v=20270101a"/.test(appSource));
-assert("app.js cache-busts the updated audio module", /from "\.\/audio\.js\?v=20270101a"/.test(appSource));
+assert("index.html cache-busts CSS and JS", /href="\.\/css\/app\.css\?v=20270101b"/.test(htmlSource) && /src="\.\/js\/app\.js\?v=20270101b"/.test(htmlSource));
+assert("app.js cache-busts the updated board module", /from "\.\/board\.js\?v=20270101b"/.test(appSource));
+assert("app.js cache-busts the updated audio module", /from "\.\/audio\.js\?v=20270101b"/.test(appSource));
 assert("question timer pauses in the background and resumes from wall-clock remaining", /function pauseGameplay/.test(appSource) && /function resumeGameplay/.test(appSource) && /function resumeQuestionTimer/.test(appSource) && /state\.deadline - Date\.now\(\)/.test(appSource) && /pagehide", pauseGameplay/.test(appSource) && /pageshow", resumeGameplay/.test(appSource));
 assert("audio playback suspends while the page is hidden and reuses one HTML fallback player", /export function pauseAudio/.test(audioSource) && /export function resumeAudio/.test(audioSource) && /htmlPool/.test(audioSource) && /if \(audioBound\) return;/.test(audioSource));
 assert("locked radar is not rebuilt on every viewport tick", /alreadyLocked/.test(appSource) && /children\.length === 1/.test(appSource));

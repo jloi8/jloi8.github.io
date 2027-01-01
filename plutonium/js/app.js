@@ -1,7 +1,7 @@
-import { QUESTIONS } from "./questions.js?v=20270101a";
-import { resolveAnswer, timeoutAnswer } from "./grade.js?v=20270101a";
-import { buildShareText } from "./share.js?v=20270101a";
-import { downloadShareCard, renderShareCardBlob, shareJourneyCard } from "./share-card.js?v=20270101a";
+import { QUESTIONS } from "./questions.js?v=20270101b";
+import { resolveAnswer, timeoutAnswer } from "./grade.js?v=20270101b";
+import { buildShareText } from "./share.js?v=20270101b";
+import { downloadShareCard, renderShareCardBlob, shareJourneyCard } from "./share-card.js?v=20270101b";
 import {
   betterThanPercent,
   groupBucketsByPlanet,
@@ -9,14 +9,14 @@ import {
   percentileHeadline,
   PLANET_TIERS,
   playerTierIndex,
-} from "./api.js?v=20270101a";
+} from "./api.js?v=20270101b";
 import {
   formatCountdown,
   msUntilNextNyMidnight,
   readStreak,
   recordDailyCompletion,
   streakLine,
-} from "./streak.js?v=20270101a";
+} from "./streak.js?v=20270101b";
 import {
   CHIPS,
   DEEP_SPACE_SCORE,
@@ -33,11 +33,11 @@ import {
   puzzleNumber,
   questionLimitMs,
   remainingAfter,
-} from "./board.js?v=20270101a";
-import { radarMarkup, SIGNALS } from "./icons.js?v=20270101a";
-import { ascentRocketMarkup, launchpadSceneMarkup, launchRocketMarkup, liftoffFxMarkup } from "./launchpad.js?v=20270101a";
-import { applyFlightProgress, ascentPlanetMarkup, flightPortrait, solarSystemMarkup } from "./planets.js?v=20270101a";
-import { ascentDetailsMarkup, ascentStarfieldMarkup, spacePalette } from "./ascent-sky.js?v=20270101a";
+} from "./board.js?v=20270101b";
+import { radarMarkup, SIGNALS } from "./icons.js?v=20270101b";
+import { ascentRocketMarkup, launchpadSceneMarkup, launchRocketMarkup, liftoffFxMarkup } from "./launchpad.js?v=20270101b";
+import { applyFlightProgress, ascentPlanetMarkup, flightPortrait, solarSystemMarkup } from "./planets.js?v=20270101b";
+import { ascentDetailsMarkup, ascentStarfieldMarkup, spacePalette } from "./ascent-sky.js?v=20270101b";
 import {
   chipSlam,
   hardwareClick,
@@ -57,7 +57,7 @@ import {
   thrusterDuration,
   timerTick,
   unlockAudio,
-} from "./audio.js?v=20270101a";
+} from "./audio.js?v=20270101b";
 import {
   hapticChip,
   hapticLiftoff,
@@ -66,7 +66,7 @@ import {
   hapticTick,
   hapticWin,
   initHaptics,
-} from "./haptics.js?v=20270101a";
+} from "./haptics.js?v=20270101b";
 
 const STORAGE_KEY = "make-it-to-pluto-v1";
 const FTUE_KEY = "plutonium_ftue_seen_v1";
