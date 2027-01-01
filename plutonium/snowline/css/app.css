@@ -605,6 +605,27 @@ body[data-phase="launch"] #app {
   font-size: 0.7rem;
   color: var(--gold);
 }
+.milestone-banner[data-tier="3"] { box-shadow: 0 0 0 3px #7ee7f2, 4px 4px 0 var(--shadow); }
+.milestone-banner[data-tier="4"] { border-color: #ffd27a; }
+.milestone-banner[data-tier="5"] {
+  border-color: #f7fcff;
+  background: #1d4f48;
+}
+.milestone-banner[data-tier="5"] strong { color: #9ff5e4; font-size: 0.82rem; }
+.flag-whip {
+  display: block;
+  width: 18px;
+  height: 10px;
+  margin: 8px auto 0;
+  background: #e85d4c;
+  box-shadow: 8px 3px 0 #ffb347;
+  animation: flag-whip 420ms steps(3, end) infinite;
+}
+@keyframes flag-whip {
+  0% { transform: translateX(0); }
+  50% { transform: translateX(4px); }
+  100% { transform: translateX(0); }
+}
 .descent-continue {
   position: absolute;
   left: 16px;

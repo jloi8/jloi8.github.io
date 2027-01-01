@@ -14,20 +14,21 @@ export const FTUE_KEY = "snowline_ftue_v1";
 export const LEGACY_RUN_STORE_KEY = "lyric_drop_run_v1";
 
 export const MILESTONES = [
-  { min: 0, max: 99, name: "Trailhead", short: "TRAILHEAD" },
-  { min: 100, max: 199, name: "Lodge", short: "LODGE" },
-  { min: 200, max: 299, name: "Tree Line", short: "TREE LINE" },
-  { min: 300, max: 399, name: "Ridge", short: "RIDGE" },
-  { min: 400, max: 499, name: "Glacier", short: "GLACIER" },
-  { min: 500, max: 500, name: "Summit", short: "SUMMIT" },
+  { min: 0, max: 99, name: "Summit", short: "SUMMIT" },
+  { min: 100, max: 199, name: "Glacier", short: "GLACIER" },
+  { min: 200, max: 299, name: "Ridge", short: "RIDGE" },
+  { min: 300, max: 399, name: "Tree Line", short: "TREE LINE" },
+  { min: 400, max: 499, name: "Lodge", short: "LODGE" },
+  { min: 500, max: 500, name: "Base Lodge", short: "BASE LODGE" },
 ];
 
 export const CHECKPOINTS = [
-  { score: 100, name: "Lodge", short: "LODGE" },
-  { score: 200, name: "Tree Line", short: "TREE LINE" },
-  { score: 300, name: "Ridge", short: "RIDGE" },
-  { score: 400, name: "Glacier", short: "GLACIER" },
-  { score: 500, name: "Summit", short: "SUMMIT" },
+  { score: 0, name: "Summit", short: "SUMMIT" },
+  { score: 100, name: "Glacier", short: "GLACIER" },
+  { score: 200, name: "Ridge", short: "RIDGE" },
+  { score: 300, name: "Tree Line", short: "TREE LINE" },
+  { score: 400, name: "Lodge", short: "LODGE" },
+  { score: 500, name: "Base Lodge", short: "FINISH" },
 ];
 
 export const CLUE_LABELS = ["Opening lyric", "Second lyric", "Genre", "Artist"];

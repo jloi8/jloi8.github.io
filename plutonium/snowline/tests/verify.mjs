@@ -351,16 +351,17 @@ assert("fourth clue is artist", clueForStep(lights, 3).kind === "artist" && clue
 assert("unlocked clues grow with reveals", unlockedClues(lights, 2).length === 3);
 assert("points follow the clue ladder", pointsForStep(0) === 100 && pointsForStep(1) === 75 && pointsForStep(2) === 50 && pointsForStep(3) === 25);
 
-assert("rank Trailhead at 0", rankForElevation(0).name === "Trailhead");
-assert("rank Trailhead at 75", rankForElevation(75).name === "Trailhead");
-assert("rank Lodge at 100", rankForElevation(100).name === "Lodge");
-assert("rank Tree Line at 200", rankForElevation(200).name === "Tree Line");
-assert("rank Ridge at 300", rankForElevation(300).name === "Ridge");
-assert("rank Glacier at 400", rankForElevation(400).name === "Glacier");
-assert("rank Summit at 500", rankForElevation(500).name === "Summit");
-assert("milestones cover alpine checkpoints", MILESTONES.map((row) => row.name).join("|") === "Trailhead|Lodge|Tree Line|Ridge|Glacier|Summit");
-assert("crossing 100 reaches Lodge", crossedCheckpoint(75, 175)?.name === "Lodge");
-assert("a 25-pt hit can still cross a checkpoint", crossedCheckpoint(75, 100)?.score === 100);
+assert("rank Summit at 0", rankForElevation(0).name === "Summit");
+assert("rank Summit at 75", rankForElevation(75).name === "Summit");
+assert("rank Glacier at 100", rankForElevation(100).name === "Glacier");
+assert("rank Ridge at 200", rankForElevation(200).name === "Ridge");
+assert("rank Tree Line at 300", rankForElevation(300).name === "Tree Line");
+assert("rank Lodge at 400", rankForElevation(400).name === "Lodge");
+assert("rank Base Lodge at 500", rankForElevation(500).name === "Base Lodge");
+assert("milestones descend the mountain", MILESTONES.map((row) => row.name).join("|") === "Summit|Glacier|Ridge|Tree Line|Lodge|Base Lodge");
+assert("crossing 100 reaches Glacier", crossedCheckpoint(75, 175)?.name === "Glacier");
+assert("a 25-pt hit can still cross a checkpoint", crossedCheckpoint(75, 100)?.name === "Glacier");
+assert("crossing 500 reaches the Base Lodge finish", crossedCheckpoint(400, 500)?.name === "Base Lodge");
 assert("no checkpoint without crossing 100", crossedCheckpoint(0, 75) == null);
 
 assert(
@@ -449,7 +450,7 @@ const share = buildShareText({
   elevation: 250,
   rounds: [{ points: 100 }, { points: 75 }, { points: 50 }, { points: 25 }, { points: 0 }],
 });
-assert("share text is branded Snowline #1", share.includes("🏔️ Snowline #1 · 250/500 · Tree Line"));
+assert("share text is branded Snowline #1", share.includes("🏔️ Snowline #1 · 250/500 · Ridge"));
 const shareTop = buildShareText({
   number: 1,
   elevation: 400,
@@ -457,7 +458,7 @@ const shareTop = buildShareText({
   topPercent: 8,
   totalPlayers: 40,
 });
-assert("share headline keeps checkpoint rank and Top X%", shareTop.split("\n")[0] === "🏔️ Snowline #1 · 400/500 · Glacier · Top 8%");
+assert("share headline keeps checkpoint rank and Top X%", shareTop.split("\n")[0] === "🏔️ Snowline #1 · 400/500 · Lodge · Top 8%");
 const shareRankTop = buildShareText({
   number: 1,
   elevation: 250,
@@ -465,7 +466,7 @@ const shareRankTop = buildShareText({
   topPercent: 11,
   totalPlayers: 40,
 });
-assert("share never drops checkpoint rank when percentile is live", shareRankTop.split("\n")[0] === "🏔️ Snowline #1 · 250/500 · Tree Line · Top 11%");
+assert("share never drops checkpoint rank when percentile is live", shareRankTop.split("\n")[0] === "🏔️ Snowline #1 · 250/500 · Ridge · Top 11%");
 assert("share text includes the live URL", share.includes(SHARE_URL) && SHARE_URL === "https://plutonium.day/snowline");
 assert("share text appends a Beat My Score challenge URL", share.includes("https://plutonium.day/snowline/?vs=250"));
 assert("buildShareText includes the vs challenge URL", share.includes("https://plutonium.day/snowline/?vs="));
@@ -570,12 +571,12 @@ const plutoniumDailyStore = memoryStorage({
 });
 assert("studio reads plutonium dailyResult and parlay daily keys", studioFooterGames("2026-12-25", plutoniumDailyStore).filter((game) => game.done).length === 2);
 
-assert("html cache-busts css and js", html.includes("app.css?v=20270101c") && html.includes("app.js?v=20270101c"));
+assert("html cache-busts css and js", html.includes("app.css?v=20270101d") && html.includes("app.js?v=20270101d"));
 assert("html is branded SNOWLINE", html.includes("<title>SNOWLINE") && html.includes("https://plutonium.day/snowline"));
 assert(
   "html has OG and twitter tags",
-  html.includes('property="og:image" content="https://plutonium.day/snowline/og-image.png?v=20270101c"') &&
-    html.includes('name="twitter:image" content="https://plutonium.day/snowline/og-image.png?v=20270101c"') &&
+  html.includes('property="og:image" content="https://plutonium.day/snowline/og-image.png?v=20270101d"') &&
+    html.includes('name="twitter:image" content="https://plutonium.day/snowline/og-image.png?v=20270101d"') &&
     html.includes("twitter:card"),
 );
 assert(
@@ -592,7 +593,7 @@ assert("css demotes skip wipeout", css.includes(".ghost-btn.skip") && css.includ
 assert("app renders pixel diorama and behind-skier canvas", app.includes("alpineDioramaSvg") && app.includes("createSlopeScene") && html.includes('id="descent-canvas"'));
 assert("backdrop drops the stretched peak strip", !html.includes('id="peaks"') && !app.includes("backdropPeaksSvg") && html.includes("starfield") && html.includes("snow-floor"));
 assert("css paints a starry alpine night and flat snow floor", css.includes(".starfield") && css.includes(".snow-floor") && css.includes("#f7fcff"));
-assert("skier poses cover back lean and wobble", spritesSrc.includes("SKIER_BACK_ROWS") && spritesSrc.includes("SKIER_BACK_LEFT_ROWS") && spritesSrc.includes("SKIER_BACK_WOBBLE_ROWS"));
+assert("skier poses cover back lean tuck plant and wobble", spritesSrc.includes("SKIER_BACK_ROWS") && spritesSrc.includes("SKIER_BACK_LEFT_ROWS") && spritesSrc.includes("SKIER_BACK_TUCK_ROWS") && spritesSrc.includes("SKIER_BACK_PLANT_ROWS") && spritesSrc.includes("SKIER_BACK_WOBBLE_ROWS"));
 assert("app animates carve and wobble transitions", app.includes("playCorrectTransition") && app.includes("playWrongTransition") && app.includes("playCarve"));
 assert("playfield stays pinned when the keyboard opens", app.includes("pinToVisualViewport") && app.includes("visualViewport"));
 assert("audio adds carve sparkle and snow thud", audioSrc.includes("sfxSparkle") && audioSrc.includes("sfxSnowThud") && audioSrc.includes("sfxCarve"));
@@ -606,6 +607,8 @@ assert("results histogram copy is runs today", app.includes("percentileHeadline"
 assert("studio footer lists Plutonium Snowline and Parlay", studioSrc.includes('href: "/"') && studioSrc.includes('href: "/snowline/"') && studioSrc.includes('href: "/parlay/"'));
 assert("share source keeps rank and Top X% on the headline", shareSrc.includes("Top ${Math.round(top)}%") && shareSrc.includes("${rank.name}") && shareSrc.includes("🏔️ Snowline #"));
 assert("how to play describes the clue ladder", html.includes("second lyric (75)") && html.includes("genre (50)") && html.includes("artist (25)"));
+assert("how to play describes the downhill finish", html.includes("Ski down from the Summit") && html.includes("Base Lodge"));
+assert("reveal still shows cassette art and preview playback", app.includes('id="cassette"') && app.includes("artwork") && app.includes("play-btn") && app.includes("prefetchPreview"));
 assert("dead descent mechanic is gone", !app.includes("dropLedge") && !app.includes("LEDGE_POINTS") && !html.includes("Drop a ledge"));
 assert("html has practice speaker and help", html.includes("practice-btn") && html.includes("mute-btn") && html.includes("info-btn"));
 assert("html keeps status outside wrapping header", html.includes('id="stage-status"') && html.includes('class="topbar"'));

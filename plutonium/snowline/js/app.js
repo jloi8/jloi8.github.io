@@ -1,6 +1,6 @@
-import { SONG_BANK, songById } from "./songs.js?v=20270101c";
-import { AUTOCOMPLETE_CATALOG } from "./catalog.js?v=20270101c";
-import { autocompleteSongs } from "./matcher.js?v=20270101c";
+import { SONG_BANK, songById } from "./songs.js?v=20270101d";
+import { AUTOCOMPLETE_CATALOG } from "./catalog.js?v=20270101d";
+import { autocompleteSongs } from "./matcher.js?v=20270101d";
 import {
   CLUE_LABELS,
   CLUE_VALUES,
@@ -28,7 +28,7 @@ import {
   statusLine,
   submitGuess,
   unlockedClues,
-} from "./game.js?v=20270101c";
+} from "./game.js?v=20270101d";
 import {
   formatCountdown,
   msUntilNextNyMidnight,
@@ -36,9 +36,9 @@ import {
   readStreak,
   recordDailyCompletion,
   streakLine,
-} from "./streak.js?v=20270101c";
-import { buildShareText, challengeBannerText, challengeVerdict, readChallengeScore } from "./share.js?v=20270101c";
-import { SHARE_CARD_FILENAME, canvasToBlob, renderShareCard } from "./share-card.js?v=20270101c";
+} from "./streak.js?v=20270101d";
+import { buildShareText, challengeBannerText, challengeVerdict, readChallengeScore } from "./share.js?v=20270101d";
+import { SHARE_CARD_FILENAME, canvasToBlob, renderShareCard } from "./share-card.js?v=20270101d";
 import {
   isMuted,
   setMuted,
@@ -53,10 +53,10 @@ import {
   sfxWobble,
   toggleMute,
   unlockAudio,
-} from "./audio.js?v=20270101c";
-import { getCachedPreview, pausePreparedPreview, playPreparedPreview, prefetchPreview } from "./preview.js?v=20270101c";
-import { alpineDioramaSvg, skierSvg } from "./sprites.js?v=20270101c";
-import { recordSnowlineDailyCompletion, studioFooterHtml } from "./studio.js?v=20270101c";
+} from "./audio.js?v=20270101d";
+import { getCachedPreview, pausePreparedPreview, playPreparedPreview, prefetchPreview } from "./preview.js?v=20270101d";
+import { alpineDioramaSvg, skierSvg } from "./sprites.js?v=20270101d";
+import { recordSnowlineDailyCompletion, studioFooterHtml } from "./studio.js?v=20270101d";
 import {
   SCORE_BUCKETS,
   betterThanPercent,
@@ -65,9 +65,9 @@ import {
   percentileHeadline,
   playerBucketIndex,
   shareTopPercent,
-} from "./api.js?v=20270101c";
-import { applyWorldPalette, worldForDate } from "./terrain.js?v=20270101c";
-import { carveDurationMs, createSlopeScene } from "./slope.js?v=20270101c";
+} from "./api.js?v=20270101d";
+import { applyWorldPalette, worldForDate } from "./terrain.js?v=20270101d";
+import { carveDurationMs, createSlopeScene } from "./slope.js?v=20270101d";
 
 const params = new URLSearchParams(location.search);
 const forcedDate = /^\d{4}-\d{2}-\d{2}$/.test(params.get("date") || "") ? params.get("date") : null;
@@ -112,7 +112,7 @@ const els = {
 const FTUE_STEPS = [
   { title: "Opening lyric", copy: "Each song starts at 100 with one opening line. Read it before you guess.", target: "#clue-now" },
   { title: "Spend a clue", copy: "Reveal the next clue in order: second lyric, then genre, then artist. The song drops 100 → 75 → 50 → 25.", target: "#reveal-btn" },
-  { title: "Ski the mountain", copy: "A correct guess scores the song's current value and carves that far downhill. Checkpoints land every 100.", target: "#guess-input" },
+  { title: "Ski downhill", copy: "A correct guess scores the song's current value and carves that far down from the Summit. Glacier, Ridge, Tree Line, and Lodge come every 100. A perfect 500 finishes at the Base Lodge.", target: "#guess-input" },
 ];
 
 let today = forcedDate || nyToday();
@@ -446,16 +446,19 @@ async function playCorrectTransition(from, points) {
   renderDescentHud(from, to, points);
   if (freezeAt != null) {
     if (params.get("shot") === "milestone" && els.descentMilestone) {
-      els.descentMilestone.innerHTML = `<div class="milestone-banner"><span>CHECKPOINT</span><strong>LODGE</strong></div>`;
+      els.descentMilestone.innerHTML = `<div class="milestone-banner" data-tier="1"><span>CHECKPOINT</span><strong>GLACIER</strong><i class="flag-whip" aria-hidden="true"></i></div>`;
       els.descentMilestone.classList.remove("hidden");
     }
     return;
   }
   if (mark) {
     if (els.descentMilestone) {
-      els.descentMilestone.innerHTML = `<div class="milestone-banner"><span>CHECKPOINT</span><strong>${escapeHtml(mark.name.toUpperCase())}</strong></div>`;
+      const finish = mark.score >= 500;
+      const tier = Math.max(1, Math.round(mark.score / 100));
+      els.descentMilestone.innerHTML = `<div class="milestone-banner" data-tier="${tier}"><span>${finish ? "FINISH" : "CHECKPOINT"}</span><strong>${escapeHtml(finish ? "BASE LODGE" : mark.name.toUpperCase())}</strong><i class="flag-whip" aria-hidden="true"></i></div>`;
       els.descentMilestone.classList.remove("hidden");
     }
+    descentSlope.whipFlag?.();
     sfxMilestone(mark.score);
     if (!qa) await waitForDescentContinue();
   } else if (!prefersReducedMotion()) {
