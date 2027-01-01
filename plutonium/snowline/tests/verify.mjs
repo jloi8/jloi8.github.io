@@ -577,12 +577,12 @@ const plutoniumDailyStore = memoryStorage({
 });
 assert("studio reads plutonium dailyResult and parlay daily keys", studioFooterGames("2026-12-25", plutoniumDailyStore).filter((game) => game.done).length === 2);
 
-assert("html cache-busts css and js", html.includes("app.css?v=20270101i") && html.includes("app.js?v=20270101i"));
+assert("html cache-busts css and js", html.includes("app.css?v=20270101j") && html.includes("app.js?v=20270101j"));
 assert("html is branded SNOWLINE", html.includes("<title>SNOWLINE") && html.includes("https://plutonium.day/snowline"));
 assert(
   "html has OG and twitter tags",
-  html.includes('property="og:image" content="https://plutonium.day/snowline/og-image.png?v=20270101i"') &&
-    html.includes('name="twitter:image" content="https://plutonium.day/snowline/og-image.png?v=20270101i"') &&
+  html.includes('property="og:image" content="https://plutonium.day/snowline/og-image.png?v=20270101j"') &&
+    html.includes('name="twitter:image" content="https://plutonium.day/snowline/og-image.png?v=20270101j"') &&
     html.includes("twitter:card"),
 );
 assert(

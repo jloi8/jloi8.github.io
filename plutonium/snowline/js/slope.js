@@ -373,7 +373,7 @@ export function createSlopeScene() {
     for (let i = 0; i < count; i += 1) {
       state.spray.push({
         x: cx + state.skierX + dir * (5 + i),
-        y: 180 + (i % 3),
+        y: 188 + (i % 3),
         vx: dir * (0.8 + (i % 3) * 0.35),
         vy: -0.5 - (i % 4) * 0.25,
         life: 12 + (i % 6),
@@ -410,11 +410,13 @@ export function createSlopeScene() {
     else if (state.mode === "carve" && Math.abs(state.lean) < 0.25 && state.t > 0.2 && state.t < 0.8) pose = "tuck";
     else if (state.mode === "carve" && Math.abs(state.lean) > 0.85) pose = "plant";
     const rows = skierFrame(pose, state.lean, Math.floor(state.t * 12));
-    const scale = 1;
+    const scale = 2;
     const cx = trailCenter(0.72, state.distance, state.world.terrain);
-    const x = Math.round(cx - 24 * scale + state.skierX);
-    const y = Math.round(154 + state.wobble);
-    px(ctx, x + 16, y + 28, 16, 2, state.world.time.snowShade);
+    const x = Math.round(cx - 9 * scale + state.skierX);
+    const y = Math.round(152 + state.wobble);
+    const shade = state.world.time.snowShade;
+    px(ctx, x + 8, y + 40, 20, 3, shade);
+    px(ctx, x + 12, y + 39, 12, 5, shade);
     rows.forEach((line, row) => {
       for (let col = 0; col < line.length; col += 1) {
         const color = SKIER_PALETTE[line[col]];
@@ -424,9 +426,9 @@ export function createSlopeScene() {
     });
     if (state.mode === "carve" && Math.abs(state.lean) > 0.35 && !state.reduced) {
       const outside = state.lean > 0 ? -1 : 1;
-      const tailX = cx + state.skierX + outside * 12;
+      const tailX = cx + state.skierX + outside * 10;
       for (let i = 0; i < 7; i += 1) {
-        px(ctx, tailX + outside * i * 2, y + 26 - (i % 3), 2, 2, i % 2 ? "#ffffff" : "#d7f3ff");
+        px(ctx, tailX + outside * i * 2, y + 36 - (i % 3), 2, 2, i % 2 ? "#ffffff" : "#d7f3ff");
       }
     }
   }

@@ -1,6 +1,6 @@
-import { SONG_BANK, songById } from "./songs.js?v=20270101i";
-import { AUTOCOMPLETE_CATALOG } from "./catalog.js?v=20270101i";
-import { autocompleteSongs } from "./matcher.js?v=20270101i";
+import { SONG_BANK, songById } from "./songs.js?v=20270101j";
+import { AUTOCOMPLETE_CATALOG } from "./catalog.js?v=20270101j";
+import { autocompleteSongs } from "./matcher.js?v=20270101j";
 import {
   CLUE_LABELS,
   CLUE_VALUES,
@@ -28,7 +28,7 @@ import {
   statusLine,
   submitGuess,
   unlockedClues,
-} from "./game.js?v=20270101i";
+} from "./game.js?v=20270101j";
 import {
   formatCountdown,
   msUntilNextNyMidnight,
@@ -36,9 +36,9 @@ import {
   readStreak,
   recordDailyCompletion,
   streakLine,
-} from "./streak.js?v=20270101i";
-import { buildShareText, challengeBannerText, challengeVerdict, readChallengeScore } from "./share.js?v=20270101i";
-import { SHARE_CARD_FILENAME, canvasToBlob, renderShareCard } from "./share-card.js?v=20270101i";
+} from "./streak.js?v=20270101j";
+import { buildShareText, challengeBannerText, challengeVerdict, readChallengeScore } from "./share.js?v=20270101j";
+import { SHARE_CARD_FILENAME, canvasToBlob, renderShareCard } from "./share-card.js?v=20270101j";
 import {
   isMuted,
   setMuted,
@@ -53,10 +53,10 @@ import {
   sfxWobble,
   toggleMute,
   unlockAudio,
-} from "./audio.js?v=20270101i";
-import { getCachedPreview, pausePreparedPreview, playPreparedPreview, prefetchPreview } from "./preview.js?v=20270101i";
-import { alpineDioramaSvg, skierSvg } from "./sprites.js?v=20270101i";
-import { recordSnowlineDailyCompletion, studioFooterHtml } from "./studio.js?v=20270101i";
+} from "./audio.js?v=20270101j";
+import { getCachedPreview, pausePreparedPreview, playPreparedPreview, prefetchPreview } from "./preview.js?v=20270101j";
+import { alpineDioramaSvg, skierSvg } from "./sprites.js?v=20270101j";
+import { recordSnowlineDailyCompletion, studioFooterHtml } from "./studio.js?v=20270101j";
 import {
   SCORE_BUCKETS,
   betterThanPercent,
@@ -65,9 +65,9 @@ import {
   percentileHeadline,
   playerBucketIndex,
   shareTopPercent,
-} from "./api.js?v=20270101i";
-import { applyWorldPalette, worldForDate } from "./terrain.js?v=20270101i";
-import { carveDurationMs, createSlopeScene } from "./slope.js?v=20270101i";
+} from "./api.js?v=20270101j";
+import { applyWorldPalette, worldForDate } from "./terrain.js?v=20270101j";
+import { carveDurationMs, createSlopeScene } from "./slope.js?v=20270101j";
 
 const params = new URLSearchParams(location.search);
 const forcedDate = /^\d{4}-\d{2}-\d{2}$/.test(params.get("date") || "") ? params.get("date") : null;
