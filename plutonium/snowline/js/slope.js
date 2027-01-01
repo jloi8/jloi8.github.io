@@ -97,10 +97,10 @@ function drawMogul(ctx, x, y, scale, time) {
 
 function skierFrame(pose, lean, wobbleT) {
   if (pose === "wobble") return wobbleT % 2 < 1 ? SKIER_BACK_WOBBLE_ROWS : SKIER_BACK_WOBBLE2_ROWS;
-  if (pose === "tuck") return SKIER_BACK_TUCK_ROWS;
-  if (pose === "plant") return SKIER_BACK_PLANT_ROWS;
+  if (pose === "tuck" && Math.abs(lean) < 0.22) return SKIER_BACK_TUCK_ROWS;
   if (lean < -0.22) return SKIER_BACK_LEFT_ROWS;
   if (lean > 0.22) return SKIER_BACK_RIGHT_ROWS;
+  if (pose === "plant") return SKIER_BACK_PLANT_ROWS;
   return SKIER_BACK_ROWS;
 }
 
@@ -364,7 +364,7 @@ export function createSlopeScene() {
 
   function paintFlecks(ctx) {
     state.flecks.forEach((f) => px(ctx, f.x, f.y, f.s, 1, "#f7fcff"));
-    state.spray.forEach((p) => px(ctx, p.x, p.y, p.s, p.s, "#f7fcff"));
+    state.spray.forEach((p) => px(ctx, p.x, p.y, p.s, p.s, p.s > 1 ? "#ffffff" : "#d7f3ff"));
   }
 
   function spawnSpray(count, dir) {
@@ -373,7 +373,7 @@ export function createSlopeScene() {
     for (let i = 0; i < count; i += 1) {
       state.spray.push({
         x: cx + state.skierX + dir * (5 + i),
-        y: 194 + (i % 3),
+        y: 186 + (i % 3),
         vx: dir * (0.8 + (i % 3) * 0.35),
         vy: -0.5 - (i % 4) * 0.25,
         life: 12 + (i % 6),
@@ -412,24 +412,22 @@ export function createSlopeScene() {
     const rows = skierFrame(pose, state.lean, Math.floor(state.t * 12));
     const scale = 1;
     const cx = trailCenter(0.72, state.distance, state.world.terrain);
-    const x = Math.round(cx - 12 * scale + state.skierX);
-    const y = Math.round(174 + state.wobble);
-    px(ctx, x + 5, y + 18, 14, 2, state.world.time.snowShade);
-    const tilt = state.mode === "wobble" ? 0 : clamp(Math.round(state.lean * 5), -5, 5);
+    const x = Math.round(cx - 16 * scale + state.skierX);
+    const y = Math.round(160 + state.wobble);
+    px(ctx, x + 8, y + 26, 16, 2, state.world.time.snowShade);
     rows.forEach((line, row) => {
-      const shift = Math.round(((rows.length - row) / rows.length) * tilt);
       for (let col = 0; col < line.length; col += 1) {
         const color = SKIER_PALETTE[line[col]];
         if (!color) continue;
-        px(ctx, x + col * scale + shift, y + row * scale, scale, scale, color);
+        px(ctx, x + col * scale, y + row * scale, scale, scale, color);
       }
     });
-    if (state.mode !== "wobble") {
-      const flutter = state.reduced ? 0 : Math.round(Math.sin(state.distance * 0.2 + state.lean) * 2);
-      const scarfX = x + 16 + Math.round(state.lean * 2);
-      px(ctx, scarfX, y + 8, 3, 1, "#ffd94a");
-      px(ctx, scarfX + 2, y + 9 + flutter, 3, 1, "#ffd94a");
-      px(ctx, scarfX + 4, y + 8 + flutter, 2, 1, "#fff8e7");
+    if (state.mode === "carve" && Math.abs(state.lean) > 0.35 && !state.reduced) {
+      const outside = state.lean > 0 ? -1 : 1;
+      const tailX = cx + state.skierX + outside * 12;
+      for (let i = 0; i < 7; i += 1) {
+        px(ctx, tailX + outside * i * 2, y + 24 - (i % 3), 2, 2, i % 2 ? "#ffffff" : "#d7f3ff");
+      }
     }
   }
 
@@ -546,6 +544,9 @@ export function createSlopeScene() {
       if (!state.reduced && t < 0.7) spawnSpray(2, state.lean >= 0 ? 1 : -1);
     }
     if (anim.freezeAt != null) {
+      if (anim.kind === "carve" && Math.abs(state.lean) > 0.35 && !state.reduced) {
+        spawnSpray(12, state.lean > 0 ? -1 : 1);
+      }
       state.frozen = true;
       finishAnim();
       return;

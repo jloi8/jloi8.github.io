@@ -1,6 +1,6 @@
-import { SONG_BANK, songById } from "./songs.js?v=20270101g";
-import { AUTOCOMPLETE_CATALOG } from "./catalog.js?v=20270101g";
-import { autocompleteSongs } from "./matcher.js?v=20270101g";
+import { SONG_BANK, songById } from "./songs.js?v=20270101h";
+import { AUTOCOMPLETE_CATALOG } from "./catalog.js?v=20270101h";
+import { autocompleteSongs } from "./matcher.js?v=20270101h";
 import {
   CLUE_LABELS,
   CLUE_VALUES,
@@ -28,7 +28,7 @@ import {
   statusLine,
   submitGuess,
   unlockedClues,
-} from "./game.js?v=20270101g";
+} from "./game.js?v=20270101h";
 import {
   formatCountdown,
   msUntilNextNyMidnight,
@@ -36,9 +36,9 @@ import {
   readStreak,
   recordDailyCompletion,
   streakLine,
-} from "./streak.js?v=20270101g";
-import { buildShareText, challengeBannerText, challengeVerdict, readChallengeScore } from "./share.js?v=20270101g";
-import { SHARE_CARD_FILENAME, canvasToBlob, renderShareCard } from "./share-card.js?v=20270101g";
+} from "./streak.js?v=20270101h";
+import { buildShareText, challengeBannerText, challengeVerdict, readChallengeScore } from "./share.js?v=20270101h";
+import { SHARE_CARD_FILENAME, canvasToBlob, renderShareCard } from "./share-card.js?v=20270101h";
 import {
   isMuted,
   setMuted,
@@ -53,10 +53,10 @@ import {
   sfxWobble,
   toggleMute,
   unlockAudio,
-} from "./audio.js?v=20270101g";
-import { getCachedPreview, pausePreparedPreview, playPreparedPreview, prefetchPreview } from "./preview.js?v=20270101g";
-import { alpineDioramaSvg, skierSvg } from "./sprites.js?v=20270101g";
-import { recordSnowlineDailyCompletion, studioFooterHtml } from "./studio.js?v=20270101g";
+} from "./audio.js?v=20270101h";
+import { getCachedPreview, pausePreparedPreview, playPreparedPreview, prefetchPreview } from "./preview.js?v=20270101h";
+import { alpineDioramaSvg, skierSvg } from "./sprites.js?v=20270101h";
+import { recordSnowlineDailyCompletion, studioFooterHtml } from "./studio.js?v=20270101h";
 import {
   SCORE_BUCKETS,
   betterThanPercent,
@@ -65,9 +65,9 @@ import {
   percentileHeadline,
   playerBucketIndex,
   shareTopPercent,
-} from "./api.js?v=20270101g";
-import { applyWorldPalette, worldForDate } from "./terrain.js?v=20270101g";
-import { carveDurationMs, createSlopeScene } from "./slope.js?v=20270101g";
+} from "./api.js?v=20270101h";
+import { applyWorldPalette, worldForDate } from "./terrain.js?v=20270101h";
+import { carveDurationMs, createSlopeScene } from "./slope.js?v=20270101h";
 
 const params = new URLSearchParams(location.search);
 const forcedDate = /^\d{4}-\d{2}-\d{2}$/.test(params.get("date") || "") ? params.get("date") : null;
@@ -434,7 +434,16 @@ async function playCorrectTransition(from, points) {
   descentSlope.setIdle(from);
   renderDescentHud(from, from, 0);
   sfxCarve();
-  const freezeAt = params.get("shot") === "carve" ? 0.28 : params.get("shot") === "milestone" ? 0.92 : null;
+  const freezeAt =
+    params.get("shot") === "carve" || params.get("shot") === "straight"
+      ? params.get("shot") === "straight"
+        ? 0.55
+        : 0.28
+      : params.get("shot") === "carveleft"
+        ? 0.45
+        : params.get("shot") === "milestone"
+          ? 0.92
+          : null;
   await descentSlope.playCarve({
     from,
     to,
@@ -520,7 +529,7 @@ async function onGuess() {
     sfxSparkle();
     await playCorrectTransition(before, run.rounds[run.roundIndex].points);
     skiBusy = false;
-    if (params.get("shot") === "carve" || params.get("shot") === "milestone") return;
+    if (params.get("shot") === "carve" || params.get("shot") === "carveleft" || params.get("shot") === "straight" || params.get("shot") === "milestone") return;
     hideDescent();
     renderReveal();
     return;
@@ -1054,7 +1063,7 @@ async function applyShot() {
     renderReveal();
     return;
   }
-  if (shot === "carve" || shot === "wobble" || shot === "milestone") {
+  if (shot === "carve" || shot === "carveleft" || shot === "straight" || shot === "wobble" || shot === "milestone") {
     renderPlay();
     hideFtue(false);
     const song = currentSong(run);
