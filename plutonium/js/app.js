@@ -1,7 +1,7 @@
-import { QUESTIONS } from "./questions.js?v=20270101a";
-import { resolveAnswer, timeoutAnswer } from "./grade.js?v=20270101a";
-import { buildShareText } from "./share.js?v=20270101a";
-import { downloadShareCard, renderShareCardBlob, shareJourneyCard } from "./share-card.js?v=20270101a";
+import { QUESTIONS } from "./questions.js?v=20270101b";
+import { resolveAnswer, timeoutAnswer } from "./grade.js?v=20270101b";
+import { buildShareText } from "./share.js?v=20270101b";
+import { downloadShareCard, renderShareCardBlob, shareJourneyCard } from "./share-card.js?v=20270101b";
 import {
   betterThanPercent,
   groupBucketsByPlanet,
@@ -9,14 +9,14 @@ import {
   percentileHeadline,
   PLANET_TIERS,
   playerTierIndex,
-} from "./api.js?v=20270101a";
+} from "./api.js?v=20270101b";
 import {
   formatCountdown,
   msUntilNextNyMidnight,
   readStreak,
   recordDailyCompletion,
   streakLine,
-} from "./streak.js?v=20270101a";
+} from "./streak.js?v=20270101b";
 import {
   CHIPS,
   DEEP_SPACE_SCORE,
@@ -33,11 +33,11 @@ import {
   puzzleNumber,
   questionLimitMs,
   remainingAfter,
-} from "./board.js?v=20270101a";
-import { radarMarkup, SIGNALS } from "./icons.js?v=20270101a";
-import { ascentRocketMarkup, launchpadSceneMarkup, launchRocketMarkup, liftoffFxMarkup } from "./launchpad.js?v=20270101a";
-import { applyFlightProgress, ascentPlanetMarkup, flightPortrait, solarSystemMarkup } from "./planets.js?v=20270101a";
-import { ascentDetailsMarkup, ascentStarfieldMarkup, spacePalette } from "./ascent-sky.js?v=20270101a";
+} from "./board.js?v=20270101b";
+import { radarMarkup, SIGNALS } from "./icons.js?v=20270101b";
+import { ascentRocketMarkup, launchpadSceneMarkup, launchRocketMarkup, liftoffFxMarkup } from "./launchpad.js?v=20270101b";
+import { applyFlightProgress, ascentPlanetMarkup, flightPortrait, solarSystemMarkup } from "./planets.js?v=20270101b";
+import { ascentDetailsMarkup, ascentStarfieldMarkup, spacePalette } from "./ascent-sky.js?v=20270101b";
 import {
   chipSlam,
   hardwareClick,
@@ -57,7 +57,7 @@ import {
   thrusterDuration,
   timerTick,
   unlockAudio,
-} from "./audio.js?v=20270101a";
+} from "./audio.js?v=20270101b";
 import {
   hapticChip,
   hapticLiftoff,
@@ -66,7 +66,7 @@ import {
   hapticTick,
   hapticWin,
   initHaptics,
-} from "./haptics.js?v=20270101a";
+} from "./haptics.js?v=20270101b";
 
 const STORAGE_KEY = "make-it-to-pluto-v1";
 const FTUE_KEY = "plutonium_ftue_seen_v1";
@@ -393,6 +393,7 @@ function setPhase(phase) {
   state.phase = phase;
   document.body.dataset.phase = phase;
   syncReplayTourButton();
+  updateViewport();
 }
 
 function remainingCounts() {
@@ -1096,22 +1097,46 @@ function setKeyboardMode(on) {
   document.body.classList.toggle("keyboard-up", on);
 }
 
-function updateViewport() {
+function readViewportMetrics() {
   const vv = window.visualViewport;
-  const height = vv ? vv.height : window.innerHeight;
-  const offset = vv ? vv.offsetTop : 0;
-  const roundedHeight = Math.round(height);
-  const roundedOffset = Math.round(offset);
-  document.documentElement.style.setProperty("--vvh", `${roundedHeight}px`);
+  const layoutHeight = Math.max(
+    1,
+    Math.round(window.innerHeight || document.documentElement.clientHeight || 0),
+  );
+  const rawVisual = vv && Number.isFinite(vv.height) ? vv.height : layoutHeight;
+  // iOS can briefly report 0 or a stale oversized visual viewport; never size the
+  // focus layout from those values or the question lands below the fold.
+  const usableVisual = rawVisual > 1 ? rawVisual : layoutHeight;
+  const roundedHeight = Math.max(1, Math.round(Math.min(layoutHeight, usableVisual)));
+  const rawOffset = vv && Number.isFinite(vv.offsetTop) ? vv.offsetTop : 0;
+  const maxOffset = Math.max(0, layoutHeight - roundedHeight);
+  const roundedOffset = Math.round(Math.min(Math.max(0, rawOffset), maxOffset));
+  return { layoutHeight, roundedHeight, roundedOffset };
+}
+
+function lockQuestionViewport(lock) {
+  document.documentElement.classList.toggle("vv-locked", lock);
+  if (!lock) return;
+  if (window.scrollY || document.documentElement.scrollTop || document.body.scrollTop) {
+    window.scrollTo(0, 0);
+    document.documentElement.scrollTop = 0;
+    document.body.scrollTop = 0;
+  }
+}
+
+function updateViewport() {
+  const { layoutHeight, roundedHeight, roundedOffset } = readViewportMetrics();
+  document.documentElement.style.setProperty("--vvh", `${layoutHeight}px`);
   document.documentElement.style.setProperty("--vv-top", `${roundedOffset}px`);
   document.documentElement.style.setProperty("--vv-height", `${roundedHeight}px`);
   document.documentElement.style.setProperty("--vv-offset-top", `${roundedOffset}px`);
-  const keyboardDelta = Boolean(vv && window.innerHeight - vv.height > 80);
+  const keyboardDelta = layoutHeight - roundedHeight > 80;
   const compactQuestion = state.phase === "question" && roundedHeight <= 500;
   const tightQuestion = state.phase === "question" && roundedHeight <= 400;
   document.body.classList.toggle("vv-compact", compactQuestion);
   document.body.classList.toggle("vv-tight", tightQuestion);
   setKeyboardMode((keyboardDelta || compactQuestion) && state.phase === "question");
+  lockQuestionViewport(state.phase === "question");
   if (state.lockedDifficulty && !state.spinning) lockReel(state.lockedDifficulty);
   if (!els.launchpad?.classList.contains("hidden")) placeLaunchRocket();
   if (state.ftueActive) placeFtue();
@@ -2546,6 +2571,9 @@ function bindChrome() {
     if (state.ftueActive) placeFtue();
   });
   window.addEventListener("orientationchange", scheduleViewport);
+  window.addEventListener("scroll", () => {
+    if (state.phase === "question") lockQuestionViewport(true);
+  }, { passive: true });
   window.addEventListener("pagehide", persistDailyProgress);
   window.addEventListener("pagehide", pauseGameplay);
   window.addEventListener("beforeunload", persistDailyProgress);
@@ -2565,7 +2593,7 @@ function bindChrome() {
   document.addEventListener("focusin", (event) => {
     if (event.target?.id === "answer-input") {
       updateViewport();
-      window.scrollTo(0, 0);
+      lockQuestionViewport(true);
       const gen = (state.keyboardFollowGen += 1);
       let frames = 0;
       const followKeyboard = () => {
@@ -2579,7 +2607,7 @@ function bindChrome() {
   });
   document.addEventListener("focusout", () => {
     setTimeout(updateViewport, 40);
-    window.scrollTo(0, 0);
+    lockQuestionViewport(state.phase === "question");
   });
 }
 

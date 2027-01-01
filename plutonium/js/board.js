@@ -1,4 +1,4 @@
-import { hashString, mulberry32, pick, shuffle } from "./rng.js?v=20270101a";
+import { hashString, mulberry32, pick, shuffle } from "./rng.js?v=20270101b";
 
 export const BEFORE_AFTER_CATEGORY = "Before & After";
 export const BEFORE_AFTER_CHANCE = 0.25;
