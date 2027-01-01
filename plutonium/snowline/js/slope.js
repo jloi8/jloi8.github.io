@@ -9,7 +9,6 @@ import {
   SKIER_BACK_WOBBLE2_ROWS,
   SKIER_BACK_WOBBLE_ROWS,
   SKIER_PALETTE,
-  drawPixelSprite,
 } from "./sprites.js";
 
 export const SLOPE_W = 160;
@@ -38,46 +37,62 @@ function hash2(seed, n) {
 
 function drawPine(ctx, x, y, scale, time) {
   const s = Math.max(1, Math.round(scale));
-  px(ctx, x + 2 * s, y, 2 * s, s, time.snow);
-  px(ctx, x + s, y + s, 4 * s, 2 * s, time.pine);
+  px(ctx, x - s, y + 8 * s, 8 * s, Math.max(1, s), time.snowShade);
+  px(ctx, x + 2 * s, y, 3 * s, s, "#fff8e7");
+  px(ctx, x + s, y + s, 5 * s, 2 * s, time.pine);
+  px(ctx, x + 2 * s, y + s, 2 * s, s, "#fff8e7");
   px(ctx, x + s, y + s, s, 2 * s, time.pineDark);
-  px(ctx, x, y + 3 * s, 6 * s, 2 * s, time.pine);
+  px(ctx, x, y + 3 * s, 7 * s, 2 * s, time.pine);
+  px(ctx, x + s, y + 3 * s, 2 * s, s, "#fff8e7");
   px(ctx, x, y + 3 * s, s, 2 * s, time.pineDark);
-  px(ctx, x + s, y + 5 * s, 4 * s, 2 * s, time.pine);
-  px(ctx, x + 2 * s, y + 7 * s, 2 * s, 2 * s, "#6b3f24");
+  px(ctx, x + s, y + 5 * s, 5 * s, 2 * s, time.pine);
+  px(ctx, x + 3 * s, y + 7 * s, s, 2 * s, "#8a5a32");
 }
 
 function drawLodge(ctx, x, y, scale) {
   const s = Math.max(1, Math.round(scale));
-  px(ctx, x, y + 5 * s, 12 * s, 7 * s, "#6b3f24");
-  px(ctx, x - s, y + 2 * s, 14 * s, 4 * s, "#8a3a32");
-  px(ctx, x + 2 * s, y + 3 * s, 8 * s, s, "#f7fcff");
-  px(ctx, x + 5 * s, y + 8 * s, 2 * s, 4 * s, "#ffd27a");
-  px(ctx, x + 2 * s, y + 7 * s, 2 * s, 2 * s, "#7ee7f2");
-  px(ctx, x + 8 * s, y + 7 * s, 2 * s, 2 * s, "#7ee7f2");
+  px(ctx, x, y + 5 * s, 12 * s, 7 * s, "#c4784a");
+  px(ctx, x - s, y + 2 * s, 14 * s, 4 * s, "#ff6b9d");
+  px(ctx, x + s, y + 2 * s, 12 * s, s, "#fff8e7");
+  px(ctx, x + 5 * s, y + 8 * s, 2 * s, 4 * s, "#ffd94a");
+  px(ctx, x + 2 * s, y + 7 * s, 2 * s, 2 * s, "#5ce1e6");
+  px(ctx, x + 8 * s, y + 7 * s, 2 * s, 2 * s, "#5ce1e6");
 }
 
 function drawLift(ctx, x, y, scale, sway) {
   const s = Math.max(1, Math.round(scale));
-  px(ctx, x, y, s, 12 * s, "#8aa0b8");
-  px(ctx, x - 6 * s, y + 2 * s, 14 * s, s, "#8aa0b8");
-  px(ctx, x - 3 * s + sway, y + 3 * s, 3 * s, 3 * s, "#e85d4c");
-  px(ctx, x + 3 * s - sway, y + 4 * s, 3 * s, 3 * s, "#2f6fbf");
+  px(ctx, x, y, s, 12 * s, "#7c83fd");
+  px(ctx, x - 6 * s, y + 2 * s, 14 * s, s, "#7c83fd");
+  px(ctx, x - 3 * s + sway, y + 3 * s, 3 * s, 3 * s, "#ff6b9d");
+  px(ctx, x + 3 * s - sway, y + 4 * s, 3 * s, 3 * s, "#5ce1e6");
 }
 
 function drawFlag(ctx, x, y, scale, wave, lit = true) {
   const s = Math.max(1, Math.round(scale));
-  px(ctx, x, y, s, 11 * s, "#102033");
+  px(ctx, x, y, s, 11 * s, "#0e0929");
   const flap = wave ? s : 0;
-  px(ctx, x + s, y, 6 * s + flap, 2 * s, lit ? "#e85d4c" : "#8aa0b8");
-  px(ctx, x + s, y + 2 * s, 5 * s + flap, 2 * s, lit ? "#ffb347" : "#6d87a3");
-  px(ctx, x + s, y + 4 * s, 4 * s, s, "#f7fcff");
+  px(ctx, x + s, y, 6 * s + flap, 2 * s, lit ? "#ff6b9d" : "#8aa0b8");
+  px(ctx, x + s, y + 2 * s, 5 * s + flap, 2 * s, lit ? "#ffd94a" : "#6d87a3");
+  px(ctx, x + s, y + 4 * s, 4 * s, s, "#fff8e7");
 }
 
 function drawRock(ctx, x, y, scale, time) {
   const s = Math.max(1, Math.round(scale));
-  px(ctx, x, y + s, 5 * s, 3 * s, "#6d7f90");
-  px(ctx, x + s, y, 3 * s, 2 * s, time.snow);
+  px(ctx, x, y + s, 5 * s, 3 * s, "#8aa0b8");
+  px(ctx, x + s, y + s, 3 * s, s, "#6d7f90");
+  px(ctx, x + s, y, 3 * s, 2 * s, "#fff8e7");
+}
+
+function drawDrift(ctx, x, y, scale, time) {
+  const s = Math.max(1, Math.round(scale));
+  px(ctx, x, y + s, 8 * s, 2 * s, time.snowShade);
+  px(ctx, x + s, y, 6 * s, 2 * s, "#fff8e7");
+}
+
+function drawMogul(ctx, x, y, scale, time) {
+  const s = Math.max(1, Math.round(scale));
+  px(ctx, x, y + s, 6 * s, 2 * s, time.snowShade);
+  px(ctx, x + s, y, 4 * s, 2 * s, "#fff8e7");
 }
 
 function skierFrame(pose, lean, wobbleT) {
@@ -180,11 +195,13 @@ export function createSlopeScene() {
     if (time.moon) px(ctx, sunX + 3, sunY + 2, 4, 4, time.skyTop);
 
     const cloudShift = state.reduced ? 0 : (dist * 0.08) % 180;
-    for (let i = 0; i < 3; i += 1) {
-      const cx = ((hash2(state.world.seed, 80 + i) * 160 + cloudShift + i * 50) % 190) - 16;
-      const cy = 22 + i * 10;
-      px(ctx, cx, cy, 16, 4, time.cloud);
-      px(ctx, cx + 4, cy - 2, 10, 3, time.cloud);
+    for (let i = 0; i < 4; i += 1) {
+      const cx = ((hash2(state.world.seed, 80 + i) * 160 + cloudShift + i * 42) % 190) - 16;
+      const cy = 18 + i * 9;
+      px(ctx, cx + 2, cy, 14, 4, time.cloud);
+      px(ctx, cx + 5, cy - 2, 9, 3, time.cloud);
+      px(ctx, cx, cy + 1, 4, 3, time.cloud);
+      px(ctx, cx + 14, cy + 1, 4, 3, time.cloud);
     }
   }
 
@@ -211,10 +228,29 @@ export function createSlopeScene() {
     }
   }
 
+  function trailBend(z, dist) {
+    const curve = state.world.curve || { amp: 20, freq: 2.2, phase: 0, hook: 0 };
+    const along = dist * 0.014 + z * curve.freq * Math.PI + curve.phase;
+    const wave = Math.sin(along) + Math.sin(along * 2 + curve.phase) * 0.22 * curve.hook;
+    return wave * curve.amp * (0.22 + z * 0.95);
+  }
+
   function trailCenter(z, dist, terrain) {
-    const curve = Math.sin(dist * 0.03 + z * 2.4) * (4 + z * 16);
-    const carve = state.lean * z * 10;
-    return SLOPE_W / 2 + curve + carve + sway();
+    const follow = trailBend(z, dist);
+    const cam = trailBend(0.9, dist) * 0.7;
+    const carve = state.lean * z * 5;
+    return SLOPE_W / 2 + follow - cam + carve + sway() * 0.4;
+  }
+
+  function trailHeading(z, dist) {
+    const here = trailBend(z, dist);
+    const ahead = trailBend(Math.max(0.02, z - 0.16), dist);
+    return clamp((ahead - here) / 12, -1.25, 1.25);
+  }
+
+  function trailHalf(z, terrain) {
+    const persp = z * z;
+    return (7 + persp * 62) * (terrain.width || 1);
   }
 
   function paintSlope(ctx, time, dist, terrain) {
@@ -222,55 +258,92 @@ export function createSlopeScene() {
       const z = (y - HORIZON) / (SLOPE_H - HORIZON);
       const persp = z * z;
       const world = dist * (0.28 + persp * 2.6);
-      const half = (8 + persp * 74) * (terrain.width || 1);
+      const half = trailHalf(z, terrain);
       const cx = trailCenter(z, dist, terrain);
-      const roller = Math.sin(world * 0.22 + z) * (0.4 + persp);
       px(ctx, 0, y, SLOPE_W, 1, time.snow);
-      if (roller > 0.85) {
-        px(ctx, 6, y, 10 + persp * 8, 1, time.snowShade);
-        px(ctx, SLOPE_W - 18 - persp * 8, y, 10 + persp * 8, 1, time.snowShade);
-      }
       const left = cx - half;
-      px(ctx, left, y, half * 2, 1, "#ffffff");
-      const grooves = 6;
+      px(ctx, left, y, half * 2, 1, "#fff8e7");
+      const grooves = 5;
       for (let g = 1; g < grooves; g += 1) {
         const gx = left + (half * 2 * g) / grooves;
         px(ctx, gx, y, 1, 1, time.snowShade);
       }
-      if (terrain.ice && Math.floor(world) % 9 === 0) px(ctx, left + 4, y, 3, 1, "#c5e7f4");
+      if (terrain.ice && Math.floor(world) % 11 === 0) px(ctx, left + 3, y, 2, 1, "#c5e7f4");
       px(ctx, left, y, 1 + persp, 1, time.haze);
       px(ctx, cx + half - 1, y, 1 + persp, 1, time.haze);
-      if (terrain.posts && Math.floor(world) % 22 === 0) {
-        px(ctx, left - 2, y - 3 * persp, 1, 3 + persp * 3, "#e85d4c");
-        px(ctx, cx + half + 1, y - 3 * persp, 1, 3 + persp * 3, "#2f6fbf");
-      }
     }
 
-    px(ctx, 0, HORIZON - 2, SLOPE_W, 8, time.haze);
+    px(ctx, 0, HORIZON - 2, SLOPE_W, 7, time.haze);
 
-    const pineCount = Math.round(12 * terrain.pines);
-    for (let i = 0; i < pineCount; i += 1) {
+    const forest = Math.round(16 * (terrain.pines || 1));
+    for (let i = 0; i < forest; i += 1) {
+      const z = 0.02 + (i / forest) * 0.2;
+      const x = 4 + ((i * 17 + state.world.seed) % 148);
+      const cx = trailCenter(z, dist, terrain);
+      if (Math.abs(x - cx) < trailHalf(z, terrain) + 4) continue;
+      drawPine(ctx, x, HORIZON - 2 + z * 18, 1, time);
+    }
+
+    const layers = [
+      { count: Math.round(10 * terrain.pines), speed: 0.012, z0: 0.08, span: 0.42, scale: 0.8 },
+      { count: Math.round(12 * terrain.pines), speed: 0.018, z0: 0.28, span: 0.5, scale: 1.5 },
+      { count: Math.round(8 * terrain.pines), speed: 0.024, z0: 0.55, span: 0.42, scale: 2.4 },
+    ];
+    layers.forEach((layer, layerIndex) => {
+      for (let i = 0; i < layer.count; i += 1) {
+        const side = i % 2 ? 1 : -1;
+        const lane = hash2(state.world.seed, 40 + layerIndex * 20 + i);
+        const z = layer.z0 + (((i + 0.35) / layer.count + dist * layer.speed) % 1) * layer.span;
+        const y = HORIZON + 6 + z * z * 126;
+        const scale = layer.scale * (0.55 + z);
+        const half = trailHalf(z, terrain);
+        const x = trailCenter(z, dist, terrain) + side * (half + 8 + (i % 3) * 7 + z * 8) - 3 * scale;
+        drawPine(ctx, x, y - 8 * scale, scale, time);
+        if (lane > 0.62 && z < 0.7) {
+          const scatter = trailCenter(z, dist, terrain) + side * (half + 22 + lane * 14);
+          drawPine(ctx, scatter, y - 5 * scale, Math.max(1, scale * 0.65), time);
+        }
+      }
+    });
+
+    for (let i = 0; i < 7; i += 1) {
+      const z = (hash2(state.world.seed, 70 + i) + dist * 0.015) % 1;
+      const y = HORIZON + 10 + z * z * 118;
       const side = i % 2 ? 1 : -1;
-      const lane = hash2(state.world.seed, i + 11);
-      const z = (lane + dist * 0.018) % 1;
-      const y = HORIZON + 4 + z * z * 128;
-      const scale = 0.7 + z * 3.4;
-      const x = trailCenter(z, dist, terrain) + side * (16 + z * 58) - 3 * scale;
-      px(ctx, x - 2, y + 2, 8 * scale, 2 + scale, time.snowShade);
-      drawPine(ctx, x, y - 9 * scale, scale, time);
+      const x = trailCenter(z, dist, terrain) + side * (trailHalf(z, terrain) + 4);
+      drawDrift(ctx, x - 4, y, 0.7 + z, time);
+      if (i % 2 === 0) drawMogul(ctx, x + side * 8, y + 3, 0.6 + z, time);
     }
 
     if (terrain.rocks) {
-      for (let i = 0; i < 5; i += 1) {
+      for (let i = 0; i < 6; i += 1) {
         const z = (hash2(state.world.seed, 30 + i) + dist * 0.016) % 1;
         const y = HORIZON + 8 + z * z * 120;
-        drawRock(ctx, 12 + i * 28, y, 0.8 + z * 2, time);
+        const side = i % 2 ? 1 : -1;
+        drawRock(ctx, trailCenter(z, dist, terrain) + side * (trailHalf(z, terrain) + 10), y, 0.7 + z * 1.6, time);
       }
     }
 
     const featureZ = (dist * 0.01) % 1;
-    if (terrain.lodge) drawLodge(ctx, 10, HORIZON + 28 + featureZ * 20, 1.4 + featureZ);
-    if (terrain.lift) drawLift(ctx, 128, HORIZON + 10, 1.2, Math.round(Math.sin(dist * 0.05) * 2));
+    const lodgeX = trailCenter(0.28, dist, terrain) - trailHalf(0.28, terrain) - 22;
+    const liftX = trailCenter(0.22, dist, terrain) + trailHalf(0.22, terrain) + 8;
+    if (terrain.lodge || terrain.id === "bowl" || terrain.id === "ridge") {
+      drawLodge(ctx, lodgeX, HORIZON + 24 + featureZ * 16, 1.1 + featureZ * 0.4);
+    }
+    if (terrain.lift || terrain.id === "pines") {
+      drawLift(ctx, liftX, HORIZON + 8, 1.1, Math.round(Math.sin(dist * 0.05) * 2));
+    }
+
+    if (terrain.posts) {
+      for (let i = 0; i < 4; i += 1) {
+        const z = (0.18 + i * 0.2 + (dist * 0.01) % 0.2) % 1;
+        const y = HORIZON + 8 + z * z * 110;
+        const half = trailHalf(z, terrain);
+        const cx = trailCenter(z, dist, terrain);
+        drawFlag(ctx, cx - half - 2, y - 8, Math.max(1, z * 1.4), Math.floor(dist / 6) % 2 === 0, true);
+        drawFlag(ctx, cx + half, y - 8, Math.max(1, z * 1.4), Math.floor(dist / 6) % 2 === 1, true);
+      }
+    }
 
     CHECKPOINTS.forEach((mark) => {
       if (mark.score === 0) return;
@@ -278,10 +351,19 @@ export function createSlopeScene() {
       if (ahead < -16 || ahead > 150) return;
       const z = clamp(1 - ahead / 150, 0.1, 1);
       const y = HORIZON + 6 + z * z * 78;
-      const x = trailCenter(z, dist, terrain) + 22 * z;
+      const x = trailCenter(z, dist, terrain) + trailHalf(z, terrain) * 0.35;
       const whip = state.flagWhip > 0 && Math.abs(ahead) < 18;
-      drawFlag(ctx, x, y, 1 + z * 1.8, whip || Math.floor(dist / 5) % 2 === 0, mark.score <= state.elevation + 8);
+      drawFlag(ctx, x, y, 1 + z * 1.6, whip || Math.floor(dist / 5) % 2 === 0, mark.score <= state.elevation + 8);
     });
+
+    if (!state.reduced) {
+      for (let i = 0; i < 12; i += 1) {
+        if ((Math.floor(dist / 4) + i) % 3) continue;
+        const x = hash2(state.world.seed, 200 + i) * SLOPE_W;
+        const y = HORIZON + 16 + hash2(state.world.seed, 230 + i) * 150;
+        px(ctx, x, y, 1, 1, i % 2 ? "#fff8e7" : "#5ce1e6");
+      }
+    }
   }
 
   function paintFlecks(ctx) {
@@ -291,10 +373,11 @@ export function createSlopeScene() {
 
   function spawnSpray(count, dir) {
     if (state.reduced) return;
+    const cx = trailCenter(0.72, state.distance, state.world.terrain);
     for (let i = 0; i < count; i += 1) {
       state.spray.push({
-        x: SLOPE_W / 2 + state.skierX + dir * (8 + i * 2),
-        y: 206 + (i % 3),
+        x: cx + state.skierX + dir * (5 + i),
+        y: 194 + (i % 3),
         vx: dir * (0.8 + (i % 3) * 0.35),
         vy: -0.5 - (i % 4) * 0.25,
         life: 12 + (i % 6),
@@ -331,16 +414,29 @@ export function createSlopeScene() {
     else if (state.mode === "carve" && Math.abs(state.lean) < 0.25 && state.t > 0.2 && state.t < 0.8) pose = "tuck";
     else if (state.mode === "carve" && Math.abs(state.lean) > 0.85) pose = "plant";
     const rows = skierFrame(pose, state.lean, Math.floor(state.t * 12));
-    const scale = 2;
-    const x = Math.round(SLOPE_W / 2 - 13 * scale + state.skierX + sway());
-    const y = Math.round(158 + state.wobble);
-    drawPixelSprite(ctx, rows, SKIER_PALETTE, x, y, scale);
+    const scale = 1;
+    const cx = trailCenter(0.72, state.distance, state.world.terrain);
+    const x = Math.round(cx - 13 * scale + state.skierX);
+    const y = Math.round(172 + state.wobble);
+    px(ctx, x + 6, y + 22, 14, 2, state.world.time.snowShade);
+    const tilt = state.mode === "wobble" ? 0 : clamp(Math.round(state.lean * 5), -5, 5);
+    rows.forEach((line, row) => {
+      const shift = Math.round(((rows.length - row) / rows.length) * tilt);
+      for (let col = 0; col < line.length; col += 1) {
+        const color = SKIER_PALETTE[line[col]];
+        if (!color) continue;
+        px(ctx, x + col * scale + shift, y + row * scale, scale, scale, color);
+      }
+    });
   }
 
   function mapPoint(score) {
     const t = clamp(score / 500, 0, 1);
-    const x = 78 + Math.sin(t * Math.PI * 2.2) * 28;
-    const y = 46 + t * 168;
+    const curve = state.world.curve || { amp: 20, freq: 2.2, phase: 0, hook: 0 };
+    const along = t * curve.freq * Math.PI + curve.phase;
+    const wave = Math.sin(along) + Math.sin(along * 2 + curve.phase) * 0.22 * curve.hook;
+    const x = 80 + wave * (18 + curve.amp * 0.55);
+    const y = 42 + t * 172;
     return { x, y, t };
   }
 
@@ -361,10 +457,17 @@ export function createSlopeScene() {
     px(ctx, 62, 36, 28, 10, time.snow);
     px(ctx, 70, 30, 14, 8, "#ffffff");
 
-    ctx.strokeStyle = time.haze;
+    for (let i = 0; i < 16; i += 1) {
+      const t = i / 15;
+      const p = mapPoint(t * 500);
+      const side = i % 2 ? 1 : -1;
+      drawPine(ctx, p.x + side * 16 - 3, p.y - 8, 1, time);
+    }
+
+    ctx.strokeStyle = "#ff6b9d";
     ctx.lineWidth = 2;
     ctx.beginPath();
-    for (let score = 0; score <= 500; score += 10) {
+    for (let score = 0; score <= 500; score += 8) {
       const p = mapPoint(score);
       if (score === 0) ctx.moveTo(p.x, p.y);
       else ctx.lineTo(p.x, p.y);
@@ -423,8 +526,9 @@ export function createSlopeScene() {
       state.t = t;
       state.distance = anim.base + eased * anim.travel * (state.reduced ? 0.35 : 1);
       const carve = Math.sin(eased * Math.PI * 3.4);
-      state.lean = state.reduced ? carve * 0.4 : carve * 1.2;
-      state.skierX = (state.reduced ? 7 : 24) * carve;
+      const heading = trailHeading(0.7, state.distance);
+      state.lean = clamp(heading * 0.35 + (state.reduced ? carve * 0.45 : carve * 1.05), -1.3, 1.3);
+      state.skierX = (state.reduced ? 2 : 5) * carve;
       state.elevation = anim.from + (anim.to - anim.from) * eased;
       if (!state.reduced && t > 0.08 && t < 0.92) {
         spawnSpray(2, carve >= 0 ? -1 : 1);
@@ -468,8 +572,8 @@ export function createSlopeScene() {
     if (!state.frozen) {
       if (state.mode === "idle" && !state.reduced) state.distance += dt * 0.014;
       if (state.mode === "idle") {
-        state.lean = Math.sin(state.distance * 0.07) * 0.18;
-        state.skierX = Math.sin(state.distance * 0.07) * 4;
+        state.lean = trailHeading(0.7, state.distance);
+        state.skierX = 0;
       }
       stepAnim(dt);
       stepFx();

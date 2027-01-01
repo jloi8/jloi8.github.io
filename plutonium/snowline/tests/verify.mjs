@@ -388,6 +388,12 @@ const worldA2 = worldForDate("2026-12-25");
 const worldB = worldForDate("2026-12-26");
 assert("terrain and time of day are deterministic", worldA.time.id === worldA2.time.id && worldA.terrain.id === worldA2.terrain.id);
 assert("adjacent dates can change terrain or time of day", worldA.time.id !== worldB.time.id || worldA.terrain.id !== worldB.terrain.id);
+assert(
+  "each day gets its own winding trail shape",
+  worldA.curve &&
+    worldB.curve &&
+    (worldA.curve.amp !== worldB.curve.amp || worldA.curve.freq !== worldB.curve.freq || worldA.curve.phase !== worldB.curve.phase),
+);
 
 let run = startRun(createRun({ mode: "daily", date: "2026-12-25" }));
 assert("startRun enters play", run.phase === "play" && run.roundIndex === 0);
@@ -571,12 +577,12 @@ const plutoniumDailyStore = memoryStorage({
 });
 assert("studio reads plutonium dailyResult and parlay daily keys", studioFooterGames("2026-12-25", plutoniumDailyStore).filter((game) => game.done).length === 2);
 
-assert("html cache-busts css and js", html.includes("app.css?v=20270101e") && html.includes("app.js?v=20270101e"));
+assert("html cache-busts css and js", html.includes("app.css?v=20270101f") && html.includes("app.js?v=20270101f"));
 assert("html is branded SNOWLINE", html.includes("<title>SNOWLINE") && html.includes("https://plutonium.day/snowline"));
 assert(
   "html has OG and twitter tags",
-  html.includes('property="og:image" content="https://plutonium.day/snowline/og-image.png?v=20270101e"') &&
-    html.includes('name="twitter:image" content="https://plutonium.day/snowline/og-image.png?v=20270101e"') &&
+  html.includes('property="og:image" content="https://plutonium.day/snowline/og-image.png?v=20270101f"') &&
+    html.includes('name="twitter:image" content="https://plutonium.day/snowline/og-image.png?v=20270101f"') &&
     html.includes("twitter:card"),
 );
 assert(

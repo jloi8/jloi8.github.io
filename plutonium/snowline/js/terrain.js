@@ -16,8 +16,8 @@ export const TIMES_OF_DAY = [
     mid: "#c9b4c8",
     snow: "#f4e8ef",
     snowShade: "#d7c4d4",
-    pine: "#2a5a48",
-    pineDark: "#1a3a30",
+    pine: "#3d8f68",
+    pineDark: "#246348",
     haze: "#e7b7c4",
     cloud: "#f7d7c8",
     uiSky: "linear-gradient(180deg, #3a2a62 0%, #c46a8a 42%, #f0b090 100%)",
@@ -38,8 +38,8 @@ export const TIMES_OF_DAY = [
     mid: "#c5dcea",
     snow: "#f7fcff",
     snowShade: "#d5e8f4",
-    pine: "#1f6b4a",
-    pineDark: "#144832",
+    pine: "#3aa36a",
+    pineDark: "#21724a",
     haze: "#d7eefc",
     cloud: "#f7fcff",
     uiSky: "linear-gradient(180deg, #4aa0e0 0%, #7ec4f0 46%, #d7eefc 100%)",
@@ -60,8 +60,8 @@ export const TIMES_OF_DAY = [
     mid: "#e0b080",
     snow: "#fff4e0",
     snowShade: "#f0d2a8",
-    pine: "#2a5a38",
-    pineDark: "#1a3a24",
+    pine: "#3d8a52",
+    pineDark: "#246038",
     haze: "#f0c090",
     cloud: "#ffe0b0",
     uiSky: "linear-gradient(180deg, #3a4a88 0%, #f0a15a 48%, #ffd27a 100%)",
@@ -82,8 +82,8 @@ export const TIMES_OF_DAY = [
     mid: "#7a94b4",
     snow: "#e4eef8",
     snowShade: "#b8cce0",
-    pine: "#163848",
-    pineDark: "#0e2430",
+    pine: "#2a6a62",
+    pineDark: "#184840",
     haze: "#6a8ab0",
     cloud: "#8aa0b8",
     uiSky: "linear-gradient(180deg, #0e1a3a 0%, #2a4a78 50%, #6a8ab0 100%)",
@@ -104,8 +104,8 @@ export const TIMES_OF_DAY = [
     mid: "#3d5a78",
     snow: "#d7e8f4",
     snowShade: "#9bb8cc",
-    pine: "#0e2a28",
-    pineDark: "#081816",
+    pine: "#1e4a48",
+    pineDark: "#123230",
     haze: "#1d3d66",
     cloud: "#2a4060",
     uiSky: "linear-gradient(180deg, #070d1c 0%, #12243f 42%, #1d3d66 100%)",
@@ -114,12 +114,21 @@ export const TIMES_OF_DAY = [
 ];
 
 export const TERRAIN_KINDS = [
-  { id: "glacier", name: "Glacier bowl", pines: 0.2, lodge: false, lift: true, ice: true, rocks: true, width: 1.15, posts: true },
-  { id: "pines", name: "Pine valley", pines: 1.2, lodge: true, lift: false, ice: false, rocks: false, width: 0.82, posts: true },
-  { id: "ridge", name: "Windy ridge", pines: 0.12, lodge: false, lift: false, ice: false, rocks: true, width: 0.7, posts: true },
-  { id: "village", name: "Lodge run", pines: 0.55, lodge: true, lift: true, ice: false, rocks: false, width: 0.95, posts: true },
-  { id: "bowl", name: "Wide bowl", pines: 0.4, lodge: false, lift: true, ice: false, rocks: false, width: 1.25, posts: false },
+  { id: "glacier", name: "Glacier bowl", pines: 0.72, lodge: false, lift: true, ice: true, rocks: true, width: 1.15, posts: true },
+  { id: "pines", name: "Pine valley", pines: 1.35, lodge: true, lift: false, ice: false, rocks: false, width: 0.82, posts: true },
+  { id: "ridge", name: "Windy ridge", pines: 0.62, lodge: false, lift: false, ice: false, rocks: true, width: 0.7, posts: true },
+  { id: "village", name: "Lodge run", pines: 1.05, lodge: true, lift: true, ice: false, rocks: false, width: 0.95, posts: true },
+  { id: "bowl", name: "Wide bowl", pines: 0.88, lodge: false, lift: true, ice: false, rocks: false, width: 1.25, posts: false },
 ];
+
+export function curveForSeed(seed) {
+  return {
+    amp: 16 + (seed % 9),
+    freq: 1.7 + ((seed >>> 4) % 6) * 0.32,
+    phase: ((seed >>> 9) % 1000) / 140,
+    hook: ((seed >>> 13) % 3) - 1,
+  };
+}
 
 export function worldSeed(isoDate) {
   return hashString(`snowline-world:${isoDate}`);
@@ -129,7 +138,7 @@ export function worldForDate(isoDate) {
   const seed = worldSeed(isoDate);
   const time = TIMES_OF_DAY[seed % TIMES_OF_DAY.length];
   const terrain = TERRAIN_KINDS[(seed >>> 7) % TERRAIN_KINDS.length];
-  return { seed, date: isoDate, time, terrain };
+  return { seed, date: isoDate, time, terrain, curve: curveForSeed(seed) };
 }
 
 export function applyWorldPalette(world, root = globalThis.document?.documentElement) {
