@@ -99,9 +99,12 @@ const FTUE_STEPS = [
   {
     target: "#radar",
     title: "Radar Bar",
-    body: "The idle radar shows how many Easy, Medium, and Hard questions remain. Your wager spins it to reveal this round — Easy (25s) or Medium (30s) every day, plus Hard (35s) from Wednesday through Sunday — and launches the question.",
+    body: "The idle radar shows remaining counts in colored squares. Your wager spins it to reveal this round — Easy (25s) or Medium (30s) every day, plus Hard (35s) from Wednesday through Sunday — and launches the question.",
+    key: true,
   },
 ];
+
+const DIFFICULTY_KEY_MARKUP = `<span class="diff-key-line"><i class="diff-swatch easy" aria-hidden="true"></i> green = Easy · <i class="diff-swatch medium" aria-hidden="true"></i> gold = Medium · <i class="diff-swatch hard" aria-hidden="true"></i> coral = Hard</span>`;
 
 const els = {
   dayLabel: document.getElementById("day-label"),
@@ -2440,7 +2443,9 @@ function renderFtueStep() {
   }
   els.ftueStep.textContent = `Step ${state.ftueIndex + 1} of 3`;
   els.ftueTitle.textContent = step.title;
-  els.ftueCopy.textContent = step.body;
+  els.ftueCopy.innerHTML = step.key
+    ? `${escapeHtml(step.body)} ${DIFFICULTY_KEY_MARKUP}`
+    : escapeHtml(step.body);
   els.ftueNext.textContent = state.ftueIndex >= FTUE_STEPS.length - 1 ? "Done" : "Next";
   requestAnimationFrame(() => {
     placeFtue();
