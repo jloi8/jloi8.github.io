@@ -5,29 +5,34 @@ import { isCorrectGuess } from "./matcher.js";
 export const TIMEZONE = "America/New_York";
 export const EPOCH = "2026-12-25";
 export const SONGS_PER_RUN = 5;
-export const LEDGE_POINTS = [100, 80, 60, 40, 20];
+/** Song value after 0–3 extra clue reveals: lyric → lyric2 → genre → artist. */
+export const CLUE_VALUES = [100, 75, 50, 25];
+export const MAX_CLUE_STEP = CLUE_VALUES.length - 1;
 export const MAX_ELEVATION = 500;
 export const RUN_STORE_KEY = "snowline_run_v1";
 export const FTUE_KEY = "snowline_ftue_v1";
 export const LEGACY_RUN_STORE_KEY = "lyric_drop_run_v1";
 
 export const MILESTONES = [
-  { min: 0, max: 99, name: "Bunny Hill", short: "BUNNY HILL" },
-  { min: 100, max: 199, name: "Green Circle", short: "GREEN CIRCLE" },
-  { min: 200, max: 299, name: "Blue Square", short: "BLUE SQUARE" },
-  { min: 300, max: 399, name: "Black Diamond", short: "BLACK DIAMOND" },
-  { min: 400, max: 449, name: "Double Black", short: "DOUBLE BLACK" },
-  { min: 450, max: 499, name: "Backcountry", short: "BACKCOUNTRY" },
-  { min: 500, max: 500, name: "First Tracks", short: "FIRST TRACKS" },
+  { min: 0, max: 99, name: "Summit", short: "SUMMIT" },
+  { min: 100, max: 199, name: "Glacier", short: "GLACIER" },
+  { min: 200, max: 299, name: "Ridge", short: "RIDGE" },
+  { min: 300, max: 399, name: "Tree Line", short: "TREE LINE" },
+  { min: 400, max: 499, name: "Lodge", short: "LODGE" },
+  { min: 500, max: 500, name: "Base Lodge", short: "BASE LODGE" },
 ];
 
-export const CLUE_LABELS = [
-  "Lyric Line 1",
-  "Lyric Line 2",
-  "Year · Genre · Vibe",
-  "Artist",
-  "Masked Title",
+export const CHECKPOINTS = [
+  { score: 0, name: "Summit", short: "SUMMIT" },
+  { score: 100, name: "Glacier", short: "GLACIER" },
+  { score: 200, name: "Ridge", short: "RIDGE" },
+  { score: 300, name: "Tree Line", short: "TREE LINE" },
+  { score: 400, name: "Lodge", short: "LODGE" },
+  { score: 500, name: "Base Lodge", short: "FINISH" },
 ];
+
+export const CLUE_LABELS = ["Opening lyric", "Second lyric", "Genre", "Artist"];
+export const CLUE_KINDS = ["lyric1", "lyric2", "genre", "artist"];
 
 export function nyDateParts(date = new Date()) {
   const fmt = new Intl.DateTimeFormat("en-US", {
@@ -71,7 +76,7 @@ export function formatDisplayDate(isoDate) {
 }
 
 export function formatLaunchDate(isoDate) {
-  return `${formatDisplayDate(isoDate).toUpperCase()} · GLACIER DESCENT`;
+  return `${formatDisplayDate(isoDate).toUpperCase()} · SUMMIT RUN`;
 }
 
 export function dailySeed(isoDate) {
@@ -180,52 +185,36 @@ export function pickUniqueArtistSongs(catalog, rng, count) {
   return picked;
 }
 
-export function maskedTitle(title) {
-  return String(title || "")
-    .split(/(\s+)/)
-    .map((part) => {
-      if (/^\s+$/.test(part)) return part;
-      const chars = [...part];
-      return chars
-        .map((ch, i) => {
-          if (!/[A-Za-z0-9]/.test(ch)) return ch;
-          if (i === 0) return ch.toUpperCase();
-          return "_";
-        })
-        .join("");
-    })
-    .join("");
+export function clampClueStep(step) {
+  return Math.max(0, Math.min(MAX_CLUE_STEP, Number(step) || 0));
 }
 
-export function clueForLedge(song, ledge) {
-  const step = Math.max(0, Math.min(4, Number(ledge) || 0));
-  if (step === 0) return { kind: "lyric1", label: CLUE_LABELS[0], text: `“${song.lyric1}”` };
-  if (step === 1) return { kind: "lyric2", label: CLUE_LABELS[1], text: `“${song.lyric2}”` };
-  if (step === 2) {
-    return {
-      kind: "meta",
-      label: CLUE_LABELS[2],
-      text: `${song.year} · ${song.genre} · ${song.vibe}`,
-    };
-  }
-  if (step === 3) return { kind: "artist", label: CLUE_LABELS[3], text: song.artist };
-  return { kind: "mask", label: CLUE_LABELS[4], text: maskedTitle(song.title) };
+export function pointsForStep(step) {
+  return CLUE_VALUES[clampClueStep(step)];
 }
 
-export function unlockedClues(song, ledge) {
-  const max = Math.max(0, Math.min(4, Number(ledge) || 0));
-  return Array.from({ length: max + 1 }, (_, i) => clueForLedge(song, i));
+export function clueForStep(song, step) {
+  const index = clampClueStep(step);
+  if (index === 0) return { kind: "lyric1", label: CLUE_LABELS[0], text: `“${song.lyric1}”` };
+  if (index === 1) return { kind: "lyric2", label: CLUE_LABELS[1], text: `“${song.lyric2}”` };
+  if (index === 2) return { kind: "genre", label: CLUE_LABELS[2], text: song.genre };
+  return { kind: "artist", label: CLUE_LABELS[3], text: song.artist };
 }
 
-export function pointsForLedge(ledge) {
-  const step = Math.max(0, Math.min(4, Number(ledge) || 0));
-  return LEDGE_POINTS[step];
+export function unlockedClues(song, step) {
+  const max = clampClueStep(step);
+  return Array.from({ length: max + 1 }, (_, i) => clueForStep(song, i));
+}
+
+export function nextClueLabel(step) {
+  const next = clampClueStep(step) + 1;
+  if (next > MAX_CLUE_STEP) return "";
+  return CLUE_LABELS[next];
 }
 
 export function rankForElevation(elevation) {
   const value = Math.max(0, Math.min(MAX_ELEVATION, Number(elevation) || 0));
-  if (value >= 500) return MILESTONES[6];
-  if (value >= 450) return MILESTONES[5];
+  if (value >= 500) return MILESTONES[5];
   if (value >= 400) return MILESTONES[4];
   if (value >= 300) return MILESTONES[3];
   if (value >= 200) return MILESTONES[2];
@@ -233,13 +222,29 @@ export function rankForElevation(elevation) {
   return MILESTONES[0];
 }
 
+export function crossedCheckpoint(from, to) {
+  const start = Math.max(0, Number(from) || 0);
+  const end = Math.max(0, Number(to) || 0);
+  return CHECKPOINTS.find((mark) => start < mark.score && end >= mark.score) || null;
+}
+
 export function emptyRound() {
   return {
-    ledge: 0,
+    clueStep: 0,
     points: 0,
     solved: false,
     skipped: false,
     guesses: [],
+    revealed: { lyric2: false, genre: false, artist: false },
+  };
+}
+
+function revealedFromStep(step) {
+  const clueStep = clampClueStep(step);
+  return {
+    lyric2: clueStep >= 1,
+    genre: clueStep >= 2,
+    artist: clueStep >= 3,
   };
 }
 
@@ -275,15 +280,19 @@ export function currentRound(run) {
   return run?.rounds?.[run.roundIndex] || emptyRound();
 }
 
-export function dropLedge(run) {
+export function canRevealClue(run) {
+  if (!run || run.phase !== "play") return false;
+  const round = currentRound(run);
+  if (round.solved || round.skipped) return false;
+  return clampClueStep(round.clueStep) < MAX_CLUE_STEP;
+}
+
+export function revealNextClue(run) {
   const next = cloneRun(run);
-  if (next.phase !== "play") return next;
+  if (!canRevealClue(next)) return next;
   const round = next.rounds[next.roundIndex];
-  if (round.solved || round.skipped) return next;
-  if (round.ledge >= 4) {
-    return skipSong(next);
-  }
-  round.ledge += 1;
+  round.clueStep = clampClueStep(round.clueStep) + 1;
+  round.revealed = revealedFromStep(round.clueStep);
   return next;
 }
 
@@ -309,19 +318,16 @@ export function submitGuess(run, guess, catalog = SONG_BANK) {
   if (isCorrectGuess(text, song, catalog)) {
     round.solved = true;
     round.skipped = false;
-    round.points = pointsForLedge(round.ledge);
+    round.points = pointsForStep(round.clueStep);
     next.elevation += round.points;
     next.phase = "reveal";
     return { run: next, correct: true, reason: "hit" };
   }
-  if (round.ledge >= 4) {
-    round.skipped = true;
-    round.points = 0;
-    next.phase = "reveal";
-    return { run: next, correct: false, reason: "wipeout" };
-  }
-  round.ledge += 1;
-  return { run: next, correct: false, reason: "miss" };
+  round.skipped = true;
+  round.solved = false;
+  round.points = 0;
+  next.phase = "reveal";
+  return { run: next, correct: false, reason: "wipeout" };
 }
 
 export function continueAfterReveal(run) {
@@ -345,6 +351,22 @@ export function startRun(run) {
 
 export function cloneRun(run) {
   return JSON.parse(JSON.stringify(run));
+}
+
+function hydrateRound(round) {
+  const clueStep = clampClueStep(round?.clueStep ?? round?.ledge ?? 0);
+  return {
+    clueStep,
+    points: Math.max(0, Number(round?.points) || 0),
+    solved: Boolean(round?.solved),
+    skipped: Boolean(round?.skipped),
+    guesses: Array.isArray(round?.guesses) ? round.guesses.map(String) : [],
+    revealed: {
+      lyric2: Boolean(round?.revealed?.lyric2) || clueStep >= 1,
+      genre: Boolean(round?.revealed?.genre) || clueStep >= 2,
+      artist: Boolean(round?.revealed?.artist) || clueStep >= 3,
+    },
+  };
 }
 
 export function serializeRun(run) {
@@ -375,13 +397,7 @@ export function hydrateRun(raw, catalog = SONG_BANK) {
     roundIndex: Math.max(0, Math.min(SONGS_PER_RUN - 1, Number(raw.roundIndex) || 0)),
     elevation: Math.max(0, Number(raw.elevation) || 0),
     songs: raw.songs,
-    rounds: rounds.map((round) => ({
-      ledge: Math.max(0, Math.min(4, Number(round?.ledge) || 0)),
-      points: Math.max(0, Number(round?.points) || 0),
-      solved: Boolean(round?.solved),
-      skipped: Boolean(round?.skipped),
-      guesses: Array.isArray(round?.guesses) ? round.guesses.map(String) : [],
-    })),
+    rounds: rounds.map(hydrateRound),
     startedAt: Number(raw.startedAt) || Date.now(),
   };
 }
@@ -397,6 +413,6 @@ export function statusLine(run) {
       ? `SONG ${run.roundIndex + 1}/5 · +${round.points} · CLEAN LINE`
       : `SONG ${run.roundIndex + 1}/5 · 0 · WIPEOUT`;
   }
-  const pts = pointsForLedge(round.ledge);
-  return `SONG ${run.roundIndex + 1}/5 · ${pts} PTS · ${CLUE_LABELS[round.ledge].toUpperCase()}`;
+  const pts = pointsForStep(round.clueStep);
+  return `SONG ${run.roundIndex + 1}/5 · ${pts} PTS · ${CLUE_LABELS[round.clueStep].toUpperCase()}`;
 }

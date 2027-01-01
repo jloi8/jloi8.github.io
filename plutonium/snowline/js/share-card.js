@@ -70,9 +70,9 @@ function drawMountain(ctx) {
 }
 
 function squareColor(points) {
-  if (points >= 80) return PALETTE.mint;
-  if (points >= 40) return PALETTE.gold;
-  if (points >= 20) return PALETTE.coral;
+  if (points >= 75) return PALETTE.mint;
+  if (points >= 50) return PALETTE.gold;
+  if (points >= 25) return PALETTE.coral;
   return "#31445c";
 }
 
@@ -123,13 +123,13 @@ export function renderShareCard(canvas, { elevation, rounds, rankName, topPercen
   (rounds || []).forEach((round, i) => {
     const y = 530 + i * 160;
     const points = Number(round?.points) || 0;
-    const filled = Math.max(0, Math.min(5, Math.round(points / 20)));
+    const filled = Math.max(0, Math.min(4, Math.round(points / 25)));
     ctx.fillStyle = PALETTE.snow;
     ctx.font = "28px 'Press Start 2P', monospace";
     ctx.textAlign = "left";
     ctx.fillText(String(i + 1), 360, y + 50);
-    for (let s = 0; s < 5; s += 1) {
-      px(ctx, 430 + s * 78, y, 64, 64, s < filled ? squareColor(points) : "#31445c");
+    for (let s = 0; s < 4; s += 1) {
+      px(ctx, 430 + s * 88, y, 72, 64, s < filled ? squareColor(points) : "#31445c");
     }
     ctx.fillStyle = PALETTE.ice;
     ctx.font = "24px 'Silkscreen', monospace";
