@@ -1,18 +1,18 @@
-import { MOVIES_QUESTIONS } from "./questions-movies.js?v=20261231a";
-import { BEFORE_AFTER_QUESTIONS } from "./questions-ba.js?v=20261231a";
-import { SCIENCE_QUESTIONS } from "./questions-science.js?v=20261231a";
-import { HISTORY_QUESTIONS } from "./questions-history.js?v=20261231a";
-import { SPORTS_QUESTIONS } from "./questions-sports.js?v=20261231a";
-import { MUSIC_QUESTIONS } from "./questions-music.js?v=20261231a";
-import { GEOGRAPHY_QUESTIONS } from "./questions-geography.js?v=20261231a";
-import { FOOD_QUESTIONS } from "./questions-food.js?v=20261231a";
-import { TECH_QUESTIONS } from "./questions-tech.js?v=20261231a";
-import { BOOKS_QUESTIONS } from "./questions-books.js?v=20261231a";
-import { NATURE_QUESTIONS } from "./questions-nature.js?v=20261231a";
-import { BUSINESS_QUESTIONS } from "./questions-business.js?v=20261231a";
-import { ART_QUESTIONS } from "./questions-art.js?v=20261231a";
-import { MYTHOLOGY_QUESTIONS } from "./questions-mythology.js?v=20261231a";
-import { POPCULTURE_QUESTIONS } from "./questions-popculture.js?v=20261231a";
+import { MOVIES_QUESTIONS } from "./questions-movies.js?v=20270101a";
+import { BEFORE_AFTER_QUESTIONS } from "./questions-ba.js?v=20270101a";
+import { SCIENCE_QUESTIONS } from "./questions-science.js?v=20270101a";
+import { HISTORY_QUESTIONS } from "./questions-history.js?v=20270101a";
+import { SPORTS_QUESTIONS } from "./questions-sports.js?v=20270101a";
+import { MUSIC_QUESTIONS } from "./questions-music.js?v=20270101a";
+import { GEOGRAPHY_QUESTIONS } from "./questions-geography.js?v=20270101a";
+import { FOOD_QUESTIONS } from "./questions-food.js?v=20270101a";
+import { TECH_QUESTIONS } from "./questions-tech.js?v=20270101a";
+import { BOOKS_QUESTIONS } from "./questions-books.js?v=20270101a";
+import { NATURE_QUESTIONS } from "./questions-nature.js?v=20270101a";
+import { BUSINESS_QUESTIONS } from "./questions-business.js?v=20270101a";
+import { ART_QUESTIONS } from "./questions-art.js?v=20270101a";
+import { MYTHOLOGY_QUESTIONS } from "./questions-mythology.js?v=20270101a";
+import { POPCULTURE_QUESTIONS } from "./questions-popculture.js?v=20270101a";
 
 export const QUESTIONS = [
   ...MOVIES_QUESTIONS,
