@@ -1,4 +1,4 @@
-import { DEEP_SPACE_SCORE, PLANETS, PLUTO_SCORE } from "./board.js?v=20270101b";
+import { DEEP_SPACE_SCORE, PLANETS, PLUTO_SCORE } from "./board.js?v=20270102a";
 import {
   ASTRO_PALETTE,
   ASTRO_ROWS,
@@ -6,8 +6,8 @@ import {
   ROCKET_ROWS,
   drawAstroSantaHat,
   drawPixelSprite,
-} from "./launchpad.js?v=20270101b";
-import { roundWasHit } from "./share.js?v=20270101b";
+} from "./launchpad.js?v=20270102a";
+import { roundWasHit } from "./share.js?v=20270102a";
 
 export const SHARE_CARD_WIDTH = 1080;
 export const SHARE_CARD_HEIGHT = 1920;

@@ -1,7 +1,7 @@
-import { QUESTIONS } from "./questions.js?v=20270101b";
-import { resolveAnswer, timeoutAnswer } from "./grade.js?v=20270101b";
-import { buildShareText } from "./share.js?v=20270101b";
-import { downloadShareCard, renderShareCardBlob, shareJourneyCard } from "./share-card.js?v=20270101b";
+import { QUESTIONS } from "./questions.js?v=20270102a";
+import { resolveAnswer, timeoutAnswer } from "./grade.js?v=20270102a";
+import { buildShareText } from "./share.js?v=20270102a";
+import { downloadShareCard, renderShareCardBlob, shareJourneyCard } from "./share-card.js?v=20270102a";
 import {
   betterThanPercent,
   groupBucketsByPlanet,
@@ -9,14 +9,14 @@ import {
   percentileHeadline,
   PLANET_TIERS,
   playerTierIndex,
-} from "./api.js?v=20270101b";
+} from "./api.js?v=20270102a";
 import {
   formatCountdown,
   msUntilNextNyMidnight,
   readStreak,
   recordDailyCompletion,
   streakLine,
-} from "./streak.js?v=20270101b";
+} from "./streak.js?v=20270102a";
 import {
   CHIPS,
   DEEP_SPACE_SCORE,
@@ -33,11 +33,11 @@ import {
   puzzleNumber,
   questionLimitMs,
   remainingAfter,
-} from "./board.js?v=20270101b";
-import { radarMarkup, SIGNALS } from "./icons.js?v=20270101b";
-import { ascentRocketMarkup, launchpadSceneMarkup, launchRocketMarkup, liftoffFxMarkup } from "./launchpad.js?v=20270101b";
-import { applyFlightProgress, ascentPlanetMarkup, flightPortrait, solarSystemMarkup } from "./planets.js?v=20270101b";
-import { ascentDetailsMarkup, ascentStarfieldMarkup, spacePalette } from "./ascent-sky.js?v=20270101b";
+} from "./board.js?v=20270102a";
+import { radarMarkup, SIGNALS } from "./icons.js?v=20270102a";
+import { ascentRocketMarkup, launchpadSceneMarkup, launchRocketMarkup, liftoffFxMarkup } from "./launchpad.js?v=20270102a";
+import { applyFlightProgress, ascentPlanetMarkup, flightPortrait, solarSystemMarkup } from "./planets.js?v=20270102a";
+import { ascentDetailsMarkup, ascentStarfieldMarkup, spacePalette } from "./ascent-sky.js?v=20270102a";
 import {
   chipSlam,
   hardwareClick,
@@ -57,7 +57,7 @@ import {
   thrusterDuration,
   timerTick,
   unlockAudio,
-} from "./audio.js?v=20270101b";
+} from "./audio.js?v=20270102a";
 import {
   hapticChip,
   hapticLiftoff,
@@ -66,7 +66,7 @@ import {
   hapticTick,
   hapticWin,
   initHaptics,
-} from "./haptics.js?v=20270101b";
+} from "./haptics.js?v=20270102a";
 
 const STORAGE_KEY = "make-it-to-pluto-v1";
 const FTUE_KEY = "plutonium_ftue_seen_v1";
@@ -320,7 +320,7 @@ function loadDailyStore(date = nyToday()) {
 }
 
 function persistablePhase() {
-  if (state.results.length >= 8 || state.phase === "results") return "results";
+  if (state.phase === "results") return "results";
   if (state.results.length > state.roundIndex) return "feedback";
   if (state.phase === "ascent") return "feedback";
   if (state.phase === "liftoff") return "category";
@@ -1512,14 +1512,6 @@ async function submitAnswer(raw, skipped, timedOut = false) {
     hapticMiss();
     state.displayScore = state.score;
   }
-  if (state.roundIndex >= 7) {
-    await fadeOutQuestionCard();
-    stopAscent();
-    els.stage.classList.remove("focus-exit", "result-enter");
-    if (milestone && graded.correct) playFanfare(milestone.name);
-    await finishGame();
-    return;
-  }
   if (graded.correct) {
     await fadeOutQuestionCard();
     const ascentOutcome = await playAscent({
@@ -1581,12 +1573,13 @@ async function renderFeedback({ silent = false } = {}) {
     }
   }
   const headline = result.correct ? `+${result.delta}` : missResultHeadline(result);
+  const lastRound = state.roundIndex >= 7 || state.results.length >= 8;
   await swapStage(`
     <div class="result-score ${result.correct ? "hit" : "miss"}">${headline}</div>
     ${result.correct ? "" : `<div class="result-delta">+0 PTS</div>`}
     <p class="answer-line"><b>${escapeHtml(result.answer)}</b></p>
     <p class="fact"><b>Did You Know?</b> ${escapeHtml(result.funFact)}</p>
-    <button class="primary-btn" id="next-btn" type="button">NEXT SECTOR</button>
+    <button class="primary-btn" id="next-btn" type="button">${lastRound ? "CONTINUE" : "NEXT SECTOR"}</button>
   `);
   setPhase("feedback");
   restoreCockpit();
@@ -1598,8 +1591,9 @@ async function renderFeedback({ silent = false } = {}) {
 }
 
 async function nextRound() {
+  if (state.phase === "results") return;
   if (state.roundIndex >= 7) {
-    finishGame();
+    await finishGame();
     return;
   }
   state.roundIndex += 1;
@@ -1611,6 +1605,7 @@ async function nextRound() {
 }
 
 async function finishGame() {
+  if (state.phase === "results") return;
   setPhase("results");
   if (state.mode === "daily") {
     recordDailyCompletion({ mode: "daily", todayNY: state.date || nyToday() });
@@ -2121,7 +2116,7 @@ async function restoreDailyProgress(saved) {
   renderHeader();
   const phase = progress.phase || "category";
   const answeredCurrent = state.results.length > state.roundIndex;
-  if (state.results.length >= 8 || phase === "results") {
+  if (phase === "results") {
     await finishGame();
     return;
   }
