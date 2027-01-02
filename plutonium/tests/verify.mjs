@@ -292,9 +292,9 @@ assert("July is outside Santa hat season", !isSantaHatSeason(new Date("2026-07-0
 assert("hat=1 overrides the calendar and forces the hat on", shouldWearSantaHat(new Date("2026-07-04T16:00:00.000Z"), "?hat=1") && santaHatOverride("?hat=1") === true);
 assert("hat=0 overrides the calendar and forces the hat off", !shouldWearSantaHat(new Date("2026-12-24T17:00:00.000Z"), "?hat=0") && santaHatOverride("hat=0") === false);
 assert("Santa hat helper uses New York calendar dates", /timeZone: "America\/New_York"/.test(boardSource) && /export function isSantaHatSeason/.test(boardSource) && /month === "12"/.test(boardSource));
-assert("index.html cache-busts CSS and JS", /href="\.\/css\/app\.css\?v=20270101b"/.test(htmlSource) && /src="\.\/js\/app\.js\?v=20270101b"/.test(htmlSource));
-assert("app.js cache-busts the updated board module", /from "\.\/board\.js\?v=20270101b"/.test(appSource));
-assert("app.js cache-busts the updated audio module", /from "\.\/audio\.js\?v=20270101b"/.test(appSource));
+assert("index.html cache-busts CSS and JS", /href="\.\/css\/app\.css\?v=20270102a"/.test(htmlSource) && /src="\.\/js\/app\.js\?v=20270102a"/.test(htmlSource));
+assert("app.js cache-busts the updated board module", /from "\.\/board\.js\?v=20270102a"/.test(appSource));
+assert("app.js cache-busts the updated audio module", /from "\.\/audio\.js\?v=20270102a"/.test(appSource));
 assert("question timer pauses in the background and resumes from wall-clock remaining", /function pauseGameplay/.test(appSource) && /function resumeGameplay/.test(appSource) && /function resumeQuestionTimer/.test(appSource) && /state\.deadline - Date\.now\(\)/.test(appSource) && /pagehide", pauseGameplay/.test(appSource) && /pageshow", resumeGameplay/.test(appSource));
 assert("audio playback suspends while the page is hidden and reuses one HTML fallback player", /export function pauseAudio/.test(audioSource) && /export function resumeAudio/.test(audioSource) && /htmlPool/.test(audioSource) && /if \(audioBound\) return;/.test(audioSource));
 assert("locked radar is not rebuilt on every viewport tick", /alreadyLocked/.test(appSource) && /children\.length === 1/.test(appSource));
@@ -684,6 +684,33 @@ for (const category of CATEGORIES) {
   }
 }
 
+const easyQuestions = QUESTIONS.filter((question) => question.difficulty === "easy");
+assert("Easy pool still has 180 questions", easyQuestions.length === 180, `count=${easyQuestions.length}`);
+assert(
+  "Easy pool no longer uses instant giveaways like the capital of France or insect legs",
+  !easyQuestions.some((question) => /capital of France/i.test(question.prompt) || /how many legs does an insect have/i.test(question.prompt) || /pineapple under the sea/i.test(question.prompt)),
+);
+for (const question of easyQuestions) {
+  assert(
+    `${question.id} Easy answer has an alias list`,
+    Array.isArray(question.acceptedAliases),
+  );
+  const canonical = matchAnswer(question.answer, question);
+  assert(`${question.id} Easy canonical answer matches`, canonical.correct, `reason=${canonical.reason}`);
+  for (const alias of question.acceptedAliases) {
+    assert(
+      `${question.id} Easy alias "${alias}" is a non-empty string`,
+      typeof alias === "string" && Boolean(alias.trim()),
+    );
+    const matched = matchAnswer(alias, question);
+    assert(
+      `${question.id} Easy alias "${alias}" matches`,
+      matched.correct,
+      `reason=${matched.reason}`,
+    );
+  }
+}
+
 function shiftIso(iso, days) {
   return shiftIsoDate(iso, days);
 }
@@ -884,7 +911,7 @@ assert(
     !/\[392, 523\.25, 659\.25, 783\.99, 1046\.5\]\.forEach/.test(audioSource),
 );
 assert("planet fanfare waits out a nearby correct-answer chime", /SUCCESS_HOLD_MS/.test(audioSource) && /fanfareDelaySec/.test(audioSource) && /successHoldUntil = Date\.now\(\) \+ SUCCESS_HOLD_MS/.test(audioSource));
-assert("final-round planet arrival still plays the planet fanfare", /if \(state\.roundIndex >= 7\) \{[\s\S]*if \(milestone && graded\.correct\) playFanfare\(milestone\.name\);[\s\S]*await finishGame\(\);/.test(appSource));
+assert("final-round planet arrival still plays the planet fanfare", /playFanfare\(milestone\.name\)/.test(appSource) && /await playAscent\(/.test(appSource) && /if \(state\.roundIndex >= 7\) \{\s*await finishGame\(\);/.test(appSource));
 assert("fanfare playback never blocks gameplay and stays silent when muted", /export function playFanfare\(planet = "Mars"\) \{\s*if \(muted\) return;/.test(audioSource) && !/await playFanfare/.test(appSource) && /if \(muted\) return;/.test(audioSource));
 assert(
   "Mars, Jupiter, and Saturn fanfares stay at most 1.0s",
@@ -1054,7 +1081,9 @@ assert(
     spaceBand(250) === "deep",
   JSON.stringify({ earth: spacePalette(0).luminance, jupiter: spacePalette(70).luminance, uranus: spacePalette(180).luminance, pluto: spacePalette(320).luminance, deep: spacePalette(360).luminance }),
 );
-assert("final question skips ascent and feedback for the Journey Log", /if \(state\.roundIndex >= 7\) \{\s*await fadeOutQuestionCard\(\);\s*stopAscent\(\);[\s\S]*await finishGame\(\);/.test(appSource) && /state\.results\.length >= 8/.test(appSource));
+assert("final question shows the same answer reveal before the Journey Log", /lastRound \? "CONTINUE" : "NEXT SECTOR"/.test(appSource) && /if \(state\.roundIndex >= 7\) \{\s*await finishGame\(\);/.test(appSource) && /await renderFeedback\(/.test(appSource) && !/if \(state\.roundIndex >= 7\) \{\s*await fadeOutQuestionCard\(\);\s*stopAscent\(\);/.test(appSource));
+assert("answered last rounds persist as feedback instead of jumping to results", /if \(state\.results\.length > state\.roundIndex\) return "feedback";/.test(appSource) && !/state\.results\.length >= 8 \|\| state\.phase === "results"/.test(appSource));
+assert("refresh on the last reveal restores feedback unless the Journey Log already finished", /if \(phase === "results"\) \{\s*await finishGame\(\);/.test(appSource) && /answeredCurrent \|\| \(\(phase === "feedback" \|\| phase === "ascent"\) && state\.results\.length\)/.test(appSource));
 assert("ascent rocket is a conical nose-up sprite with pixel flame", /export function ascentRocketMarkup/.test(launchpadSource) && /ascent-plume/.test(launchpadSource) && /KRRRRRRK/.test(launchpadSource));
 assert("correct answers play the vertical space-ascent", /async function playAscent/.test(appSource) && /await playAscent\(/.test(appSource) && /graded\.correct/.test(appSource));
 assert("ascent climb scales gently with the wager", /function ascentClimbMs/.test(appSource) && /900 \+ t \* 300/.test(appSource));
@@ -2772,8 +2801,12 @@ try {
           while (document.body.dataset.phase !== "question" && Date.now() - qStart < 5000) await wait(40);
           document.getElementById("skip-btn")?.click();
           const fStart = Date.now();
-          const lastRound = i === 6;
-          while (document.body.dataset.phase !== (lastRound ? "results" : "feedback") && Date.now() - fStart < 7000) await wait(40);
+          while (document.body.dataset.phase !== "feedback" && Date.now() - fStart < 7000) await wait(40);
+          if (i === 6) {
+            document.getElementById("next-btn")?.click();
+            const endWait = Date.now();
+            while (document.body.dataset.phase !== "results" && Date.now() - endWait < 4000) await wait(40);
+          }
         }
         const endStart = Date.now();
         while (!document.querySelector(".rank-title") && Date.now() - endStart < 4000) await wait(40);
@@ -4362,11 +4395,14 @@ try {
       await page.evaluate(`
         (async () => {
           const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-          const lastRound = ${round} >= 7;
           document.getElementById("skip-btn")?.click();
           const start = Date.now();
-          while (document.body.dataset.phase !== (lastRound ? "results" : "feedback") && Date.now() - start < 4000) await wait(40);
-          if (!lastRound) document.getElementById("next-btn")?.click();
+          while (document.body.dataset.phase !== "feedback" && Date.now() - start < 7000) await wait(40);
+          document.getElementById("next-btn")?.click();
+          if (${round} >= 7) {
+            const endWait = Date.now();
+            while (document.body.dataset.phase !== "results" && Date.now() - endWait < 4000) await wait(40);
+          }
         })()
       `);
     }
@@ -4463,19 +4499,12 @@ try {
   badgeServer.close();
 }
 
-console.log("\n== Final question Journey Log shortcut ==");
+console.log("\n== Final question answer reveal ==");
 const finaleSkipServer = await startStaticServer();
 const { port: finaleSkipPort } = finaleSkipServer.address();
 const finaleSkipUrl = `http://127.0.0.1:${finaleSkipPort}/plutonium/`;
 try {
   await withChrome(async (debugPort) => {
-    const page = await openPage(debugPort, finaleSkipUrl, 20000);
-    await page.send("Emulation.setDeviceMetricsOverride", {
-      width: 390,
-      height: 844,
-      deviceScaleFactor: 2,
-      mobile: true,
-    });
     const date = nyToday();
     const board = buildBoard({ date, bank: QUESTIONS });
     const prior = board.rounds.slice(0, 7).map((round, index) => ({
@@ -4492,73 +4521,202 @@ try {
       timedOut: false,
       funFact: round.question.funFact,
     }));
-    await page.evaluate(`
-      (() => {
-        localStorage.clear();
-        localStorage.setItem("plutonium_ftue_seen_v1", "1");
-        localStorage.setItem("make-it-to-pluto-v1", JSON.stringify({
-          dailyDate: ${JSON.stringify(date)},
-          dailyStarted: true,
-          dailyProgress: {
-            date: ${JSON.stringify(date)},
-            roundIndex: 7,
-            phase: "category",
-            selectedChip: null,
-            usedChips: [10, 20, 30, 40, 50, 60, 70],
-            score: 0,
-            displayScore: 0,
-            hits: 0,
-            results: ${JSON.stringify(prior)},
-            spunCount: 7,
-            lockedDifficulty: null,
-            questionId: null,
-            questionStartedAt: 0,
-            questionLimitMs: 0,
-          },
-        }));
-      })()
-    `);
-    await page.send("Page.reload", { ignoreCache: true });
-    await new Promise((resolve) => setTimeout(resolve, 350));
-    const q8 = await page.evaluate(`
-      (async () => {
-        const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-        document.getElementById("ftue-skip")?.click();
-        const catStart = Date.now();
-        while (document.body.dataset.phase !== "category" && Date.now() - catStart < 4000) await wait(40);
-        document.querySelector('.fuel[data-value="80"]')?.click();
-        const qStart = Date.now();
-        while (document.body.dataset.phase !== "question" && Date.now() - qStart < 5000) await wait(40);
-        const sawAscent = [];
-        const sawFeedback = [];
-        document.getElementById("skip-btn")?.click();
-        const start = Date.now();
-        while (!document.querySelector(".flight-log .eyebrow") && Date.now() - start < 5000) {
-          sawAscent.push(document.body.dataset.phase === "ascent");
-          sawFeedback.push(document.body.dataset.phase === "feedback" || Boolean(document.getElementById("next-btn")));
-          await wait(30);
-        }
-        return {
-          phase: document.body.dataset.phase,
-          ascentSeen: sawAscent.some(Boolean),
-          feedbackSeen: sawFeedback.some(Boolean),
-          log: document.querySelector(".flight-log .eyebrow")?.textContent || "",
-          score: document.querySelector(".metric b")?.textContent || "",
-          ship: Boolean(document.getElementById("ship")),
-          rocketSprite: Boolean(document.querySelector("#ship rect")),
-          nextBtn: Boolean(document.getElementById("next-btn")),
-        };
-      })()
-    `);
-    assert(
-      "the eighth question goes straight to the Journey Log",
-      q8.phase === "results" && !q8.ascentSeen && !q8.feedbackSeen && q8.log === "JOURNEY LOG" && q8.ship && !q8.nextBtn,
-      JSON.stringify(q8),
-    );
-    await page.close();
+    const lastQuestion = board.rounds[7].question;
+
+    async function seedLastRound(page) {
+      await page.send("Emulation.setDeviceMetricsOverride", {
+        width: 390,
+        height: 844,
+        deviceScaleFactor: 2,
+        mobile: true,
+      });
+      await page.evaluate(`location.href = ${JSON.stringify(`http://127.0.0.1:${finaleSkipPort}/`)}`);
+      await new Promise((resolve) => setTimeout(resolve, 400));
+      await page.evaluate(`
+        (() => {
+          localStorage.clear();
+          localStorage.setItem("plutonium_ftue_seen_v1", "1");
+          localStorage.setItem("make-it-to-pluto-v1", JSON.stringify({
+            dailyDate: ${JSON.stringify(date)},
+            dailyStarted: true,
+            dailyProgress: {
+              date: ${JSON.stringify(date)},
+              roundIndex: 7,
+              phase: "category",
+              selectedChip: null,
+              usedChips: [10, 20, 30, 40, 50, 60, 70],
+              score: 0,
+              displayScore: 0,
+              hits: 0,
+              results: ${JSON.stringify(prior)},
+              spunCount: 7,
+              lockedDifficulty: null,
+              questionId: null,
+              questionStartedAt: 0,
+              questionLimitMs: 0,
+            },
+          }));
+        })()
+      `);
+      await page.send("Page.navigate", { url: finaleSkipUrl });
+      await new Promise((resolve) => setTimeout(resolve, 350));
+    }
+
+    const readReveal = `({
+        phase: document.body.dataset.phase,
+        headline: document.querySelector(".result-score")?.textContent || "",
+        plusZero: document.querySelector(".result-delta")?.textContent || "",
+        answer: document.querySelector(".answer-line b")?.textContent || "",
+        fact: document.querySelector(".fact")?.textContent || "",
+        button: document.getElementById("next-btn")?.textContent || "",
+        log: document.querySelector(".flight-log .eyebrow")?.textContent || "",
+        closeSpelling: /close[\\s·—-]*spelling[\\s·—-]*accepted/i.test(document.body.innerText || ""),
+        store: JSON.parse(localStorage.getItem("make-it-to-pluto-v1") || "{}"),
+        scorePosted: JSON.parse(localStorage.getItem("plutonium_daily_score_v1") || "{}"),
+        streak: JSON.parse(localStorage.getItem("plutonium_streak_v1") || "{}"),
+      })`;
+
+    {
+      const page = await openPage(debugPort, finaleSkipUrl, 20000);
+      await seedLastRound(page);
+      const skipped = await page.evaluate(`
+        (async () => {
+          const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+          document.getElementById("ftue-skip")?.click();
+          const catStart = Date.now();
+          while (document.body.dataset.phase !== "category" && Date.now() - catStart < 4000) await wait(40);
+          document.querySelector('.fuel[data-value="80"]')?.click();
+          const qStart = Date.now();
+          while (document.body.dataset.phase !== "question" && Date.now() - qStart < 5000) await wait(40);
+          document.getElementById("skip-btn")?.click();
+          const start = Date.now();
+          while (document.body.dataset.phase !== "feedback" && Date.now() - start < 7000) await wait(40);
+          const fadeStart = Date.now();
+          while (!(document.getElementById("ascent")?.classList.contains("hidden") ?? true) && Date.now() - fadeStart < 1500) await wait(40);
+          return ${readReveal};
+        })()
+      `);
+      assert(
+        "the eighth question shows the answer reveal with CONTINUE instead of jumping to the Journey Log",
+        skipped.phase === "feedback"
+          && skipped.headline === "SKIPPED"
+          && skipped.plusZero === "+0 PTS"
+          && skipped.answer === lastQuestion.answer
+          && skipped.button === "CONTINUE"
+          && !skipped.log
+          && !skipped.closeSpelling
+          && skipped.store?.dailyProgress?.phase === "feedback"
+          && skipped.store?.dailyProgress?.results?.length === 8
+          && !skipped.store?.dailyResult
+          && !(skipped.streak?.currentStreak > 0),
+        JSON.stringify(skipped),
+      );
+
+      await page.send("Page.reload", { ignoreCache: true });
+      await new Promise((resolve) => setTimeout(resolve, 400));
+      const refreshed = await page.evaluate(`
+        (async () => {
+          const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+          const start = Date.now();
+          while (document.body.dataset.phase !== "feedback" && Date.now() - start < 5000) await wait(40);
+          return ${readReveal};
+        })()
+      `);
+      assert(
+        "refresh on the last reveal restores that page instead of losing the run or skipping ahead",
+        refreshed.phase === "feedback"
+          && refreshed.headline === "SKIPPED"
+          && refreshed.answer === lastQuestion.answer
+          && refreshed.button === "CONTINUE"
+          && !refreshed.log
+          && refreshed.store?.dailyProgress?.results?.length === 8
+          && !refreshed.store?.dailyResult,
+        JSON.stringify(refreshed),
+      );
+
+      const continued = await page.evaluate(`
+        (async () => {
+          const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+          document.getElementById("next-btn")?.click();
+          const start = Date.now();
+          while (document.body.dataset.phase !== "results" && Date.now() - start < 5000) await wait(40);
+          await wait(400);
+          return {
+            phase: document.body.dataset.phase,
+            log: document.querySelector(".flight-log .eyebrow")?.textContent || "",
+            ship: Boolean(document.getElementById("ship")),
+            map: Boolean(document.getElementById("solar-svg")),
+            nextBtn: Boolean(document.getElementById("next-btn")),
+            store: JSON.parse(localStorage.getItem("make-it-to-pluto-v1") || "{}"),
+            streak: JSON.parse(localStorage.getItem("plutonium_streak_v1") || "{}"),
+          };
+        })()
+      `);
+      assert(
+        "tapping CONTINUE after the last reveal opens the Journey Log once",
+        continued.phase === "results"
+          && continued.log === "JOURNEY LOG"
+          && continued.ship
+          && continued.map
+          && !continued.nextBtn
+          && continued.store?.dailyResult?.results?.length === 8
+          && continued.streak?.currentStreak === 1,
+        JSON.stringify(continued),
+      );
+      await seedLastRound(page);
+      const hit = await page.evaluate(`
+        (async () => {
+          const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+          document.getElementById("ftue-skip")?.click();
+          const catStart = Date.now();
+          while (document.body.dataset.phase !== "category" && Date.now() - catStart < 4000) await wait(40);
+          document.querySelector('.fuel[data-value="80"]')?.click();
+          const qStart = Date.now();
+          while ((document.body.dataset.phase !== "question" || !document.getElementById("answer-input")) && Date.now() - qStart < 6000) await wait(40);
+          const input = document.getElementById("answer-input");
+          if (!input) throw new Error("last-question answer input missing: " + document.body.dataset.phase);
+          input.value = ${JSON.stringify(lastQuestion.answer)};
+          document.getElementById("answer-form").requestSubmit();
+          const start = Date.now();
+          while (document.body.dataset.phase !== "feedback" && Date.now() - start < 8000) {
+            const cont = document.getElementById("ascent-continue");
+            if (cont && !cont.classList.contains("hidden") && !cont.disabled) cont.click();
+            await wait(40);
+          }
+          return ${readReveal};
+        })()
+      `);
+      assert(
+        "a correct last answer shows the green points reveal and CONTINUE",
+        hit.phase === "feedback" && hit.headline === "+80" && hit.answer === lastQuestion.answer && hit.button === "CONTINUE" && !hit.log && !hit.closeSpelling,
+        JSON.stringify(hit),
+      );
+      await seedLastRound(page);
+      await page.evaluate(`window.PLUTONIUM_QUESTION_MS = 900`);
+      const timed = await page.evaluate(`
+        (async () => {
+          const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+          document.getElementById("ftue-skip")?.click();
+          const catStart = Date.now();
+          while (document.body.dataset.phase !== "category" && Date.now() - catStart < 4000) await wait(40);
+          document.querySelector('.fuel[data-value="80"]')?.click();
+          const qStart = Date.now();
+          while (document.body.dataset.phase !== "question" && Date.now() - qStart < 5000) await wait(40);
+          const start = Date.now();
+          while (document.body.dataset.phase !== "feedback" && Date.now() - start < 8000) await wait(40);
+          return ${readReveal};
+        })()
+      `);
+      assert(
+        "timer auto-submit on the last question still shows the answer reveal",
+        timed.phase === "feedback" && timed.headline === "TIME'S UP" && timed.answer === lastQuestion.answer && timed.button === "CONTINUE" && !timed.log,
+        JSON.stringify(timed),
+      );
+      await page.close();
+    }
   });
 } catch (error) {
-  assert("final question Journey Log shortcut completes", false, error.message);
+  assert("final question answer reveal flow completes", false, error.message);
 } finally {
   finaleSkipServer.close();
 }
@@ -5028,6 +5186,9 @@ async function finishSeededDaily(page) {
       const qStart = Date.now();
       while (document.body.dataset.phase !== "question" && Date.now() - qStart < 5000) await wait(40);
       document.getElementById("skip-btn")?.click();
+      const revealStart = Date.now();
+      while (document.body.dataset.phase !== "feedback" && Date.now() - revealStart < 7000) await wait(40);
+      document.getElementById("next-btn")?.click();
       const endStart = Date.now();
       while (!document.querySelector(".flight-log .eyebrow") && Date.now() - endStart < 6000) await wait(40);
       const rankStart = Date.now();
@@ -5252,8 +5413,12 @@ try {
             document.getElementById("skip-btn")?.click();
             const last = i === 7;
             const nextStart = Date.now();
-            while (document.body.dataset.phase !== (last ? "results" : "feedback") && Date.now() - nextStart < 7000) await wait(40);
-            if (!last) document.getElementById("next-btn")?.click();
+            while (document.body.dataset.phase !== "feedback" && Date.now() - nextStart < 7000) await wait(40);
+            document.getElementById("next-btn")?.click();
+            if (last) {
+              const endWait = Date.now();
+              while (document.body.dataset.phase !== "results" && Date.now() - endWait < 4000) await wait(40);
+            }
             const catStart = Date.now();
             if (!last) while (document.body.dataset.phase !== "category" && Date.now() - catStart < 4000) await wait(40);
           }
